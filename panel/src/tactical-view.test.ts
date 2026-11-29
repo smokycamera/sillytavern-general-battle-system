@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { generatedField, generateUnit, generatedLayeredField, SmallBattle, V11_OVERFLOW_D20, V12_OVERFLOW_D20, standardField, traitRegistry } from '../../engine/src/index.js';
+import { generatedField, generateUnit, generatedLayeredField, SmallBattle, V11_OVERFLOW_D20, V12_OVERFLOW_D20, V17_OVERFLOW_D20, standardField, traitRegistry } from '../../engine/src/index.js';
 import { TavernJevAdapter } from './jev-adapter.js';
 import { tacticalFixture } from '../../scripts/p4-tactical-fixture.js';
 import { renderTacticalBattle, selectTacticalElement, tacticalCellConfirmation, tacticalSelection, TacticalQueryCache, type TacticalView } from './tactical-view.js';
@@ -202,6 +202,37 @@ describe('战术地图查看与确认', () => {
     enemy.hp = 0; enemy.status = 'dead'; b.endTurn();
     expect(b.isOver()).toBe(true);
     expect(renderTacticalBattle(b, { mode: 'weapon', selectedId: 'scout' })).not.toContain('grid-last-seen');
+  });
+  it('允许从下拉框和地图压制被魅惑而临时敌对的友军', () => {
+    const unit = (id: string, side: 'ally' | 'enemy') => {
+      const u = generateUnit({ name: id, side, scale: 'hero', level: 4, rulesVersion: 'v2', weaponClass: 'bow', weaponLevel: 5, traits: [] }, { seed: id, noVariance: true }).unit;
+      u.id = id;
+      return u;
+    };
+    const actor = unit('archer', 'ally'), charmed = unit('charmed', 'ally'), caster = unit('caster', 'enemy');
+    const field = standardField();
+    field.tiles.fill('open');
+    const battle = new SmallBattle({ combatants: [actor, charmed, caster], battlefield: field, rules: V17_OVERFLOW_D20, seed: 'suppress-charmed' });
+    battle.start();
+    battle.turnOrder = [actor.id, charmed.id, caster.id];
+    battle.turnIndex = 0;
+    actor.pos = 45; charmed.pos = 31; caster.pos = 0;
+    charmed.conditions = [{ id: 'charmed', dur: 1, sourceId: caster.id, controlSide: 'enemy' }];
+    const view: TacticalView = { mode: 'weapon', selectedId: actor.id, targetId: charmed.id };
+
+    expect(battle.suppressReason(actor.id, charmed.id)).toBeUndefined();
+    const suppressButton = renderTacticalBattle(battle, view).match(/<button data-action="grid-suppress"[^>]*>/)?.[0];
+    expect(suppressButton).toContain('data-target="charmed"');
+    expect(suppressButton).not.toContain('disabled');
+    selectTacticalElement(battle, view, { mode: 'suppress' });
+    expect(renderTacticalBattle(battle, view)).toContain('<option value="charmed" selected>');
+    selectTacticalElement(battle, view, { unitId: caster.id });
+    expect(view.targetId).toBe(caster.id);
+    selectTacticalElement(battle, view, { unitId: charmed.id });
+    expect(view.targetId).toBe(charmed.id);
+    selectTacticalElement(battle, view, { unitId: caster.id });
+    selectTacticalElement(battle, view, { cell: charmed.pos });
+    expect(tacticalCellConfirmation(battle, view, charmed.pos)).toEqual({ action: 'grid-execute', actorId: actor.id, mode: 'suppress', targetId: charmed.id });
   });
   it('合并重复确认按钮，统一压制预览，且支持无歧义落点与目标的二次点击确认', () => {
     const { b } = tacticalFixture(), actor = b.byId('a'), enemy = b.byId('b');

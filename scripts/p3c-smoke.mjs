@@ -22,7 +22,7 @@ try {
   let snap;
   if (!process.argv.includes('--vehicle-only') && !process.argv.includes('--area-only')) {
   await load(fixtures.rider); await p.locator('.grid-board').waitFor();
-  await p.locator('[data-action="grid-cell"][data-cell="52"]').click(); await p.locator('.move-preview [data-action="grid-move"]').click();
+  await p.locator('[data-action="grid-cell"][data-cell="52"]').click(); await p.locator('.command-finish [data-action="grid-move"]').click();
   await p.locator('.command-modes button').filter({hasText:'攻击'}).click();
   await p.locator('[data-role="grid-target"]').selectOption('b'); const before = await read();
   await p.locator('.command-finish [data-action="grid-execute"]').click(); snap = await read();

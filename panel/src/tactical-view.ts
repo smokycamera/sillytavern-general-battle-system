@@ -2,7 +2,7 @@ import { ui } from './ui-language.js';
 import { isVehicleBody } from '../../engine/src/vehicle-size.js';
 import {batchWeapons,weaponModeFor} from '../../engine/src/equipment-batches.js';
 import { displayNumber } from '../../engine/src/display-number.js';
-import { activationControlDuration, controlPolicy } from '../../engine/src/battle-control.js';
+import { activationControlDuration, combatHostile, controlPolicy } from '../../engine/src/battle-control.js';
 import { SCENE_NAMES } from '../../engine/src/small/map-design.js';
 import { movementStepCost, structureDisplayName,retreatCells,neighbors,gridColumnLabel, reachableGridPaths, canOccupy } from '../../engine/src/small/spatial.js';
 import { intentRouteFailure } from '../../engine/src/small/intent-path.js';
@@ -73,6 +73,10 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 const terrainNames = TERRAIN_NAMES;
 const present = (u: Combatant) => !['dead', 'fled'].includes(u.status);
 
+function suppressionTargets(battle: SmallBattle, actor: Combatant, units: readonly Combatant[]) {
+  return units.filter(unit => combatHostile(unit, actor, battle.combatants));
+}
+
 /** 查看敌军不切换到敌军观测口径；所有动作始终属于我方单位。 */
 export function tacticalSelection(battle: SmallBattle, view: TacticalView, query?: TacticalQuerySource) {
   const visible = query instanceof TacticalQueryCache ? query.read(battle, 'visible', () => battle.rosterInView('ally').filter(present)) : battle.rosterInView('ally').filter(present);
@@ -128,11 +132,12 @@ export function selectTacticalElement(battle: SmallBattle, view: TacticalView, i
   if (selection.option?.targets?.some(t=>t.targetId==='cell:'+cell) && !input.actor) {
     view.targetId='cell:'+cell; if (confirmable) view.confirmCell = cell; return selection.query;
   }
-  if (view.mode === 'suppress' && !input.actor) {
-    const enemy = input.unitId ? occupants.find(u => u.id === input.unitId && u.side !== (selection.actor?.side ?? 'ally'))
-      : occupants.find(u => selection.actor && !battle.suppressReason(selection.actor.id, u.id))
-        ?? occupants.find(u => u.side !== (selection.actor?.side ?? 'ally'));
-    if (enemy) { view.targetId = enemy.id; if (confirmable) view.confirmCell = cell; return selection.query; }
+  const actor = selection.actor;
+  if (view.mode === 'suppress' && actor && !input.actor) {
+    const candidates = suppressionTargets(battle, actor, occupants);
+    const target = input.unitId ? candidates.find(unit => unit.id === input.unitId)
+      : candidates.find(unit => !battle.suppressReason(actor.id, unit.id)) ?? candidates[0];
+    if (target) { view.targetId = target.id; if (confirmable) view.confirmCell = cell; return selection.query; }
   }
   const targets = selection.option?.targets ?? [];
   const legal = occupants.filter(u => targets.some(t => t.targetId === u.id && t.enabled));
@@ -181,9 +186,12 @@ export function tacticalCellConfirmation(
     return;
   }
   if (view.mode === 'suppress') {
-    const legal = s.visible.filter(u => u.pos === cell && !battle.suppressReason(s.actor!.id, u.id));
-    if (legal.length === 1 && (!view.targetId || legal[0]!.id === view.targetId)) {
-      return { action: 'grid-execute', actorId: s.actor.id, mode: 'suppress', targetId: legal[0]!.id };
+    const actor = s.actor;
+    const legal = suppressionTargets(battle, actor, s.visible.filter(unit => unit.pos === cell))
+      .filter(unit => !battle.suppressReason(actor.id, unit.id));
+    const target = legal[0];
+    if (legal.length === 1 && target && target.id === view.targetId) {
+      return { action: 'grid-execute', actorId: s.actor.id, mode: 'suppress', targetId: target.id };
     }
     return;
   }
@@ -435,15 +443,15 @@ function renderTacticalContent(battle: SmallBattle, view: TacticalView, automati
   const events = read('events', () => over ? battle.log : battle.visibleLog('ally'));
   const special = view.mode.startsWith('flight:') || view.mode === 'retreat' || view.mode === 'suppress';
   const mode = special || view.mode === 'move' || view.mode === 'guard' ? view.mode : option?.id ?? 'weapon';
-  const suppressEnemies = actor ? visible.filter(u => u.side !== actor.side) : [];
-  const suppressTarget = suppressEnemies.find(u => u.id === (view.targetId ?? target?.targetId))
-    ?? suppressEnemies.find(u => actor && !battle.suppressReason(actor.id, u.id))
-    ?? suppressEnemies[0];
-  const suppressable = !!actor && suppressEnemies.some(u => !battle.suppressReason(actor.id, u.id));
+  const suppressCandidates = actor ? suppressionTargets(battle, actor, visible) : [];
+  const firstLegalSuppression = actor && suppressCandidates.find(unit => !battle.suppressReason(actor.id, unit.id));
+  const suppressTarget = suppressCandidates.find(unit => unit.id === (view.targetId ?? target?.targetId))
+    ?? firstLegalSuppression ?? suppressCandidates[0];
+  const suppressReason = actor && battle.suppressReason(actor.id, suppressTarget?.id);
   const activeTargetId = mode === 'suppress' ? suppressTarget?.id : target?.targetId;
   const specialReason = actor
     ? mode === 'retreat' ? s.allOptions.find(o=>o.id==='retreat')?.reason
-      : mode === 'suppress' ? battle.suppressReason(actor.id, suppressTarget?.id)
+      : mode === 'suppress' ? suppressReason
       : special ? battle.flightReason(actor.id,mode==='flight:takeoff') : undefined
     : ui("没有可用单位");
   const specialDetail = !special ? ''
@@ -455,7 +463,7 @@ function renderTacticalContent(battle: SmallBattle, view: TacticalView, automati
   const reachable = canControl && actor && mode === 'move' ? read('reachable:' + actor.id, () => new Set(battle.reachableCells(actor.id).map(p => p.cells.at(-1)!))) : new Set<number>();
   if (canControl && actor && mode === 'move') for (const cell of neighbors(field, actor.pos!)) if (!battle.climbReason(actor.id, cell)) reachable.add(cell);
   const targets = new Set(canControl && actor
-    ? mode === 'suppress' ? suppressEnemies.filter(u => !battle.suppressReason(actor.id, u.id)).map(u => u.id)
+    ? mode === 'suppress' ? suppressCandidates.filter(unit => !battle.suppressReason(actor.id, unit.id)).map(unit => unit.id)
       : mode !== 'move' && mode !== 'guard' && !special ? option?.targets?.filter((t) => t.enabled).map((t) => t.targetId) : []
     : []);
   const area = new Set(!special && mode !== 'move' && mode !== 'guard' ? target?.preview?.areaTargetIds ?? [] : []);
@@ -548,10 +556,10 @@ function renderTacticalContent(battle: SmallBattle, view: TacticalView, automati
     remaining: displayNumber(battle.movementLeft(actor!.id) - movement.path.cost),
   }) : esc(ui(movement.reason ?? '')) : ui("点击蓝边可达格预览移动，再次点击该格或点上方按钮确认。")}
     ${movement?.path && movement.path.cost > 0 ? '<div class="sub">' + (actor && entrenched(actor) && movement.path.cells.at(-1) !== actor.entrenchedAt ? ui("离开工事阵地，工事随之失效；") : '') + (movement.risks.length ? movement.risks.map(risk => esc(ui(risk))).join(ui('；')) : ui("已知敌军没有可触发的移动反应。")) + '</div>' : ''}</div>`;
-  const suppressSelect = mode === 'suppress' && suppressEnemies.length
-    ? `<label>${ui("目标")}<select data-role="grid-target">${suppressEnemies.map(u => {
-      const err = actor ? battle.suppressReason(actor.id, u.id) : undefined;
-      return `<option value="${esc(u.id)}" ${u.id === suppressTarget?.id ? 'selected' : ''}>${esc(tacticalName(battle, u) ?? u.name)}${err ? ' · ' + esc(battleReason(err)) : ''}</option>`;
+  const suppressSelect = mode === 'suppress' && actor && suppressCandidates.length
+    ? `<label>${ui("目标")}<select data-role="grid-target">${suppressCandidates.map(unit => {
+      const reason = battle.suppressReason(actor.id, unit.id);
+      return `<option value="${esc(unit.id)}" ${unit.id === suppressTarget?.id ? 'selected' : ''}>${esc(tacticalName(battle, unit) ?? unit.name)}${reason ? ' · ' + esc(battleReason(reason)) : ''}</option>`;
     }).join('')}</select></label>` : '';
   return `<section class="tactical-workspace" data-ended="${over}" data-map-zoom="${zoom}" data-map-scale="${scale}" style="--map-scale:${scale}">
     <div class="tactical-heading"><div><span class="sub">${ui("战术交战")}${battle.fieldTags.includes('night') ? ui(" · 夜间") : ''}${over ? '' : ' · <span class="turn-indicator"' + (active && active.pos !== undefined ? ' data-current-unit="' + esc(active.id) + '" data-current-position="' + active.pos + '" data-current-coordinate="' + cellLabel(field, active.pos) + '"' : '') + `>${ui("当前行动")} <b>` + esc(activeLabel) + '</b></span>'}</span><h2>${goal}</h2>${commandHeaderHtml(battle)}</div><button class="objective-status" ${mission.kind === 'annihilation' ? 'disabled' : 'data-action="grid-cell" data-cell="' + mission.cell + '"'}>${ui("第{round}/{limit}轮", { round: battle.round, limit: field.objective.limit })}${mission.kind === 'control' ? '<small>' + (mission.attackingSide ? '攻方占领 '+battle.controlRounds[mission.attackingSide] : '我方 '+battle.controlRounds.ally+' · 敌方 '+battle.controlRounds.enemy+(battle.combatants.some(u=>u.side==='neutral')?' · 第三方 '+battle.controlRounds.neutral:'')) + '/' + mission.rounds + '</small>' : ''}</button></div>
@@ -576,7 +584,7 @@ function renderTacticalContent(battle: SmallBattle, view: TacticalView, automati
       ${canControl ? rideControls(battle,actor) : ''}
       <div class="command-modes" aria-label="${ui("行动类型")}">${[['move', '移动'], [weapon?.id ?? 'weapon', '攻击'], [skill?.id ?? '', '技能'], ['guard', '守备']].map(([id, label]) => `<button data-action="grid-mode" data-mode="${esc(id!)}" aria-pressed="${mode === id || label === '攻击' && !!option && ['weapon', 'charge'].includes(option.kind) && !special && !['move', 'guard'].includes(mode) || label === '技能' && option?.kind === 'ability' && !special && !['move', 'guard'].includes(mode)}" ${!id ? 'disabled' : ''}>${ui(label!)}</button>`).join('')}
         ${actor && (isAirborne(actor) || hasFlightAbility(actor, battle)) ? `<button data-action="grid-flight" data-actor="${esc(actor.id)}" data-airborne="${!isAirborne(actor)}" aria-pressed="${mode.startsWith('flight:')}" ${!canControl || battle.flightReason(actor.id, !isAirborne(actor)) ? 'disabled' : ''} title="${esc(ui(battle.flightReason(actor.id, !isAirborne(actor)) ?? '消耗移动1'))}">${ui(isAirborne(actor) ? '降落' : '起飞')}</button>` : ''}
-        <button data-action="grid-suppress" data-target="${esc(suppressTarget?.id ?? '')}" aria-pressed="${mode === 'suppress'}" ${canControl && suppressable ? '' : 'disabled'} title="${esc(ui(actor ? (suppressable ? '压制所选目标，消耗主行动1和战技点1' : battle.suppressReason(actor.id, suppressTarget?.id) ?? '压制所选目标，消耗主行动1和战技点1') : '没有可用单位'))}">${ui("压制")}</button>
+        <button data-action="grid-suppress" data-target="${esc(suppressTarget?.id ?? '')}" aria-pressed="${mode === 'suppress'}" ${canControl && firstLegalSuppression ? '' : 'disabled'} title="${esc(ui(actor ? (firstLegalSuppression ? '压制所选目标，消耗主行动1和战技点1' : suppressReason ?? '压制所选目标，消耗主行动1和战技点1') : '没有可用单位'))}">${ui("压制")}</button>
         ${actor ? `<button data-action="loadout-skills" data-id="${esc(actor.id)}" ${battleSkillChangeReason(battle, actor.id) ? 'disabled' : ''}>${ui("技能选择")}</button>` : ''}
         <button data-action="grid-retreat" aria-pressed="${mode === 'retreat'}" ${canControl && actor && s.allOptions.find((o) => o.id === 'retreat')?.enabled ? '' : 'disabled'} title="${esc(ui(s.allOptions.find((o) => o.id === 'retreat')?.reason ?? '从地图边缘撤离，消耗主行动1'))}">${ui("撤离")}</button>
       </div>
@@ -591,7 +599,7 @@ function renderTacticalContent(battle: SmallBattle, view: TacticalView, automati
         <label>${ui("查看我方单位")}<select data-role="grid-unit">${visible.filter((u) => u.side === 'ally').map((u) => '<option value="' + esc(u.id) + '" ' + (u.id === actor?.id ? 'selected' : '') + '>' + esc(battleUnitName(u)) + (u.id === battle.active?.id ? ui(" · 当前") : '') + '</option>').join('')}</select></label>
         <p>${ui("移动至队友格请先切到「移动」再点该格；濒死单位不占容量，存活敌军仍阻路。")}</p>
         ${actor && (isAirborne(actor) || hasFlightAbility(actor, battle)) ? `<p>${esc(battle.flightReason(actor.id, !isAirborne(actor)) ?? ui("起飞离开接敌可能触发借机；扑击会先降落。"))}</p>` : ''}
-        <p class="suppression-description">${ui("主行动1 · 战技点1。不造成伤害；目标命中−2，不能反应、固守或冲锋，持续2次行动。")}</p>${actor && battle.suppressReason(actor.id, suppressTarget?.id) ? '<p class="grid-reason">' + esc(ui(battle.suppressReason(actor.id, suppressTarget?.id)!)) + '</p>' : ''}
+        <p class="suppression-description">${ui("主行动1 · 战技点1。不造成伤害；目标命中−2，不能反应、固守或冲锋，持续2次行动。")}</p>${suppressReason ? '<p class="grid-reason">' + esc(ui(suppressReason)) + '</p>' : ''}
         <p>${field.retreatEdges ? ui('本场我方撤离点：{cells}。', { cells: retreatCells(field,'ally').map(p => cellLabel(field,p)).join(ui('、')) }) : ui('我方撤离点：地图最下排标“撤”的格子；敌方从最上排撤离。')}${ui('脱离敌人至少2格并保留主行动后可撤离。')}${esc(ui(s.allOptions.find((o) => o.id === 'retreat')?.reason ?? ''))}</p>
         <p>${ui("地面对空距离 +2，曲射火炮不能对空。居高射程每级 +1，至多 +2。暗区可能有敌军。")}</p>
       </details>

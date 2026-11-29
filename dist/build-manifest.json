@@ -1,8 +1,8 @@
 {
   "format": "tavern-battle-native-build",
   "version": "3.0.26",
-  "builtAt": "2026-11-29T10:17:08.106Z",
-  "sourceFingerprint": "25403121cd7ad24a14f82ae7a442efbf3d0ee8c310d68499e967d930136db594",
+  "builtAt": "2026-11-29T11:10:12.485Z",
+  "sourceFingerprint": "b43a57933bbbb8f0236aa3afbe4f2ef7ed502a83ad4d4547feed00a4604ba70a",
   "baselineSha256": "05b8534c9f65725f38a000c04d25c8e6b9224505fd57ad9969fed39a075c0f57",
   "files": [
     {
@@ -31,9 +31,9 @@
       "sha256": "65e88062099b9074c529334de7ae70a72263bfea62899abb828fbe21e955783d"
     },
     {
-      "path": "dist/assets/panel-DaOOACOS.js",
-      "bytes": 1575755,
-      "sha256": "a4663f538cd4ebe8246d223fd2acbb1c8497acb3301dd8f0d4b21043fbe99b6f"
+      "path": "dist/assets/panel-C5QDmp3Z.js",
+      "bytes": 1575763,
+      "sha256": "16a2536ca3ce7e838bde7e6de62555dbc14856f74053235a55e2478c1c60b021"
     },
     {
       "path": "dist/assets/panel-FDMJvzq1.css",
@@ -61,9 +61,9 @@
       "sha256": "61496bb789f6b15a980c6417c74beb0d925a5b8d9a42fa334515d3d898586164"
     },
     {
-      "path": "dist/assets/worldbooks-CS_QFLj_.js",
-      "bytes": 1531214,
-      "sha256": "fcabcbf84d31d0c5ee8140858514d373a9b6d826788a51f72d80fe0ce26d87fd"
+      "path": "dist/assets/worldbooks-BjWDANTA.js",
+      "bytes": 1531223,
+      "sha256": "d64317fecf56d75674d399b46bc78b88e1fb0fbe0244e3e8c62aa2ed14e5a091"
     },
     {
       "path": "docs/README.md",
@@ -593,7 +593,7 @@
     {
       "path": "dist/index.js",
       "bytes": 107779,
-      "sha256": "04f8bc3816fd531973ae931d92499784972cd8758ebe292707da584754e67030"
+      "sha256": "d91903b23a2fe53b55bfbb4005161dc46b1b2fc7b75901e2c90bc49b40eb6a41"
     },
     {
       "path": "licenses/Vite-LICENSE.md",
@@ -658,7 +658,7 @@
     {
       "path": "dist/panel/index.html",
       "bytes": 49665,
-      "sha256": "15e2d9ab58a42a7760c89384207d26a69b5ac0a190e691edef66835a71b93d64"
+      "sha256": "92d7b5fc76e79b16a1523a78b5ff31720cda8f4a7a36f747613fc737e094e985"
     },
     {
       "path": "scripts/jev-cors-relay.mjs",

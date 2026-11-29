@@ -4814,6 +4814,10 @@ void resumeSmallTurnIfNeeded();
 catchUpScan();
 
 document.addEventListener('keydown', event => {
+  if (event.repeat && event.key === 'Enter' && event.target instanceof Element && event.target.closest('button.grid-cell')) {
+    event.preventDefault();
+    return;
+  }
   const inventoryDialog = document.querySelector<HTMLElement>('.inventory-editor');
   const modalDialog = inventoryDialog ? null : document.querySelector<HTMLElement>('#workspace-dialog .modal-card');
   const dialog = inventoryDialog ?? modalDialog;

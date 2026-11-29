@@ -202,7 +202,7 @@ try {
   const clearCell = clearCells.sort((a, b) => lateralDistance(b) - lateralDistance(a) || a - b)[0];
   assert.ok(clearCell !== undefined && lateralDistance(clearCell) > 0, 'the front vehicle must have a legal position outside the cannon column');
   await panel.locator(`[data-action="grid-cell"][data-cell="${clearCell}"]`).click();
-  await panel.locator('.move-preview [data-action="grid-move"]').click();
+  await panel.locator('.command-finish [data-action="grid-move"]').click();
   let manualShot = false;
   for (let n = 0; n < 100 && !(await panel.locator('[data-action="battle-close"]').count()); n++) {
     if (active(await save()) === 'b') {
@@ -223,8 +223,8 @@ try {
         const cell = cells.sort((a, b) => score(a) - score(b) || a - b)[0];
         if (cell === undefined) break;
         await panel.locator(`[data-action="grid-cell"][data-cell="${cell}"]`).click();
-        if (!(await panel.locator('.move-preview [data-action="grid-move"]').isEnabled())) break;
-        await panel.locator('.move-preview [data-action="grid-move"]').click();
+        if (!(await panel.locator('.command-finish [data-action="grid-move"]').isEnabled())) break;
+        await panel.locator('.command-finish [data-action="grid-move"]').click();
         await mode('weapon');
         if (await panel.locator('[data-role="grid-target"] option[value="e"]').count()) await panel.locator('[data-role="grid-target"]').selectOption('e');
       }

@@ -45,7 +45,7 @@ try {
   await page.evaluate((html) => { document.querySelector('#panel').srcdoc = html; }, html);
   await p.locator('.grid-board').waitFor();
   assert.match(await p.locator('.grid-command').innerText(), /固守朝/);
-  await p.locator('[data-action="grid-cell"][data-cell="35"]').click(); await idle(); await p.locator('.move-preview [data-action="grid-move"]').click(); await idle();
+  await p.locator('[data-action="grid-cell"][data-cell="35"]').click(); await idle(); await p.locator('.command-finish [data-action="grid-move"]').click(); await idle();
   assert.equal(await page.evaluate(() => window.readBattle().combatants.find((u)=>u.id==='a').tacticalPose), undefined);
   assert.equal(await page.evaluate(() => window.readBattle().actedThisTurn.includes('a')), true);
   console.log('✓ 正式固守：主行动扣除→自动朝向→重开保留→移动取消，行动不返还');
@@ -59,7 +59,7 @@ try {
   assert.match(await p.locator('.grid-budgets').innerText(), /移动 4\/4/);
   await p.locator('[data-action="grid-cell"][data-cell="14"]').click(); await idle();
   assert.match(await p.locator('.move-preview').innerText(), /花费4移动/);
-  await p.locator('.move-preview [data-action="grid-move"]').click(); await idle();
+  await p.locator('.command-finish [data-action="grid-move"]').click(); await idle();
   assert.equal(await page.evaluate(() => window.readBattle().combatants.find((u)=>u.id==='a').pos), 14);
   await p.locator('[data-action="grid-endturn"]').click(); await idle();
   assert.equal(await page.evaluate(() => window.readBattle().combatants.find((u)=>u.id==='a').fatigue), 0.5);
@@ -71,13 +71,13 @@ try {
   const before = await page.evaluate(() => JSON.stringify(window.readBattle()));
   await p.locator('[data-action="grid-cell"][data-cell="35"]').click(); await idle();
   assert.equal(await page.evaluate(() => JSON.stringify(window.readBattle())), before, '点选与预览不得修改战斗');
-  await p.locator('.move-preview [data-action="grid-move"]').click(); await idle();
+  await p.locator('.command-finish [data-action="grid-move"]').click(); await idle();
   assert.equal(await page.evaluate(() => window.readBattle().combatants.find((u)=>u.id==='a').pos), 35);
   await selectTarget('b');
   await p.locator('.command-finish [data-action="grid-execute"]').click(); await idle();
   assert.equal(await page.evaluate(() => window.readBattle().actedThisTurn.includes('a')), true);
   await p.locator('[data-action="grid-cell"][data-cell="36"]').click(); await idle();
-  await p.locator('.move-preview [data-action="grid-move"]').click(); await idle();
+  await p.locator('.command-finish [data-action="grid-move"]').click(); await idle();
   assert.equal(await page.evaluate(() => window.readBattle().combatants.find((u)=>u.id==='a').pos), 36);
   console.log('✓ 正式面板：点格→路径预览→移动→攻击→再移动');
   mkdirSync('panel/smoke-shots', { recursive: true });
@@ -207,7 +207,7 @@ try {
   await page.evaluate((html) => { document.querySelector('#panel').srcdoc = html; }, html); await p.locator('.grid-board').waitFor();
   assert.equal(await page.evaluate(() => JSON.stringify(window.readBattle())), flightAfter);
   await page.evaluate(({ save, html }) => { window.loadFixture(save); document.querySelector('#panel').srcdoc = html; }, { save: flightFixture, html });
-  await p.locator('.grid-board').waitFor(); await p.locator('[data-action="grid-cell"][data-cell="28"]').click(); await idle(); await p.locator('.move-preview [data-action="grid-move"]').click(); await idle();
+  await p.locator('.grid-board').waitFor(); await p.locator('[data-action="grid-cell"][data-cell="28"]').click(); await idle(); await p.locator('.command-finish [data-action="grid-move"]').click(); await idle();
   await selectTarget('b'); assert.match(await p.locator('.action-preview').innerText(), /先降落/);
   await p.locator('.grid-command').evaluate((el) => el.scrollIntoView({ block: 'start' })); await page.screenshot({ path: 'panel/smoke-shots/flight-dive-390.png' });
   await p.locator('.command-finish [data-action="grid-execute"]').click(); await idle(); const dive = await page.evaluate(() => window.readBattle());
@@ -231,7 +231,7 @@ try {
   await page.setViewportSize({ width: 390, height: 844 }); await p.locator('.grid-command').evaluate((el) => el.scrollIntoView({ block: 'start' })); await page.screenshot({ path: 'panel/smoke-shots/morale-pressure-390.png' });
   await p.locator('.command-finish [data-action="grid-execute"]').click(); await idle(); let pressured = await page.evaluate(() => window.readBattle());
   assert.equal(pressured.log.find((l) => l.resolution?.attackerId === 'a').resolution.netAtk, ma.base.atk - 1);
-  await p.locator('[data-action="grid-cell"][data-cell="59"]').click(); await idle(); await p.locator('.move-preview [data-action="grid-move"]').click(); await idle(); assert.equal(await p.locator('.grid-command .morale-pressure').count(), 0);
+  await p.locator('[data-action="grid-cell"][data-cell="59"]').click(); await idle(); await p.locator('.command-finish [data-action="grid-move"]').click(); await idle(); assert.equal(await p.locator('.grid-command .morale-pressure').count(), 0);
   pressured = await page.evaluate(() => window.readBattle()); await page.evaluate((html) => { document.querySelector('#panel').srcdoc = html; }, html); await p.locator('.grid-board').waitFor(); assert.equal(await page.evaluate(() => JSON.stringify(window.readBattle())), JSON.stringify(pressured));
   console.log('✓ 小战近域恐惧：可读压力/攻击代价→实际射击减1→合法移出范围立即撤销→重开');
   await page.evaluate(({ save, html }) => { window.loadFixture(save); document.querySelector('#panel').srcdoc = html; }, { save: panicFixture, html }); await p.locator('.grid-board').waitFor();
