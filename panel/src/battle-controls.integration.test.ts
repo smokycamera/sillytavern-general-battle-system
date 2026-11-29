@@ -152,5 +152,23 @@ it('战斗界面控件：「除主控」自动停在主控，全自动包含主�
   expect(document.querySelector('.grid-camera')).toBe(camera);
   expect(patches.mock.calls.filter(([root]) => root.dataset.workspace === 'battle')).toHaveLength(1);
   patches.mockRestore();
+
+  // 二次点击已预览格直接移动，不重复占用主行动；压制先预览再由执行命令触发；Esc 关闭弹窗。
+  const quick = battle(); quick.byId('foe').pos = 63;
+  quick.byId('a1').weapon = generateUnit({ name: 'a1', side: 'ally', scale: 'hero', level: 4, rulesVersion: 'v2', weaponClass: 'bow', weaponLevel: 5, traits: [] }, { seed: 'a1-bow', noVariance: true }).unit.weapon;
+  await load(quick); await select('a1');
+  document.querySelector<HTMLButtonElement>('[data-action="grid-cell"][data-cell="77"]')!.click();
+  expect(snapshot().byId('a1').pos).toBe(84);
+  document.querySelector<HTMLButtonElement>('[data-action="grid-cell"][data-cell="77"]')!.click(); await idle();
+  expect(snapshot().byId('a1').pos).toBe(77);
+  document.querySelector<HTMLButtonElement>('[data-action="grid-suppress"]')!.click();
+  expect(snapshot().byId('foe').suppression).toBeFalsy();
+  expect(document.querySelector<HTMLButtonElement>('[data-action="grid-suppress"]')?.getAttribute('aria-pressed')).toBe('true');
+  document.querySelector<HTMLButtonElement>('.command-finish [data-action="grid-execute"]')!.click(); await idle();
+  expect(snapshot().byId('foe').suppression).toBeTruthy();
+  document.querySelector<HTMLButtonElement>('[data-action="llm-notes"]')!.click();
+  expect(document.querySelector('#llm-notes-title')).not.toBeNull();
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+  expect(document.querySelector('#llm-notes-title')).toBeNull();
   f.service.dispose();
 }, 60000);

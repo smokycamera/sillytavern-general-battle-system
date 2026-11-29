@@ -126,7 +126,7 @@ import { WORKSPACES, workspaceNavigation, workspacePage, showWorkspace, type Wor
 import { renderFormationBattle } from './formation-view.js';
 import { battleAbilities, battleSkillChangeReason, learnedSkills, removedSkillOrder, setBattlePreparedSkills } from './battle-skills.js';
 import { formationSelection, selectFormationUnit, setFormationChoice, orderDraft, FormationQueryCache, type FormationView, type OrderDrafts } from './formation-orders.js';
-import { rideControls, renderTacticalBattle, selectTacticalElement, TacticalQueryCache, MAP_ZOOM_LABELS, type MapZoom, type TacticalView, type TacticalQuerySource, type TacticalAutomation } from './tactical-view.js';
+import { rideControls, renderTacticalBattle, selectTacticalElement, tacticalCellConfirmation, TacticalQueryCache, MAP_ZOOM_LABELS, type MapZoom, type TacticalView, type TacticalQuerySource, type TacticalAutomation } from './tactical-view.js';
 import { aiActsFor, aiControlledAllyIds, resetAllyAi, setUnitAi, type AllyControlDefaults } from './ally-control.js';
 import {
   PANEL_SAVE_SCHEMA_VERSION,
@@ -614,7 +614,7 @@ function restore(): void {
     narrativeErrorIndexes.clear(); narrativeScanner.cancel(); aiScanDialog = undefined;
     workspaceNamespace = adapter.namespace(); workspaceTab = 'battle';
     formationView.selectedId = undefined; formationView.inspectedId = undefined; formationView.nodeId = undefined;
-    tacticalView.selectedId = undefined; tacticalView.targetId = undefined; tacticalView.cell = undefined; tacticalView.inspectedCell = undefined; tacticalView.mode = 'weapon';
+    tacticalView.selectedId = undefined; tacticalView.targetId = undefined; tacticalView.cell = undefined; tacticalView.inspectedCell = undefined; tacticalView.confirmCell = undefined; tacticalView.mode = 'weapon';
     state.editingUnit = null; state.editingDraft = undefined; state.abilityDialog = null; unitConversion = undefined;
     loadoutSkills = undefined;
     builderEditDraft = undefined; builderPreview = undefined; builderSeed = randomId(); state.form = newUnitDraft();
@@ -1236,7 +1236,7 @@ function renderWorkspace(scope: RenderScope, tacticalQuery?: TacticalQuerySource
 function renderBattleToolbar(b: SmallBattle | MassBattle): string {
   const actor=b instanceof SmallBattle?b.active:b.combatants.find(u=>u.id===formationView.selectedId)??b.combatants.find(u=>u.side==='ally'&&u.status==='ready'&&!b.isAttached(u.id));
   const finish = `<div class="battle-finish-actions">${!b.isOver() ? `<button data-action="battle-finish" data-reason="ceasefire">${ui("停止交战并结算")}</button><button class="danger" data-action="battle-finish" data-reason="surrender">${ui("投降并结算")}</button>` : ''}<button data-action="llm-notes">${ui("llm笔记")}</button>${!b.isOver() ? `<button data-action="letter-open" ${letterRecipients(b).length ? '' : 'disabled'}>${ui("发信")}</button>` : ''}</div>`;
-  return `<div class="battle-toolbar"><label class="battle-lethality" title="${ui("本场此后双方生命归零只会濒死失能，编队减员算可救伤兵；取消勾选改回致命。已阵亡的不会复活，已经濒死的保持濒死。")}"><input type="checkbox" data-role="non-lethal" ${b.nonLethal?'checked':''} ${b.isOver()?'disabled':''}>${ui("非致命")}</label>${cannonAmmoControl(actor,b.isOver()||actor?.side!=='ally')}${renderContextStatus()}${b instanceof SmallBattle && b.battlefield ? '' : `<label class="battle-auto"><input type="checkbox" aria-label="${ui("全自动战斗（含主控）")}" data-role="full-auto-battle" ${fullAuto.running ? 'checked' : ''} ${b.isOver() ? 'disabled' : ''}>${ui(fullAuto.running ? '自动推进中 · 点击暂停' : '全自动战斗（含主控）')}</label>`}<label class="battle-tactic" title="${ui("AI替我方单位行动时的取舍：托管、代打本次和全自动都按它")}">${ui("AI策略")} <select data-role="battle-tactic" ${b.isOver() || b.rules.resolutionVersion !== 'v2' ? 'disabled' : ''}>${Object.entries(TACTICAL_PREFERENCES).map(([id,name]) => `<option value="${esc(id)}" ${b.allyTactic === id ? 'selected' : ''}>${ui(name)}</option>`).join('')}</select></label>${finish}</div>`;
+  return `<div class="battle-toolbar"><label class="battle-lethality" title="${ui("本场此后双方生命归零只会濒死失能，编队减员算可救伤兵；取消勾选改回致命。已阵亡的不会复活，已经濒死的保持濒死。")}"><input type="checkbox" data-role="non-lethal" ${b.nonLethal?'checked':''} ${b.isOver()?'disabled':''}>${ui("非致命")}</label>${cannonAmmoControl(actor,b.isOver()||actor?.side!=='ally')}${renderContextStatus(true)}${b instanceof SmallBattle && b.battlefield ? '' : `<label class="battle-auto"><input type="checkbox" aria-label="${ui("全自动战斗（含主控）")}" data-role="full-auto-battle" ${fullAuto.running ? 'checked' : ''} ${b.isOver() ? 'disabled' : ''}>${ui(fullAuto.running ? '自动推进中 · 点击暂停' : '全自动战斗（含主控）')}</label>`}<label class="battle-tactic" title="${ui("AI替我方单位行动时的取舍：托管、代打本次和全自动都按它")}">${ui("AI策略")} <select data-role="battle-tactic" ${b.isOver() || b.rules.resolutionVersion !== 'v2' ? 'disabled' : ''}>${Object.entries(TACTICAL_PREFERENCES).map(([id,name]) => `<option value="${esc(id)}" ${b.allyTactic === id ? 'selected' : ''}>${ui(name)}</option>`).join('')}</select></label>${finish}</div>`;
 }
 function renderRoundIntents(b: SmallBattle | MassBattle, intents: import('./llm-command.js').RoundIntents | undefined): string {
   const labels = { attack: '进攻', advance: '推进', hold: '驻守', withdraw: '后撤', support: '支援', open_gate: '开门', close_gate: '关门', use_ability: '使用技能或道具' };
@@ -1285,12 +1285,12 @@ function renderDiplomacyDialog(): string {
     <div class="row"><button class="primary" data-action="diplomacy-reply" data-mode="accept" data-id="${offer.id}" data-seed="${esc(b.seed)}">${ui("同意")}</button><button data-action="diplomacy-reply" data-mode="reject" data-id="${offer.id}" data-seed="${esc(b.seed)}">${ui("拒绝")}</button></div>
   </section></div>`;
 }
-function renderContextStatus(): string {
+function renderContextStatus(liveOnly = false): string {
   const stage = llmContext.stage, retry = stage && stage.attempt > 1 ? `第${stage.attempt}次尝试` : '';
   const step = stage?.of === 2 ? `${stage.step === 'layout' ? '正在布置地图（2/2' : '正在读取正文（1/2'}${retry ? '，' + retry : ''}）…` : `正在读取正文${retry ? `（${retry}）` : ''}…`;
   const status = Object.entries(llmCommanders).filter(([, c]) => c.status && (currentBattle() ? c.statusBattle === currentBattle()!.seed : c.busy)).map(([side, c]) => `<p role="status">${side === 'neutral' ? '第三方' : '敌军'}：${esc(c.status)}${c.busy ? ` <button data-action="llm-command-stop">${ui("暂停指挥")}</button>` : ''}</p>`).join('');
   return (llmContext.busy ? `<p role="status">${step} <button data-action="llm-stop">${ui("取消读取")}</button></p>`
-    : state.encounterContext ? `<p class="sub">${esc(llmContextSummary(state.encounterContext))}</p>` : '') + status;
+    : !liveOnly && state.encounterContext ? `<p class="sub">${esc(llmContextSummary(state.encounterContext))}</p>` : '') + status;
 }
 function renderBattleExit(b: SmallBattle | MassBattle): string {
   const archived = state.committedOutcomeIds.includes(battleIdOf(b)), deleted=state.deletedReportIds?.includes(battleIdOf(b));
@@ -2639,7 +2639,7 @@ function inspectBattleMap(el: HTMLElement): void {
   if (!battle?.battlefield) return;
   battle.withReadOnlyQueries(() => {
     const act = el.dataset.action;
-    const query = selectTacticalElement(battle, tacticalView, act === 'grid-cell' ? { cell: Number(el.dataset.cell) }
+    const query = selectTacticalElement(battle, tacticalView, act === 'grid-cell' ? { cell: Number(el.dataset.cell), inspectOnly: !el.classList.contains('grid-cell') }
       : act === 'grid-mode' ? { mode: el.dataset.mode } : { unitId: el.dataset.unit }, tacticalQueries);
     render('view', query);
   });
@@ -2727,7 +2727,7 @@ async function handleAction(e: Event): Promise<void> {
       for (const [unitId, order] of Object.entries(state.orderDraft)) {
         if (removedSkillOrder(draft.id, removed, { unitId, ...order })) state.orderDraft[unitId] = { type: 'hold' };
       }
-      state.abilityDialog = null; tacticalView.mode = 'weapon';
+      state.abilityDialog = null; tacticalView.mode = 'weapon'; tacticalView.confirmCell = undefined;
       if (!(await persist())) throw Error(state.saveReceipt?.error ?? '技能选择尚未保存，请重试');
       loadoutSkills = undefined; render(); toast('上场技能已更换');
       return;
@@ -2825,7 +2825,7 @@ async function handleAction(e: Event): Promise<void> {
               toast('旧战报未保存开局指挥记录，已重新准备LLM指挥官');
             }
           }
-          Object.assign(tacticalView,{selectedId:state.small?.active?.id,targetId:undefined,cell:undefined,inspectedCell:undefined,mode:'weapon'});
+          Object.assign(tacticalView,{selectedId:state.small?.active?.id,targetId:undefined,cell:undefined,inspectedCell:undefined,confirmCell:undefined,mode:'weapon'});
           Object.assign(formationView,{selectedId:undefined,inspectedId:undefined,nodeId:undefined});
           workspaceTab='battle';showWorkspace('battle');
           if(state.small)(await runAuto());(await persist());toast('已恢复原开局，重战结果将替换原战果');
@@ -2874,10 +2874,6 @@ async function handleAction(e: Event): Promise<void> {
     render(); return;
   }
   if (MAP_INSPECTION.includes(act)) { inspectBattleMap(el); return; }
-  if (act === 'grid-flight' || act === 'grid-retreat') {
-    tacticalView.mode = act === 'grid-retreat' ? 'retreat' : el.dataset.airborne === 'true' ? 'flight:takeoff' : 'flight:land';
-    tacticalView.cell = undefined; render('view'); return;
-  }
   // 相机/主题是纯视图操作，不保存、不重新渲染，也不触发自动回合。
   if (act === 'battle-replay' || act === 'battle-highlight') { replayBattleTrace(act === 'battle-highlight' ? Number(el.dataset.event) : undefined); return; }
   if (act === 'grid-command-focus') { document.querySelector('.grid-command')?.scrollIntoView({ block: 'start' }); return; }
@@ -2926,7 +2922,7 @@ async function executePanelAction(act: string, task: () => void | Promise<void>)
         if (!(await persistBattleResult())) return;
         await runAuto();
       }
-      tacticalView.selectedId = state.small.active?.id; tacticalView.targetId = undefined; tacticalView.cell = undefined;
+      tacticalView.selectedId = state.small.active?.id; tacticalView.targetId = undefined; tacticalView.cell = undefined; tacticalView.confirmCell = undefined;
     }
     if (!state.small?.battlefield && (platformEndedTurn || ['small-start', 'mass-start', 'small-attack', 'small-sidearm', 'small-batch-attack', 'small-charge', 'small-move', 'small-retreat', 'small-auto-act', 'small-endturn', 'ability-confirm'].includes(act))) {
       if (!(await persist())) return;
@@ -3480,7 +3476,7 @@ const actions: Record<string, (el: HTMLElement) => void | Promise<void>> = {
     const b = state.small, id = el.dataset.actor;
     if (!b || !id || id !== b.active?.id || b.active.side !== 'ally') throw Error('行动者已变化，请重新预览');
     b.climb(id, Number(el.dataset.cell));
-    tacticalView.cell = undefined;
+    tacticalView.cell = undefined; tacticalView.confirmCell = undefined;
   },
   'small-platform': (el) => {
     const b = state.small, actor = b?.active, kind = el.dataset.kind;
@@ -3488,7 +3484,7 @@ const actions: Record<string, (el: HTMLElement) => void | Promise<void>> = {
     const count = el.parentElement?.querySelector<HTMLInputElement>('input[data-ride-count]');
     b.platforms.act(actor,kind as 'leave'|'select'|'board'|'merge',el.dataset.id!, count ? count.valueAsNumber : undefined);
     tacticalView.selectedId = b.active?.id; tacticalView.targetId = undefined;
-    tacticalView.cell = undefined; tacticalView.mode = 'move';
+    tacticalView.cell = undefined; tacticalView.confirmCell = undefined; tacticalView.mode = 'move';
   },
   'grid-flight': (el) => {
     const b = state.small; const actorId = el.dataset.actor;
@@ -3498,7 +3494,7 @@ const actions: Record<string, (el: HTMLElement) => void | Promise<void>> = {
   'grid-move': (el) => {
     const b = state.small; const actorId = el.dataset.actor;
     if (!b || !actorId || actorId !== b.active?.id) throw new Error('行动者已变化，请重新预览');
-    b.moveTo(actorId, tacticalView.cell!); tacticalView.cell = undefined;
+    b.moveTo(actorId, tacticalView.cell!); tacticalView.cell = undefined; tacticalView.confirmCell = undefined;
   },
   'grid-execute': (el) => {
     const b = state.small!;
@@ -3507,6 +3503,7 @@ const actions: Record<string, (el: HTMLElement) => void | Promise<void>> = {
     const mode = el.dataset.mode!; const target = el.dataset.target!;
     if (mode === 'flight:takeoff' || mode === 'flight:land') { b.changeFlight(actorId,mode === 'flight:takeoff'); tacticalView.mode='move'; }
     else if (mode === 'retreat') { b.retreat(actorId); tacticalView.mode='move'; }
+    else if (mode === 'suppress') { b.suppress(actorId, target); tacticalView.mode = 'weapon'; }
     else if (mode === 'weapon' || mode === 'weapon:sidearm' || mode.startsWith('batch:') || isVolleyMode(mode)) b.playerWeaponAttack(actorId,target,optionWeaponMode(mode));
     else if (mode === 'charge') b.attack(actorId, target, { charge: true });
     else {
@@ -3514,7 +3511,7 @@ const actions: Record<string, (el: HTMLElement) => void | Promise<void>> = {
       const result = b.useAbility(actorId, abilityId, target);
       if (!result.ok) throw new Error(result.reason ?? '技能不可用');
     }
-    tacticalView.cell = undefined;
+    tacticalView.cell = undefined; tacticalView.confirmCell = undefined;
   },
   'grid-watch': () => { state.small!.setOverwatch(state.small!.active!.id); },
   'grid-haste': () => { const b = state.small!, id = b.active!.id; b.selectHaste(id, !b.hasteSelected.has(id)); },
@@ -4190,23 +4187,58 @@ async function afterSmallAction(endTurn = true): Promise<void> {
 // ---------- 绑定 ----------
 
 document.addEventListener('click', e => {
-  const action = (e.target as HTMLElement).closest<HTMLElement>('[data-action]')?.dataset.action;
-  if (!action) return;
+  const target = (e.target as HTMLElement).closest<HTMLElement>('[data-action]');
+  const action = target?.dataset.action;
+  if (!action || !target) return;
   if (action === 'inventory-loot-open' || action === 'inventory-loot-close') {
-    void inventoryPanel.handleAction((e.target as HTMLElement).closest<HTMLElement>('[data-action]')!);
+    void inventoryPanel.handleAction(target);
     return;
   }
   if (['workspace-tab', 'plugin-toggle', 'language-toggle', 'theme-toggle', 'grid-pan', 'grid-focus', 'grid-zoom', 'grid-overview', 'modal-stop', 'llm-stop', 'llm-command-stop', 'llm-notes', 'llm-notes-close', 'letter-open', 'letter-close', 'llm-models', 'ai-scan', 'ai-scan-confirm', 'ai-scan-cancel', 'narrative-error', 'narrative-recognized'].includes(action) || action.startsWith('worldbook-')) { void handleAction(e); return; }
+  if (action === 'grid-flight' || action === 'grid-retreat' || action === 'grid-suppress') {
+    if (target instanceof HTMLButtonElement && target.disabled) return;
+    if (uiBusy) { toast('正在保存上一项操作，请稍候…'); return; }
+    if (action === 'grid-suppress' && target.dataset.target) tacticalView.targetId ??= target.dataset.target;
+    tacticalView.mode = action === 'grid-retreat' ? 'retreat' : action === 'grid-suppress' ? 'suppress' : target.dataset.airborne === 'true' ? 'flight:takeoff' : 'flight:land';
+    tacticalView.cell = undefined; tacticalView.confirmCell = undefined; render('view');
+    return;
+  }
   if (MAP_INSPECTION.includes(action)) {
     if (uiBusy) { toast('正在保存上一项操作，请稍候…'); return; }
-    try { inspectBattleMap((e.target as HTMLElement).closest<HTMLElement>('[data-action]')!); }
+    if (action === 'grid-cell' && target.classList.contains('grid-cell') && state.small?.battlefield) {
+      const cell = Number(target.dataset.cell);
+      const confirmed = state.small.withReadOnlyQueries(() => tacticalCellConfirmation(state.small!, tacticalView, cell, tacticalQueries));
+      if (confirmed) {
+        const proxy = document.createElement('button');
+        proxy.dataset.action = confirmed.action;
+        proxy.dataset.actor = confirmed.actorId;
+        if (confirmed.action === 'grid-execute') {
+          proxy.dataset.mode = confirmed.mode;
+          proxy.dataset.target = confirmed.targetId;
+        } else {
+          proxy.dataset.cell = String(confirmed.cell);
+        }
+        void panelTask(async () => {
+          battleSaveFailed = false;
+          let completed = false;
+          try {
+            completed = await executePanelAction(confirmed.action, async () => { await actions[confirmed.action]?.(proxy); });
+          } catch (err) {
+            toast(`⚠ ${err instanceof Error ? err.message : String(err)}`);
+          }
+          render(EARLY_BATTLE_RESULT.includes(confirmed.action) && completed ? 'none' : 'all');
+        }, false, target);
+        return;
+      }
+    }
+    try { inspectBattleMap(target); }
     catch (error) { restore(); toast(error instanceof Error ? error.message : String(error)); render(); }
     return;
   }
   // Scan/reload validate the refreshed service themselves; they must remain
   // reachable when a host metadata refresh invalidates the old panel session.
   const viewOnly = ['class-migration-later','save-retry', 'archive-reload', 'narrative-scan', 'pending-scan', 'workspace-tab', 'theme-toggle', 'grid-pan', 'grid-focus', 'grid-zoom', 'grid-inspect-unit', 'grid-cell', 'grid-mode', 'narrative-review', 'log-detail', 'unit-detail', 'role-detail', 'modal-stop', 'migration-export', 'loadout-skills', 'loadout-skills-close', 'loadout-skill-delete'].includes(action);
-  const feedback = !viewOnly && /^(grid-|small-|mass-|formation-)/.test(action) ? (e.target as HTMLElement).closest<HTMLElement>('[data-action]') ?? undefined : undefined;
+  const feedback = !viewOnly && /^(grid-|small-|mass-|formation-)/.test(action) ? target : undefined;
   if (action === 'formation-select-actor') {
     if (uiBusy) { toast('正在保存上一项操作，请稍候…'); return; }
     void handleAction(e).catch(error => { restore(); toast(error instanceof Error ? error.message : String(error)); render(); });
@@ -4782,10 +4814,24 @@ void resumeSmallTurnIfNeeded();
 catchUpScan();
 
 document.addEventListener('keydown', event => {
-  const dialog = document.querySelector<HTMLElement>('.inventory-editor'); if (!dialog) return;
-  if (event.key === 'Escape') { event.preventDefault(); void inventoryPanel.handleAction(dialog.querySelector<HTMLElement>('[data-action="inventory-close-draft"]')!); return; }
+  const inventoryDialog = document.querySelector<HTMLElement>('.inventory-editor');
+  const modalDialog = inventoryDialog ? null : document.querySelector<HTMLElement>('#workspace-dialog .modal-card');
+  const dialog = inventoryDialog ?? modalDialog;
+  if (!dialog) return;
+  if (event.key === 'Escape') {
+    if (inventoryDialog) {
+      event.preventDefault();
+      void inventoryPanel.handleAction(inventoryDialog.querySelector<HTMLElement>('[data-action="inventory-close-draft"]')!);
+      return;
+    }
+    const dismiss = dialog.querySelector<HTMLElement>(
+      '[data-action="letter-close"], [data-action="llm-notes-close"], [data-action="ai-scan-cancel"], [data-action="loadout-skills-close"], [data-action="ability-cancel"]',
+    );
+    if (dismiss) { event.preventDefault(); dismiss.click(); }
+    return;
+  }
   if (event.key !== 'Tab') return;
-  const controls = [...dialog.querySelectorAll<HTMLElement>('button:not(:disabled),input:not(:disabled),select:not(:disabled),summary,[tabindex="0"]')].filter(el => el.getClientRects().length);
+  const controls = [...dialog.querySelectorAll<HTMLElement>('button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),summary,[tabindex="0"]')].filter(el => el.getClientRects().length);
   if (!controls.length) return;
   const first = controls[0]!, last = controls.at(-1)!;
   if (event.shiftKey && (document.activeElement === first || !dialog.contains(document.activeElement))) { event.preventDefault(); last.focus(); }

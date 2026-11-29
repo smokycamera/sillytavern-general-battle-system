@@ -1863,5 +1863,10 @@
   "叙事记录": "Story record",
   "主手空置": "No primary weapon",
   "范围": " Area",
-  "魔法": "Magic"
+  "魔法": "Magic",
+  "点选地格查看详情；再次点击已预览的落点或目标可直接执行。": "Select a tile to inspect. Tap a previewed destination or target again to execute.",
+  "点击蓝边可达格预览移动，再次点击该格或点上方按钮确认。": "Select a reachable tile to preview movement. Tap it again or use Execute Move to confirm.",
+  "蓝底可达 · 再次点击已选格确认": "Blue reachable · Tap selected tile again to confirm",
+  "浅蓝射程 · 再次点击已选目标执行": "Light blue range · Tap selected target again to execute",
+  "移动至队友格请先切到「移动」再点该格；濒死单位不占容量，存活敌军仍阻路。": "To move onto an allied unit's tile, select Move first. Dying units take up no space; living enemies block movement."
 }

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { generatedField, generateUnit, generatedLayeredField, SmallBattle, V11_OVERFLOW_D20, V12_OVERFLOW_D20, standardField, traitRegistry } from '../../engine/src/index.js';
 import { TavernJevAdapter } from './jev-adapter.js';
 import { tacticalFixture } from '../../scripts/p4-tactical-fixture.js';
-import { renderTacticalBattle, selectTacticalElement, tacticalSelection, TacticalQueryCache, type TacticalView } from './tactical-view.js';
+import { renderTacticalBattle, selectTacticalElement, tacticalCellConfirmation, tacticalSelection, TacticalQueryCache, type TacticalView } from './tactical-view.js';
 
 describe('战术地图查看与确认', () => {
   it('切换武器、技能和模式保留目标，目标不适用时等待重新选择', () => {
@@ -202,5 +202,43 @@ describe('战术地图查看与确认', () => {
     enemy.hp = 0; enemy.status = 'dead'; b.endTurn();
     expect(b.isOver()).toBe(true);
     expect(renderTacticalBattle(b, { mode: 'weapon', selectedId: 'scout' })).not.toContain('grid-last-seen');
+  });
+  it('合并重复确认按钮，统一压制预览，且支持无歧义落点与目标的二次点击确认', () => {
+    const { b } = tacticalFixture(), actor = b.byId('a'), enemy = b.byId('b');
+    const view: TacticalView = { mode: 'weapon', selectedId: actor.id };
+    // 右侧命令栏只保留一个 primary 执行按钮（不重复渲染底部确认按钮）。
+    const commandHtml = renderTacticalBattle(b, view).split('<div class="grid-command">')[1]!.split('<div class="grid-mobile-shortcuts">')[0]!;
+    expect(commandHtml.match(/class="primary"/g)).toHaveLength(1);
+    // 首次点选敌格仅预览，二次点选同一无歧义目标格返回确认动作；切技能或仅查看地标后不误触发确认。
+    expect(tacticalCellConfirmation(b, view, enemy.pos!)).toBeUndefined();
+    selectTacticalElement(b, view, { cell: enemy.pos });
+    expect(tacticalCellConfirmation(b, view, enemy.pos!)).toEqual({ action: 'grid-execute', actorId: actor.id, mode: 'weapon', targetId: enemy.id });
+    expect(renderTacticalBattle(b, view)).toContain('confirm-ready');
+    const fire = actor.abilities.find(a => a.definitionId === 'bp-firestorm')!;
+    selectTacticalElement(b, view, { mode: fire.id });
+    expect(tacticalCellConfirmation(b, view, enemy.pos!)).toBeUndefined();
+    expect(renderTacticalBattle(b, view)).not.toContain('confirm-ready');
+    selectTacticalElement(b, view, { mode: 'weapon' });
+    selectTacticalElement(b, view, { cell: enemy.pos, inspectOnly: true });
+    expect(tacticalCellConfirmation(b, view, enemy.pos!)).toBeUndefined();
+    // 移动模式：首次选格仅预览，二次点同一格确认移动；右侧栏仍只有 1 个 primary 按钮。
+    selectTacticalElement(b, view, { cell: 46 });
+    expect(view.mode).toBe('move'); expect(view.cell).toBe(46);
+    expect(tacticalCellConfirmation(b, view, 46)).toEqual({ action: 'grid-move', cell: 46, actorId: actor.id });
+    const moveCommandHtml = renderTacticalBattle(b, view).split('<div class="grid-command">')[1]!.split('<div class="grid-mobile-shortcuts">')[0]!;
+    expect(moveCommandHtml.match(/class="primary"/g)).toHaveLength(1);
+    // 压制模式：点选敌方切换压制目标而不跳出压制模式，并高亮压制预览。
+    selectTacticalElement(b, view, { mode: 'suppress' });
+    selectTacticalElement(b, view, { cell: enemy.pos });
+    expect(view.mode).toBe('suppress'); expect(view.targetId).toBe(enemy.id);
+    const suppressHtml = renderTacticalBattle(b, view);
+    expect(suppressHtml).toContain('data-action="grid-suppress"');
+    expect(suppressHtml).toContain('aria-pressed="true"');
+    expect(suppressHtml).toContain('data-mode="suppress"');
+    // 同格多名合法目标时不误触发二次点击确认。
+    b.byId('d').pos = enemy.pos;
+    selectTacticalElement(b, view, { mode: 'weapon' });
+    selectTacticalElement(b, view, { cell: enemy.pos });
+    expect(tacticalCellConfirmation(b, view, enemy.pos!)).toBeUndefined();
   });
 });

@@ -143,7 +143,12 @@
   .map-toolbar .map-legend { flex-basis:100%; }
   .map-tools { margin-left:0; width:100%; }
   .map-tools > * { flex:1; }
-  .map-tools > button, .map-key > summary { justify-content:center; min-height:40px; }
+  .map-tools > button, .map-key > summary { justify-content:center; min-height:38px; padding:4px 6px; font-size:11.5px; }
 }
+@media (max-height:500px) and (max-width:900px) {
+  .tactical-workspace .grid-camera { height:min(64vh,300px); }
+}
+.tactical-workspace .grid-cell.confirm-ready { box-shadow:inset 0 0 0 2.5px var(--gold), inset 0 0 0 5px color-mix(in srgb,var(--gold) 25%,transparent); }
+.tactical-workspace .grid-cell.targeted.confirm-ready { box-shadow:inset 0 0 0 3px var(--enemy), inset 0 0 0 6px color-mix(in srgb,var(--gold) 36%,transparent); }
 @media (prefers-reduced-motion:reduce) { .tactical-workspace .grid-cell.trace-pulse { animation:none; } }
 .tactical-heading .turn-indicator { padding:0; font-size:inherit; }

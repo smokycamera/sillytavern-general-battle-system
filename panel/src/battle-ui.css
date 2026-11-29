@@ -1,12 +1,14 @@
 /* 轻量兵棋素材：六类程序纹理与SVG轮廓随单文件构建，无远程图片请求。 */
-.battle-toolbar { display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;padding:8px 12px;background:var(--panel);border:1px solid var(--line);border-radius:8px; }
-.battle-toolbar label { display:flex;align-items:center;gap:6px;min-height:36px; }
+.battle-toolbar { display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;margin-bottom:8px;padding:6px 10px;background:var(--panel);border:1px solid var(--line);border-radius:8px; }
+.battle-toolbar label { display:flex;align-items:center;gap:5px;min-height:34px;font-size:12px; }
+.battle-toolbar select { min-height:34px;font-size:12px; }
+.battle-toolbar button { min-height:34px;padding:4px 9px;font-size:12px; }
 .battle-toolbar .battle-auto { color:var(--txt);margin-right:auto; }
-.battle-toolbar details { position:relative; }.battle-toolbar summary{cursor:pointer;padding:8px;min-height:36px;}
+.battle-toolbar details { position:relative; }.battle-toolbar summary{cursor:pointer;padding:6px 8px;min-height:34px;}
 .battle-toolbar details[open]{background:var(--card);padding:0 6px;border-radius:6px;}.battle-toolbar details[open] button{display:block;width:100%;margin-bottom:6px;}
-.battle-highlights{border:1px solid var(--line);border-left:3px solid var(--gold);border-radius:6px;padding:8px 10px;margin-bottom:12px;background:var(--card);}
-.latest-action{display:flex;gap:10px;align-items:center;justify-content:space-between;}.latest-action>span{min-width:0;overflow-wrap:anywhere;}.latest-action b{color:var(--gold);margin-right:6px;}.latest-action button{flex-shrink:0;min-height:36px!important;}
-.battle-highlights summary{cursor:pointer;color:var(--dim);padding-top:6px;}.highlight-event{display:block;text-align:left;width:100%;margin-top:6px;}
+.battle-highlights{border:1px solid var(--line);border-left:3px solid var(--gold);border-radius:6px;padding:6px 9px;margin-bottom:8px;background:var(--card);}
+.latest-action{display:flex;gap:8px;align-items:center;justify-content:space-between;}.latest-action>span{min-width:0;overflow-wrap:anywhere;font-size:12px;}.latest-action b{color:var(--gold);margin-right:6px;}.latest-action button{flex-shrink:0;min-height:34px!important;padding:4px 9px;font-size:12px;}
+.battle-highlights summary{cursor:pointer;color:var(--dim);padding-top:4px;min-height:32px;font-size:12px;}.highlight-event{display:block;text-align:left;width:100%;margin-top:5px;}
 .formation-grid{position:relative;}
 .tactical-workspace[data-ended=true] .grid-mobile-shortcuts{display:none;}
 .unit-symbol{width:17px;height:17px;flex-shrink:0;display:inline-block;vertical-align:middle;color:currentColor;}.unit-symbol .f{fill:currentColor;stroke:none;}.unit-symbol .s{fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;}
@@ -32,15 +34,28 @@
 .report-send-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0;}.report-preview{white-space:pre-wrap;overflow-wrap:anywhere;max-height:340px;overflow:auto;background:var(--card);padding:12px;border-radius:6px;}.report-receipts>div{padding:8px 0;border-bottom:1px solid var(--line);}
 .prompt-pin-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;padding:8px 0;}.prompt-pin-list label{display:flex;gap:6px;align-items:center;min-height:36px;}.prompt-scope details{margin-top:8px;}.prompt-scope summary{cursor:pointer;min-height:36px;}.prompt-scope ul{padding-left:20px;}.prompt-scope>p{margin:6px 0;}
 .gear-comparison{width:100%;border-collapse:collapse;margin:8px 0;font-size:12px;}.gear-comparison th,.gear-comparison td{padding:6px;text-align:left;border-bottom:1px solid var(--line);}.gear-comparison th{color:var(--dim);font-weight:400;}.gear-comparison td:last-child{color:var(--gold);}
-@media(max-width:600px){
- .workspace-main .battle-toolbar{padding:6px 8px;gap:6px;}.battle-toolbar label{font-size:12px;}.battle-toolbar select{max-width:112px;font-size:12px;min-height:36px;}.battle-toolbar .battle-auto{flex:1;min-width:170px;}.battle-toolbar details{margin-left:auto;}
- .workspace-page>.tactical-workspace,.workspace-page>.formation-workspace{padding:10px;}.tactical-heading{margin-bottom:8px;}.tactical-heading h2{font-size:17px;}.turn-indicator{margin:6px 0;}.latest-action{font-size:12px;}.battle-highlights{padding:7px 9px;}.round-feedback .feedback-lead{font-size:12px;}
- .grid-mobile-shortcuts{display:flex;flex-direction:column;align-items:stretch;gap:5px;padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px));}
- .grid-mobile-shortcuts .mobile-command-context{display:flex;justify-content:space-between;gap:8px;align-items:center;min-width:0;}.mobile-command-context b{font-size:12px;overflow-wrap:anywhere;}.grid-mobile-shortcuts .mobile-command-context small{font-size:11px;white-space:normal;min-width:80px;}
- .mobile-command-buttons{display:flex;gap:6px;}.mobile-command-buttons button{flex:1;min-width:0;}.mobile-command-buttons button.primary{flex:1.5;}
- .workspace-main:has(.workspace-page[data-workspace=battle]:not([hidden]) .grid-mobile-shortcuts){padding-bottom:116px;}
- .battle-exit .row button{flex:1;min-width:100px;}.prompt-scope .row label{display:flex;flex-wrap:wrap;gap:5px;}
+
+/* 弹窗统一表单样式与触控友好度 */
+.modal-card label { display:block; margin:8px 0; color:var(--dim); font-size:12px; }
+.modal-card textarea, .modal-card select, .modal-card input[type="text"], .modal-card input[type="number"] {
+  display:block; width:100%; max-width:100%; box-sizing:border-box; margin-top:5px;
+  padding:8px 10px; border:1px solid var(--line); border-radius:6px;
+  background:var(--card); color:var(--txt); font:inherit;
 }
+.modal-card select { min-height:42px; }
+.modal-card textarea { resize:vertical; line-height:1.6; }
+.modal-card .row { justify-content:space-between; margin-top:10px; }
+
+/* 行动模式按钮自然排布，不因无飞行能力留下空洞 */
+.command-modes [data-action="grid-flight"],
+.command-modes [data-action="grid-suppress"],
+.command-modes [data-action="loadout-skills"],
+.command-modes [data-action="grid-retreat"] { grid-area:auto; }
+
+/* 收紧战术工作区顶部间距，让地图尽早进入首屏 */
+.tactical-workspace { padding:14px; }
+.tactical-heading { margin-bottom:6px; }
+
 @media(prefers-reduced-motion:reduce){.trace-active{animation:none;opacity:.7}.trace-pulse{animation:none}.battle-damage-float{animation:none;translate:none;}}
 .member-health-panel{display:grid;gap:6px;padding:10px;margin:8px 0;border:1px solid var(--line);border-radius:6px;background:var(--card);font-size:12px;overflow-wrap:anywhere}.member-health-panel>div{display:flex;gap:6px;flex-wrap:wrap}.member-health-group{display:inline-block;padding:4px 6px;border:1px solid var(--line);border-radius:4px}.member-health-panel>span,.member-health-panel small{color:var(--dim)}.cannon-ammo{display:flex;align-items:center;flex-wrap:wrap;gap:6px;max-width:100%}.cannon-ammo select{max-width:100%}.power-anchor{line-height:1.6}
 
@@ -67,7 +82,7 @@ button[data-processing="true"] { outline: 2px solid var(--accent, #cdbb86); opac
 .structure-actions { display:flex; flex-wrap:wrap; gap:.35rem; }
 .structure-actions button { white-space:normal; }
 
-.grid-command>.command-finish{position:sticky;top:0;z-index:15;margin:0 0 12px;padding:8px 0;background:var(--card);grid-template-columns:repeat(3,minmax(0,1fr));}
+.grid-command>.command-finish{position:sticky;top:0;z-index:15;margin:0 0 10px;padding:8px 0;background:var(--panel);grid-template-columns:repeat(3,minmax(0,1fr));}
 .fixed-auto{white-space:nowrap;font-size:12px;display:flex;align-items:center;gap:4px;}
 /* AI托管：此单位 / 非主控 / 全自动 同排，跟在「AI代打本次」下方。 */
 .ai-takeover{display:inline-flex;flex-wrap:wrap;align-items:center;gap:2px 12px;font-size:12px;}
@@ -75,7 +90,7 @@ button[data-processing="true"] { outline: 2px solid var(--accent, #cdbb86); opac
 .ai-takeover label,.command-finish>.ai-takeover label{display:flex;align-items:center;gap:4px;margin:0;min-height:28px;white-space:nowrap;font-size:12px;color:var(--txt);}
 .command-finish>.ai-takeover{grid-column:1/-1;}
 .battle-toolbar .battle-tactic{margin-left:auto;}
-.battle-finish-actions{display:flex;flex-basis:100%;justify-content:flex-end;gap:8px;flex-wrap:wrap;}
+.battle-finish-actions{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin-left:auto;}
 .llm-notes-dialog{width:min(700px,96vw);}.llm-notes-side{border-top:1px solid var(--line);margin-top:12px;padding-top:8px;}.llm-notes-side p,.llm-notes-side li{white-space:pre-wrap;overflow-wrap:anywhere;}
 .grid-search-mark{position:absolute;right:3px;bottom:3px;width:4px;height:4px;border-radius:50%;background:var(--ally);pointer-events:none;z-index:2;}
 
@@ -101,3 +116,55 @@ button[data-processing="true"] { outline: 2px solid var(--accent, #cdbb86); opac
 
 html[lang="en"] body[aria-busy="true"] .app-save::before { content: "Working…"; }
 body[aria-busy="true"] .app-save:has(> :only-child:empty) { display:flex; }
+
+@media(max-width:900px){
+  body:has(.tactical-workspace) { padding-bottom:0; }
+  .grid-command > .command-finish { position:static; top:auto; margin:0 0 10px; padding:0 0 8px; background:transparent; }
+  .grid-mobile-shortcuts { display:flex; flex-direction:column; align-items:stretch; gap:6px; padding:7px 10px calc(7px + env(safe-area-inset-bottom,0px)); }
+  .grid-mobile-shortcuts .mobile-command-context { display:flex; justify-content:space-between; gap:8px; align-items:center; min-width:0; }
+  .grid-mobile-shortcuts .mobile-command-info { min-width:0; flex:1; }
+  .grid-mobile-shortcuts .mobile-command-info b { display:block; font-size:12px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .grid-mobile-shortcuts .mobile-command-info small { display:block; font-size:11px; color:var(--dim); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .grid-mobile-shortcuts .fixed-auto { flex:none; min-height:32px; padding:2px 6px; border:1px solid var(--line); border-radius:5px; background:var(--card); font-size:11px; }
+  .mobile-command-buttons { display:flex; gap:6px; }
+  .mobile-command-buttons button { flex:1; min-width:0; min-height:44px; padding:8px 6px; font-size:12.5px; }
+  .mobile-command-buttons button.primary { flex:1.7; }
+  .workspace-main:has(.workspace-page[data-workspace=battle]:not([hidden]) .grid-mobile-shortcuts) { padding-bottom:112px; }
+}
+@media(max-width:600px){
+  body[data-native="true"] .app-header { padding:5px 10px; gap:6px; min-height:36px; }
+  body[data-native="true"] .app-brand h1 { font-size:14px; }
+  body[data-native="true"] .app-controls button { min-height:36px; padding:4px 7px; font-size:11.5px; }
+  .workspace-nav { padding:4px 6px; gap:2px; }
+  .workspace-nav button { min-height:38px; font-size:12.5px; padding:4px 2px; }
+  .workspace-main { padding:8px; }
+  .workspace-main .battle-toolbar { padding:6px 8px; gap:5px 8px; margin-bottom:6px; }
+  .battle-toolbar label { font-size:12px; min-height:34px; }
+  .battle-toolbar select { max-width:116px; font-size:12px; min-height:34px; }
+  .battle-toolbar .battle-auto { flex:1; min-width:160px; }
+  .battle-toolbar .battle-tactic { margin-left:0; }
+  .battle-finish-actions { flex-basis:100%; margin-left:0; justify-content:flex-start; gap:5px; }
+  .battle-finish-actions button { flex:1 1 auto; min-height:36px; padding:5px 7px; font-size:11.5px; }
+  .workspace-page > .tactical-workspace, .workspace-page > .formation-workspace { padding:8px; }
+  .tactical-heading { margin-bottom:6px; gap:8px; }
+  .tactical-heading h2 { font-size:16px; }
+  .turn-indicator { margin:4px 0; }
+  .latest-action { font-size:12px; }
+  .battle-highlights { padding:6px 8px; margin-bottom:6px; }
+  .round-feedback { padding:8px 10px; margin:8px 0; }
+  .round-feedback .feedback-lead { font-size:12px; }
+  .map-inspector { padding:8px 10px; margin-top:8px; }
+  .battle-exit .row button { flex:1; min-width:100px; }
+  .prompt-scope .row label { display:flex; flex-wrap:wrap; gap:5px; }
+  .modal-backdrop { align-items:flex-end; padding:0; }
+  .modal-card { width:100%; max-width:100%; max-height:88dvh; border-radius:14px 14px 0 0; border-bottom:0; padding:14px 14px calc(14px + env(safe-area-inset-bottom,0px)); }
+  .modal-card .row button { flex:1; min-height:44px; }
+  .modal-card > .row:first-child button { flex:0 0 auto; min-width:68px; }
+}
+@media(max-height:500px) and (max-width:900px){
+  .grid-mobile-shortcuts { flex-direction:row; align-items:center; gap:8px; padding:5px 10px calc(5px + env(safe-area-inset-bottom,0px)); }
+  .grid-mobile-shortcuts .mobile-command-context { flex:1; min-width:0; }
+  .grid-mobile-shortcuts .mobile-command-buttons { flex:none; }
+  .grid-mobile-shortcuts .mobile-command-buttons button { flex:none; min-height:38px; padding:6px 10px; }
+  .workspace-main:has(.workspace-page[data-workspace=battle]:not([hidden]) .grid-mobile-shortcuts) { padding-bottom:60px; }
+}
