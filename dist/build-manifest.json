@@ -1,8 +1,8 @@
 {
   "format": "tavern-battle-native-build",
   "version": "3.0.26",
-  "builtAt": "2026-12-12T08:08:20.645Z",
-  "sourceFingerprint": "4be28f70e7822f9c7b4b30d10daf4a9a8d8c9b9bede5441dcc3796ea01860a89",
+  "builtAt": "2026-12-12T13:38:19.853Z",
+  "sourceFingerprint": "5dfc4096609c63ce467240dcbeb208766017658256fcd9295d9685fea327359d",
   "baselineSha256": "05b8534c9f65725f38a000c04d25c8e6b9224505fd57ad9969fed39a075c0f57",
   "files": [
     {
@@ -17,13 +17,13 @@
     },
     {
       "path": "README.md",
-      "bytes": 4007,
-      "sha256": "f452dfa051a9654f30048a0ff15b6c990e0d084e0d603c9784b2f70cbfc68c01"
+      "bytes": 4006,
+      "sha256": "43e1d8f8619b6d25e0eefd4fdad71e0150d48d0eab3fc59b3fb178a14a6b4c23"
     },
     {
       "path": "README.zh-CN.md",
-      "bytes": 3512,
-      "sha256": "f0745af54ed83a235a60dc9c15154de46e898c816b49367cdcaecb739fdbf160"
+      "bytes": 3532,
+      "sha256": "fffb697eb5f112e6e6d9f1b1a7685e379a16f964814ae8b9950078a3e0ba2769"
     },
     {
       "path": "THIRD_PARTY_NOTICES.md",
@@ -31,9 +31,9 @@
       "sha256": "65e88062099b9074c529334de7ae70a72263bfea62899abb828fbe21e955783d"
     },
     {
-      "path": "dist/assets/panel-BaERfnTX.js",
-      "bytes": 1546612,
-      "sha256": "dc32fd8d31598c35b167114ae3e083b0cfca8200e7bac1b46f18e0f2d7a33805"
+      "path": "dist/assets/panel-D_4geZsi.js",
+      "bytes": 1465520,
+      "sha256": "592b0f48c21832424847c46af492607154f434b13a6c2d69fa2b58c9922690f7"
     },
     {
       "path": "dist/assets/panel-D_ApSqUn.css",
@@ -61,9 +61,9 @@
       "sha256": "61496bb789f6b15a980c6417c74beb0d925a5b8d9a42fa334515d3d898586164"
     },
     {
-      "path": "dist/assets/worldbooks-BORFb7AG.js",
-      "bytes": 1533199,
-      "sha256": "e5659dd1cf66c9717e221ac910c29c9337a3d7c3276cbd259e0411aaa84b8eb4"
+      "path": "dist/assets/worldbooks-CbTnXdGb.js",
+      "bytes": 1474712,
+      "sha256": "af2ff4d7146f2ab8d45bfcedf65d145cf277837967eda50c28d2389cbb545181"
     },
     {
       "path": "docs/README.md",
@@ -117,8 +117,8 @@
     },
     {
       "path": "docs/current-release.md",
-      "bytes": 73247,
-      "sha256": "14de2aef73e645e815882b1ad24c1a1aee79bdee03f3c43f124f7a6258d9117d"
+      "bytes": 73243,
+      "sha256": "d4552613200d57f60c439060b1636c7312cf0feb2caf900290c13d248318d7db"
     },
     {
       "path": "docs/effect-round-end-stacking-review-20261026.md",
@@ -592,8 +592,8 @@
     },
     {
       "path": "dist/index.js",
-      "bytes": 107635,
-      "sha256": "85f8c4347b58b4433fd31b6eb05061b66cf2a0d99227bf7aa58dab32c371529a"
+      "bytes": 107791,
+      "sha256": "4345a55b4f3456604943836372217f7ec6ce48b732fd2065a1940b778435a2e1"
     },
     {
       "path": "licenses/Vite-LICENSE.md",
@@ -658,7 +658,7 @@
     {
       "path": "dist/panel/index.html",
       "bytes": 50228,
-      "sha256": "5172281bc4653368f3fe9b2626b9bf48298502ae73fdf614a3ce4d6133da5bfa"
+      "sha256": "9d95a3e5d74e37138e258d6054bbbc4cc1f859b130199b5bf3bf056326badc69"
     },
     {
       "path": "scripts/jev-cors-relay.mjs",
