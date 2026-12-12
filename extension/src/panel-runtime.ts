@@ -86,6 +86,13 @@ export function createPanelRuntime(): PanelRuntime {
       const count = host.context().chat?.length ?? 0;
       return Array.from({length: Math.min(count, 100)}, (_, i) => host.message(count - Math.min(count, 100) + i)).flatMap(m => m ? [{ id: m.messageId + ':' + m.swipeId, role: m.role, text: m.text, completed: m.complete }] : []);
     },
+    unitTemplates: {
+      read: () => display.read().unitTemplates ?? [],
+      write: unitTemplates => {
+        if (!host.context().extensionSettings) throw Error('无法保存扩展设置。');
+        display.write({ unitTemplates });
+      },
+    },
     skillExamples: {
       read: () => display.read().skillExamples,
       write: skillExamples => {

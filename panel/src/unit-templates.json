@@ -1,0 +1,23 @@
+[
+  {
+    "name": "守护者",
+    "traits": ["guardian"],
+    "armorTier": 2,
+    "skills": [{ "name": "守护屏障", "effect": "增益屏障", "level": 3 }]
+  },
+  {
+    "name": "巡林者",
+    "traits": ["agile"],
+    "armorTier": 1,
+    "skills": [{ "name": "灵巧闪现", "effect": "闪现", "level": 2 }]
+  },
+  {
+    "name": "治疗师",
+    "traits": ["fast"],
+    "armorTier": 0,
+    "skills": [
+      { "name": "治愈之光", "effect": "增益范围治疗", "level": 3 },
+      { "name": "清心", "effect": "增益净化", "level": 2 }
+    ]
+  }
+]

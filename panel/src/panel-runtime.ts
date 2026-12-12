@@ -73,6 +73,7 @@ export interface PanelRuntime {
   getLanguage?: () => UiLanguage;
   setLanguage?: (language: UiLanguage) => void;
   persistBattleTurn?: (turn: BattleTurnSave, revision: number) => Promise<{ receipt: SaveReceipt; revision: number; inventory?: InventoryItem[] }>;
+  unitTemplates?: import('./unit-templates.js').TemplatePreferences;
   skillExamples?: import('./skill-example-editor.js').SkillExamplePreferences;
   getWorldbookSettings?: () => WorldbookEditorState;
   setWorldbookSettings?: (update: WorldbookEditorUpdate) => WorldbookEditorState;

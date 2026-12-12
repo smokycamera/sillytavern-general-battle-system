@@ -1,3 +1,5 @@
+import { UnitTemplateEditor } from './unit-template-editor.js';
+import { battleAwards, settleBattle } from './battle-settlement.js';
 import { prepareRosterUnit } from './roster-preparation.js';
 import { SkillExampleEditor } from './skill-example-editor.js';
 import { retiredBattle, RETIRED_BATTLE } from './battle-mode.js';
@@ -59,7 +61,7 @@ import { updateRegion, BattleCamera, selectTextareaRange } from './view-dom.js';
 import { installMapGestures, fitMap, mapScale } from './map-gestures.js';
 import { executeMassPlan, executeAndSaveAsync as executeAndSave } from './battle-execution.js';
 import { TACTICAL_PREFERENCES, normalizeTactic } from '../../engine/src/tactical-preference.js';
-import { battleIdOf, knownBattleUnits, publicBattleEvents, withBattleReportQueries, battleEpilogue, archivedNarrativeEvents, archivedDigest, reportForDelivery, reportNarrationInstructions, makeNarrativeBatch, beginNarrativeDelivery, finishNarrativeDelivery, completedBattleRounds, fullRoundReport, type BattleReport, type BattleDeliveries, type NarrativeBatch } from './battle-reports.js';
+import { battleIdOf, knownBattleUnits, publicBattleEvents, withBattleReportQueries, archivedDigest, reportForDelivery, reportNarrationInstructions, makeNarrativeBatch, beginNarrativeDelivery, finishNarrativeDelivery, fullRoundReport, type BattleReport, type BattleDeliveries, type NarrativeBatch } from './battle-reports.js';
 import { battleLogText, lastBattleAction, traceLocations } from './battle-presentation.js';
 import { promptScopeControls } from './prompt-settings.js';
 import { narrativeProjectionDetails } from './narrative-controller.js';
@@ -94,7 +96,7 @@ import { abilityDescription, itemValueSummary } from './item-description.js';
 
 import {
   generateUnit, traitCatalog, traitRegistry, resolveTraitId,
-  SmallBattle, MassBattle, battleXpAwardsForBothSides, applyXp, xpProgress, approx, approxDelta,
+  SmallBattle, MassBattle, applyXp, xpProgress, approx, approxDelta,
   armorDR, fieldModsFor, LITE_D20,
   V30_OVERFLOW_D20, V32_OVERFLOW_D20, independentSkillDamageScale, isAirborne, abilityUsabilityReason,
   generatedLayeredField, randomSeed, woundedLabel, regenerationAmount, moraleLabel,
@@ -102,7 +104,6 @@ import {
   type Combatant, type GenerateInput, type Order, type BattleLogEntry, type Side,
   type Category, type Ability, CATEGORY_LABELS,
   smallStateSummary, massStateSummary, settlementCard,
-  roundDigest,
   STANDARD_CONDITIONS, standardConditionMap, skillConditionDescription,
   activeTraitIds, equipmentTraitIds, autoTraitLabel, traitPrerequisiteReason, traitSourceActive, traitStatAdjustments, worksLabel,
   scaleLabel, postureLabel, fatigueAfter, fatigueLimit, fatiguePenalty, environmentTags,
@@ -128,8 +129,6 @@ import { renderTacticalBattle, selectTacticalElement, TacticalQueryCache, MAP_ZO
 import { aiActsFor, aiControlledAllyIds, resetAllyAi, setUnitAi, type AllyControlDefaults } from './ally-control.js';
 import {
   PANEL_SAVE_SCHEMA_VERSION,
-  battleOutcomeId,
-  commitBattleOutcome,
   materializeUnitRecord,
   migratePanelUnits,
   unitRecordFromCombatant,
@@ -161,6 +160,7 @@ if (runtime.getTheme) document.body.dataset.theme = runtime.getTheme();
 const inventoryPanel = new InventoryPanel(controller, visibleUnitRecord, runtime.lootVault);
 if (!resident) window.addEventListener('pagehide', event => { if (!event.persisted) controller.dispose(); });
 const reg = traitRegistry();
+const templates = runtime.unitTemplates && new UnitTemplateEditor(runtime.unitTemplates, reg);
 const MAP_ZOOM_KEY = 'tavern-battle:map-zoom';
 const MAP_SCALE_KEY = 'tavern-battle:map-scale';
 /** 缩放只是本机查看偏好：读不到存储时回到“适应”，不进入存档。 */
@@ -576,7 +576,7 @@ function restore(): void {
     tacticalView.selectedId = undefined; tacticalView.targetId = undefined; tacticalView.cell = undefined; tacticalView.inspectedCell = undefined; tacticalView.mode = 'weapon';
     state.editingUnit = null; state.editingDraft = undefined; unitConversion = undefined;
     loadoutSkills = undefined;
-    builderEditDraft = undefined; builderPreview = undefined; builderSeed = randomId(); state.form = newUnitDraft();
+    builderEditDraft = undefined; builderPreview = undefined; builderSeed = randomId(); state.form = newUnitDraft(); templates?.reset();
   }
   const snapshot = controller.snapshot();
   const saved = Object.keys(snapshot).length ? snapshot as SavedPanel : undefined;
@@ -669,7 +669,7 @@ function restore(): void {
   openingSavedFor = restoredBattle ?? undefined;
   if (!restoredBattle) for (const unit of state.roster) prepareRosterUnit(unit, 'restore');
   if (restoredBattle && state.xpSettled) {
-    const id = battleOutcomeId(state.mass ? 'mass' : 'small', restoredBattle.seed);
+    const id = battleIdOf(restoredBattle);
     if (!state.committedOutcomeIds.includes(id)) state.committedOutcomeIds.push(id);
   }
   // 无进行中战斗时规模由编制推导（出现连队→军团）；有战斗则跟随战斗刻度
@@ -796,7 +796,7 @@ function currentBattle(): SmallBattle | MassBattle | null {
 
 function requireArchiveWritable(): void {
   const b = currentBattle();
-  if (b && !state.committedOutcomeIds.includes(battleOutcomeId(state.mass ? 'mass' : 'small', b.seed))) {
+  if (b && !state.committedOutcomeIds.includes(battleIdOf(b))) {
     throw new Error('战斗中或战果未提交：先结算/收兵，再更新长期档案');
   }
 }
@@ -1005,7 +1005,7 @@ function startFullAuto(): void {
       fullAuto.stop();
       // settleXp already awaits the final durable write. Manual settlement still
       // needs to save the completed battlefield here.
-      const saved = await onBattleEnded();
+      const saved = state.xpSettled || await onBattleEnded();
       if (!saved && !battleSaveFailed && currentBattle() === battle) await persist();
       return false;
     }
@@ -1134,6 +1134,11 @@ function renderWorkspace(scope: RenderScope, tacticalQuery?: TacticalQuerySource
     else if (workspaceTab === 'reports') content = renderLog() || `<section class="workspace-empty"><h2>${ui("战报会保存在这里")}</h2><p>${ui("完成战斗并归档后，可以随时查看或发送叙述。")}</p></section>`;
     else content = renderWorkspaceSettings();
     updateRegion(app.querySelector<HTMLElement>(`[data-workspace="${workspaceTab}"]`)!, content);
+    if (workspaceTab === 'units') templates?.bind(app, {
+      read: () => captureUnitDraft('gen', state.form),
+      replace: draft => { state.form = draft; builderPreview = undefined; builderSeed = randomId(); },
+      render: () => render('view'),
+    });
     if (workspaceTab === 'settings') skillExamples?.bind(app, () => dirtyWorkspaces.add('units'));
     dirtyWorkspaces.delete(workspaceTab);
   }
@@ -1338,7 +1343,7 @@ function renderConfig(): string {
   }).join('');
   if (battle) return `<section class="team-workspace"><h2>${ui("参战队伍")}</h2><div class="units">${cards}</div></section>`;
   return `<section class="team-workspace"><div class="section-heading"><div><h2>${ui("参战队伍")}</h2><p class="sub">${ui("沿用当前生命、人数与装备。")}</p></div><div class="row"><button data-action="ai-scan" ${aiScanDialog?.busy ? 'disabled' : ''}>${ui("AI扫描")}</button><button data-action="gen-toggle">${ui(state.genOpen ? '收起新建' : '添加单位')}</button></div></div>
-    <div class="gen-details">${state.genOpen ? `<div class="gen-body"><h3>${ui("新建单位")}</h3>${unitForm('gen', state.form, reg, { examples: skillExamples?.examples })}<div class="row"><button class="primary" data-action="gen-add">${ui("预览单位")}</button></div>${builderPreview && !builderPreview.record ? buildPreview(builderPreview.unit) : ''}</div>` : ''}</div>
+    <div class="gen-details">${state.genOpen ? `<div class="gen-body"><h3>${ui("新建单位")}</h3>${templates?.render() ?? ''}${unitForm('gen', state.form, reg, { examples: skillExamples?.examples })}<div class="row"><button class="primary" data-action="gen-add">${ui("预览单位")}</button></div>${builderPreview && !builderPreview.record ? buildPreview(builderPreview.unit) : ''}</div>` : ''}</div>
     <div class="units">${cards || `<div class="workspace-empty"><p>${ui("尚未集结队伍。添加新单位，或从下方档案中选择。")}</p></div>`}</div>
     ${units.length ? `<details class="team-tools"><summary>${ui("编制工具")}</summary><button data-action="gen-clear">${ui("清空参战名单")}</button></details>` : ''}</section>`;
 }
@@ -1857,10 +1862,7 @@ function massOrderPreviewText(b: MassBattle, order: Order): string {
 function renderXp(): string {
   const b = currentBattle();
   if (!b || !b.isOver()) return '';
-  const awards = battleXpAwardsForBothSides(b.combatants, b.xpByUnit, {
-    winner: b.winner(), initialStrength: b.xpInitialStrength, sides: b instanceof SmallBattle ? ['ally', 'enemy', 'neutral'] : ['ally', 'enemy'],
-    commanderId: state.mass ? state.mass.commanderId : state.commanderId,
-  });
+  const awards = battleAwards(b, state.commanderId);
   if (!awards.length) return '';
   const rows = awards.map(a => `<div class="orderline"><b>${a.side === 'enemy' ? '敌方' : a.side === 'neutral' ? '第三方' : '我方'} · ${esc(a.name)}</b><span class="cp">+${xpText(a.total)} ${ui("经验")}</span></div>`).join('');
   const calculation = awards
@@ -2435,6 +2437,7 @@ async function executePanelAction(act: string, task: () => void | Promise<void>)
   if (playerDiplomacy() && act !== 'diplomacy-reply') throw Error('请先答复投降或撤军提议');
   clearBattleQueries();
   const actionBattle = currentBattle();
+  const wasSettled = state.xpSettled;
   const platformProgress = act === 'small-platform' && actionBattle instanceof SmallBattle ? battleProgress(actionBattle) : undefined;
   const identity = adapter.identity(), namespace = adapter.namespace(), context = controller.inventoryContext(), workerEpoch = battleWorkerEpoch;
   const valid = () => identity === adapter.identity() && namespace === adapter.namespace() && context === controller.inventoryContext()
@@ -2457,7 +2460,12 @@ async function executePanelAction(act: string, task: () => void | Promise<void>)
       tacticalView.selectedId = state.small.active?.id; tacticalView.targetId = undefined; tacticalView.cell = undefined;
     }
     if (state.small?.battlefield && state.small.isOver()) (await onBattleEnded());
-  }, async () => battleSaveFailed || !valid() ? false : EARLY_BATTLE_RESULT.includes(act) && currentBattle() ? await persistBattleResult() : await persist(), () => { if (actionBattle) restore(); });
+  }, async () => {
+    if (battleSaveFailed || !valid()) return false;
+    // 本次操作的结算已经等待过持久化，不能再把同一份战果写一遍。
+    if (actionBattle && !wasSettled && state.xpSettled && actionBattle.isOver()) return true;
+    return EARLY_BATTLE_RESULT.includes(act) && currentBattle() ? persistBattleResult() : persist();
+  }, () => { if (actionBattle) restore(); });
 }
 
 function val(sel: string): string {
@@ -2485,7 +2493,7 @@ async function commitBuilder(): Promise<void> {
   if (!(await persist())) { throw Error('尚未保存，编辑草稿保留，请重新预览后重试'); }
   const edited = !!preview.record; builderPreview = undefined;
   if (edited) { builderEditDraft = undefined; state.editingUnit = null; state.editingDraft = undefined; }
-  if (!edited) { state.genOpen = false; state.form = newUnitDraft(); builderSeed = randomId(); }
+  if (!edited) { state.genOpen = false; state.form = newUnitDraft(); builderSeed = randomId(); templates?.reset(); }
   toast(edited ? '档案修改已保存' : '已加入队伍');
 }
 
@@ -2671,48 +2679,11 @@ async function approveSuggestion(s: Suggestion): Promise<void> {
 async function settleXp(allowUnfinished = false): Promise<void> {
   const b = currentBattle();
   if (!b || (!b.isOver() && !allowUnfinished)) throw new Error('战斗尚未结束');
-  const awards = b.isOver() ? battleXpAwardsForBothSides(b.combatants, b.xpByUnit, {
-    winner: b.winner(), initialStrength: b.xpInitialStrength, sides: b instanceof SmallBattle ? ['ally', 'enemy', 'neutral'] : ['ally', 'enemy'],
-    commanderId: state.mass ? state.mass.commanderId : state.commanderId,
-  }) : [];
-  const id = battleOutcomeId(state.mass ? 'mass' : 'small', b.seed);
-  const result = commitBattleOutcome({
-    battleId: id,
-    committedIds: state.committedOutcomeIds,
-    records: state.storage,
-    roster: state.roster,
-    combatants: b.combatants,
-    inventory: state.inventory,
-    awards,
-    registry: reg,
-  });
-  if (result.applied) for (const text of result.brokenShieldNotes ?? []) b.log.push({round:b.round,kind:'condition',text});
-  if (result.inventory) state.inventory = result.inventory;
-  if (!state.reports.some((r) => r.id === id) && !state.deletedReportIds?.includes(id)) {
-    state.reports = [...state.reports, {
-      id, roundCount: completedBattleRounds(b), epilogue: battleEpilogue(b,state.activeBattleStart), narrativeEvents: archivedNarrativeEvents(b, state.reportDeliveries), eventCount: b.log.length, card: settlementCard(b.log, b.round, !!state.mass, { wholeBattle: true }),
-      digest: roundDigest(b, state.era, reg, { wholeBattle: true, protagonistId: state.protagonistId }),
-      summary: state.small ? smallStateSummary(state.small, state.era, reg) : massStateSummary(state.mass!, state.era, reg),
-      deliveries: {}, ...(state.activeBattleStart?.battleId===id?{start:structuredClone(state.activeBattleStart)}:{}),
-    }];
-  }
-  state.selectedReportId = id;
-  state.committedOutcomeIds = result.committedIds;
-  state.storage = result.records;
-  state.roster = result.roster;
-  if (result.applied) state.lastBattleUnitIds = result.survivingIds;
-  state.xpSettled = true;
-  // XP 与战损已经由同一提交入口写回，杜绝旧 roster 覆盖新 XP。
-  if (!(await persist())) {
-    throw new Error('战果未保存，档案提交已撤回；战斗存档记录仍在，可重试');
-  }
-  // 入账回执确认后立即同步按钮和战果状态；外层操作仍可能等待后续保存。
+  const { changes, message } = settleBattle(b, state, reg);
+  Object.assign(state, changes);
+  if (!(await persist())) throw new Error('战果未保存，档案提交已撤回；战斗存档记录仍在，可重试');
   render('battle');
-  const levelUps = result.levelUps.map((u) => `${u.name} 等级${u.from}→等级${u.to}`);
-  const sideXp = (side: Combatant['side']) => { const total = awards.filter(a => a.side === side).reduce((sum, a) => sum + a.total, 0); return total ? approxDelta(total, total < 0.1 ? 2 : 1) : '+0'; };
-  toast(result.applied
-    ? `${b instanceof SmallBattle && b.combatants.some(u => u.side === 'neutral') ? '各方' : '双方'}成长经验已入账：我方${sideXp('ally')}／敌方${sideXp('enemy')}${b instanceof SmallBattle && b.combatants.some(u => u.side === 'neutral') ? '／第三方' + sideXp('neutral') : ''} 经验${levelUps.length ? `｜🎉 升级：${levelUps.join('、')}` : ''}`
-    : '本场经验已入账，没有重复结算');
+  toast(message);
 }
 
 async function resolveMassRound(expectedRound: number, expectedSeed?: string): Promise<void> {
@@ -3349,7 +3320,7 @@ const actions: Record<string, (el: HTMLElement) => void | Promise<void>> = {
     stopAutomation();
     b.finishBattle(el.dataset.reason === 'surrender' ? 'surrender' : 'ceasefire');
     state.orderDraft = {};
-    (await onBattleEnded()); (await persist());
+    await onBattleEnded();
   },
   'diplomacy-reply': async (el) => {
     const b = currentBattle(), offer = playerDiplomacy(b);
@@ -3359,7 +3330,7 @@ const actions: Record<string, (el: HTMLElement) => void | Promise<void>> = {
     applyDiplomacy(b, 'ally', { mode: el.dataset.mode === 'accept' ? 'accept' : 'reject', id: offer.id, text });
     diplomacyReplyDraft = undefined;
     if (el.dataset.mode === 'accept') for (const command of Object.values(stateCommanders())) if (command) { delete command.memory.intents; delete command.decision; }
-    await onBattleEnded(); if (!(await persist())) return;
+    if (await onBattleEnded() || battleSaveFailed || !(await persist())) return;
     if (!b.isOver() && !playerDiplomacy(b)) {
       if (b instanceof SmallBattle) await runAuto(); else await resolveMassRound(b.round, b.seed);
     }
@@ -3390,7 +3361,7 @@ const actions: Record<string, (el: HTMLElement) => void | Promise<void>> = {
     const lostIds = new Set(lost.map((c) => c.id));
     const withdrawnIds = new Set(withdrawn.map((c) => c.id));
     // 已结束战斗在归档前确保 XP 入账；进行中强制收兵只提交当前战损，不虚构结算奖励。
-    (await settleXp(true));
+    if (!state.xpSettled) await settleXp(true);
     // 编制：覆没者删除；撤离者离开上场编制但保留权威档案。
     state.roster = state.roster.filter((u) => !lostIds.has(u.id) && !withdrawnIds.has(u.id));
     const rosterIds = new Set(state.roster.map((u) => u.id));
@@ -3404,7 +3375,7 @@ const actions: Record<string, (el: HTMLElement) => void | Promise<void>> = {
     state.activeBattleStart=undefined;
     state.orderDraft = {};
     state.mode = autoScaleMode();
-    (await persist());
+    if (!(await persist())) return;
     toast(`收兵完成：失去战斗力 ${lost.length}（留档），撤离 ${withdrawn.length}，在阵 ${survivors.length}；战报已归档`);
     render();
   },
@@ -3480,7 +3451,7 @@ const actions: Record<string, (el: HTMLElement) => void | Promise<void>> = {
 
 function reportForOutput(): BattleReport | undefined {
   const b = currentBattle();
-  const id = b ? battleOutcomeId(state.mass ? 'mass' : 'small', b.seed) : state.selectedReportId;
+  const id = b ? battleIdOf(b) : state.selectedReportId;
   return state.reports.find((r) => r.id === id) ?? (!b ? state.reports.at(-1) : undefined);
 }
 

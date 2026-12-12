@@ -11,6 +11,10 @@
 
 ## 测试分支的维护入口
 
+- 在 **单位 → 添加单位 → 单位模板** 中套用或保存常用配置。个人模板随酒馆设置保存。名称、归属、备注和战斗状态不进入模板。内置组合放在 `panel/src/unit-templates.json`，技能效果沿用编辑器的解析规则。套用只修改草稿，仍需预览和确认创建。
+- 特质、装备和技能蓝图的数据表放在 `engine/src/data/tables/`。修改既有条目时保留存档使用的 ID。增删条目后检查引用和规则实现。新机制仍需相应代码。
+- 小战自动行动的筛选和排序在 `engine/src/small/plan-choice.ts`，协同评分在 `coordinated-scores.ts`。战后经验预览和入账共用 `panel/src/battle-settlement.ts`，已经结算的战斗收兵时不会再次提交成长。
+
 - **改技能示例**。在设置里增删条目，或者导入形如 `["增益治疗+屏障","眩晕"]` 的 JSON 数组。检查后点“保存示例”。清空后保存只留下六种基础类别。自定义列表随酒馆扩展设置保存，不改写聊天存档。默认示例在 `panel/src/skill-examples.json`，效果识别沿用 `engine/src/data/skill-mechanisms.ts`。
 - **改新战斗**。`panel/src/game-encounter.ts` 统一创建地图小战和编队会战。两者的配置在 `engine/src/current-rules.ts`。改动已发布的结算规则前，把原配置保留在 `rule-history.ts` 并给新配置分配新编号。单位入队时的处理集中在 `panel/src/roster-preparation.ts`。
 - **读取旧档**。旧单位需要在档案里预览并确认规则更新，或移出参战名单。无地图小战与早期非编队会战只提供停止交战、结算和收兵，已归档的战报可以查看，无法重开已停用的模式。其他历史地图小战和编队会战按原快照继续。

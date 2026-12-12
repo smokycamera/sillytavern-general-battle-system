@@ -4,6 +4,7 @@ import { normalizeEmbeddedWorldbookSettings, type EmbeddedWorldbookSettings } fr
 
 export interface DisplayPreferences {
   disabledChats?: string[];
+  unitTemplates?: import('../../panel/src/unit-templates.js').UnitTemplate[];
   skillExamples?: string[];
   theme?: 'dark' | 'light';
   language?: UiLanguage;
@@ -31,6 +32,9 @@ export function preferences(host: HostWindow): { read(): DisplayPreferences; wri
         context!.saveSettingsDebounced?.();
       }
       return {
+        ...(Array.isArray(value.unitTemplates) ? {
+          unitTemplates: value.unitTemplates.filter(t => t && typeof t.name === 'string' && t.fields),
+        } : {}),
         ...(Array.isArray(value.skillExamples) && value.skillExamples.every(item => typeof item === 'string')
           ? { skillExamples: value.skillExamples } : {}),
         ...(Array.isArray(value.disabledChats) ? {disabledChats:value.disabledChats.filter(key => typeof key === 'string')} : {}),
