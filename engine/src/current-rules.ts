@@ -1,6 +1,6 @@
 import type { RulePack } from './types.js';
 
-/** 新开战斗共用的配置。发布新规则时给新版本分配新 ID，原版移入 rule-history.ts。 */
+/** 唯一的战斗配置。修改战斗存档格式或不兼容的结算语义时更新 ID。 */
 const shared = {
   critMin: 20,
   tw: { base: 0.35, perDiff: 0.05, min: 0.05, max: 0.95, defOffset: 10 },
@@ -54,7 +54,7 @@ const shared = {
   wornBarrierModel: 'entry-once-v1'
 } satisfies Omit<RulePack, 'id' | 'name' | 'hitMode'>;
 
-export const V45_OVERFLOW_D20: RulePack = {
+export const SMALL_RULES: RulePack = {
   id: 'v45-overflow-d20', name: 'V45 太空机动', hitMode: 'd20',
   ...shared,
   initiativeModel: 'seeded-ties-v1',
@@ -63,10 +63,10 @@ export const V45_OVERFLOW_D20: RulePack = {
   spaceManeuverFlight: true,
 };
 
-export const V45_OVERFLOW_TW: RulePack = {
+export const MASS_RULES: RulePack = {
   id: 'v45-overflow-tw', name: 'V45 太空机动会战', hitMode: 'tw',
   ...shared,
   spaceManeuverFlight: true,
 };
 
-export const CURRENT_BATTLE_RULES = { small: V45_OVERFLOW_D20, mass: V45_OVERFLOW_TW } as const;
+export const CURRENT_BATTLE_RULES = { small: SMALL_RULES, mass: MASS_RULES } as const;

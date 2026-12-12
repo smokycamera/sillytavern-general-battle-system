@@ -1,10 +1,11 @@
+import { migrateRetiredTraits } from './retired-traits.js';
 import { readMigrationBackup } from './migration-backup.js';
 import { displayNumber } from '../../engine/src/display-number.js';
 import { prepareCombatModel } from '../../engine/src/combat-model.js';
-import { V6_D20 } from '../../engine/src/rules.js';
+import { SMALL_RULES } from '../../engine/src/rules.js';
 import { upgradeCombatSkills } from '../../engine/src/skill-upgrade.js';
 import { unitRecordFromCombatant, materializeUnitRecord } from './unit-state.js';
-import { SmallBattle, MassBattle, traitRegistry, rulesById, validateTraitSource, validateTacticalPose, validateTacticalEffort, validateConcealment, validateFlightState, validateWounded, validateMoraleState, validateVanguardOrigin, validateFormationPosition, normalizeV2Scale, ITEM_FORM_NAMES, itemSpecText, type Combatant } from '../../engine/src/index.js';
+import { SmallBattle, MassBattle, traitRegistry, requireCurrentBattle, validateTraitSource, validateTacticalPose, validateTacticalEffort, validateConcealment, validateFlightState, validateWounded, validateMoraleState, validateVanguardOrigin, validateFormationPosition, normalizeV2Scale, ITEM_FORM_NAMES, itemSpecText, type Combatant } from '../../engine/src/index.js';
 import { combatantFromUnknown, migratePanelUnits } from './unit-state.js';
 import type { NarrativeSave } from './narrative-state.js';
 import { prepareInventoryState, occupiedEquipmentSlot, validateInventoryItem, fitsEquipmentSlot, migrateLegacyInventory, type InventoryItem } from './inventory-state.js';
@@ -16,7 +17,6 @@ function validateBattle(save: NarrativeSave): void {
   if (!save.battle) return;
   const { kind, snap } = save.battle;
   if (!['small', 'mass'].includes(kind) || !snap || !Array.isArray(snap.combatants)) throw new Error('战斗结构不完整');
-  const rules = rulesById(String(snap.rulesId));
   const units = snap.combatants as Combatant[];
   const ids = new Set<string>();
   for (const u of units) {
@@ -41,7 +41,7 @@ function validateBattle(save: NarrativeSave): void {
     }
     if (!Array.isArray(u.abilities) || !Array.isArray(u.tags) || !Array.isArray(u.conditions) || !u.resources) throw new Error('战斗单位状态缺失');
   }
-  if (rules.resolutionVersion === 'v2' && (!Number.isInteger(snap.rngState) || units.some((u) => u.rulesVersion !== 'v2'))) throw new Error('存档缺少可恢复随机状态，或单位规则不一致');
+  if (!Number.isInteger(snap.rngState) || units.some((u) => u.rulesVersion !== 'v2')) throw new Error('存档缺少可恢复随机状态，或单位规则不一致');
   if (kind === 'small') {
     const b = SmallBattle.fromSnapshot(structuredClone(snap));
     if (b.turnOrder.some((id) => !ids.has(id))) throw new Error('行动顺序引用缺失单位');
@@ -82,14 +82,16 @@ function recoverQuarantinedLoadout(save: NarrativeSave): InventoryItem[] | undef
   return inventory;
 }
 
-/** 纯预览：原始完整存档保留，运行中的旧规则不换版本，不重建已有装备。 */
+/** 纯预览：原始完整存档保留，无法继续的战斗仅在预览中移出，不重建已有装备。 */
 export function reviewMigration(raw: NarrativeSave, unifiedBalance = false): MigrationReview | undefined {
   const original = structuredClone(raw);
-  const units = migratePanelUnits({ schemaVersion: raw.schemaVersion, storage: raw.storage, roster: raw.roster, rosterIds: raw.rosterIds, registry: traitRegistry() });
-  const changes = [...units.warnings];
-  const legacy = raw.schemaVersion !== 2 && (Array.isArray(raw.roster) || Array.isArray(raw.storage) && raw.storage.length > 0);
-  if (legacy) changes.unshift('整理单位档案与参战名单；保留装备、人员、训练和进行中的战斗');
   const candidate = structuredClone(raw);
+  const convertedTraits = migrateRetiredTraits(candidate);
+  const units = migratePanelUnits({ schemaVersion: candidate.schemaVersion, storage: candidate.storage, roster: candidate.roster, rosterIds: candidate.rosterIds, registry: traitRegistry() });
+  const changes = [...units.warnings];
+  if (convertedTraits) changes.push(`整理 ${convertedTraits} 个单位的停用特质。穿甲箭并入破甲，克制机动并入拒马，老练、精锐、快速不再单独结算。保留已记录的基础数值。`);
+  const legacy = raw.schemaVersion !== 2 && (Array.isArray(raw.roster) || Array.isArray(raw.storage) && raw.storage.length > 0);
+  if (legacy) changes.unshift('整理单位档案与参战名单；保留装备、人员和训练');
   candidate.storage = units.records; candidate.rosterIds = units.roster.map((u) => u.id);
   const oldMookIds = new Set([
     ...(Array.isArray(raw.storage) ? raw.storage : []).filter((r) => r?.scale === 'mook' && r.snapshot?.rulesVersion === 'v2').map((r) => r.id),
@@ -156,18 +158,20 @@ export function reviewMigration(raw: NarrativeSave, unifiedBalance = false): Mig
     changes.push('隔离物品的装备效果将解除；保留其他物品、训练、生命与原始备份');
   }
   try {
-    validateBattle(raw);
-    if (candidate.battle?.snap.rulesId === 'v2-d20' || candidate.battle?.snap.rulesId === 'v2-tw') {
-      for (const unit of candidate.battle.snap.combatants as Combatant[]) {
-        if (unit.rulesVersion === 'v2' && unit.scale === 'mook') { oldMookIds.add(unit.id); normalizeV2Scale(unit); }
+    if (candidate.battle) {
+      requireCurrentBattle(candidate.battle.kind, candidate.battle.snap);
+      const participants = candidate.battle.snap.combatants;
+      if (Array.isArray(participants)) for (const unit of participants) {
+        if (unit?.rulesVersion === 'v2' && unit.scale === 'mook') { oldMookIds.add(unit.id); normalizeV2Scale(unit); }
       }
     }
+    validateBattle(candidate);
   }
   catch (error) {
     changes.push('战斗已隔离：' + String(error));
-    candidate.battle = null; quarantined++;
+    candidate.battle = null; delete candidate.activeBattleStart; quarantined++;
   }
-  if (oldMookIds.size) changes.push(`人数形式整理为编队（${oldMookIds.size}个身份）；保留人数、训练、已保存的物品与战斗随机进度，恢复正常成长`);
+  if (oldMookIds.size) changes.push(`人数形式整理为编队（${oldMookIds.size}个身份）；保留人数、训练、已保存的物品，恢复正常成长`);
   if (candidate.battle && badItems.length) {
     try {
       const combatants = candidate.battle.snap.combatants as Combatant[];
@@ -178,7 +182,7 @@ export function reviewMigration(raw: NarrativeSave, unifiedBalance = false): Mig
       })) throw new Error('本场使用的装备已隔离，不能结算到新档案');
       prepareBattleItemWrite(candidate, candidate);
     }
-    catch (error) { changes.push('受损库存关联战斗已隔离：' + String(error)); candidate.battle = null; quarantined++; }
+    catch (error) { changes.push('受损库存关联战斗已隔离：' + String(error)); candidate.battle = null; delete candidate.activeBattleStart; quarantined++; }
   }
   if (unifiedBalance) {
     if (raw.battle) throw Error('请先收兵归档，再更新档案');
@@ -192,7 +196,7 @@ export function reviewMigration(raw: NarrativeSave, unifiedBalance = false): Mig
       unit.abilityState = structuredClone(snapshot.abilityState);
       unit.fatigue = snapshot.fatigue;
       const before = unit.scale === 'hero' ? unit.base.hpMax : unit.formation?.memberHp;
-      prepareCombatModel(unit, V6_D20); upgradeCombatSkills(unit);
+      prepareCombatModel(unit, SMALL_RULES); upgradeCombatSkills(unit);
       const after = unit.scale === 'hero' ? unit.base.hpMax : unit.formation?.memberHp;
       changes.push(`${unit.name}：${unit.scale==='hero'?'生命上限':'成员生命'} ${before ?? '未记录'} → ${displayNumber(after)}；保留身份、人数、伤损、资源与冷却，自定义上限保留`);
       return unitRecordFromCombatant(unit, record, {kind:'edit', sourceId:'balance:unified-v1'});

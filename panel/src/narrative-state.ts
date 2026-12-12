@@ -1,10 +1,7 @@
+import { prepareRosterUnit } from './roster-preparation.js';
 import { assignIssue } from './equipment-batches.js';
 import { prepareTraitLevelModel } from '../../engine/src/trait-level-model.js';
-import { prepareCombatModel } from '../../engine/src/combat-model.js';
-import { upgradeCombatSkills } from '../../engine/src/skill-upgrade.js';
-import { V6_D20, V29_OVERFLOW_D20 } from '../../engine/src/rules.js';
-import { prepareSkillModel } from '../../engine/src/skill-model.js';
-import { prepareItemModel } from '../../engine/src/item-model.js';
+import { SMALL_RULES } from '../../engine/src/rules.js';
 import { randomId } from '../../host/src/browser-compat.js';
 import type { PromptSettings } from './prompt-settings.js';
 import { PANEL_SAVE_SCHEMA_VERSION, learnUnitRecord } from './unit-state.js';
@@ -341,7 +338,7 @@ function applyUnitEffect(storage: UnitRecord[], event: Extract<Suggestion, { kin
   const record: UnitRecord = storage.find((r) => r.id === event.id)!;
   if ((event.kind !== 'effect' || event.effects?.length) && (record.retired || record.hp <= 0 || record.status === 'dead')) throw new Error('不能通过效果来源复活阵亡或解散档案');
   const unit = materializeUnitRecord(record, registry);
-  prepareTraitLevelModel(unit, V29_OVERFLOW_D20);
+  prepareTraitLevelModel(unit, SMALL_RULES);
   if (event.kind === 'effect') {
     if (event.clear?.length) clearUnitEffects(unit, event.clear, `${proposalId}:${index}`);
     if (event.effects?.length) {
@@ -519,9 +516,10 @@ export function prepareNarrativeTransaction(save: NarrativeSave, proposal: Narra
       for (let i = 0; i < event.count; i++) {
         const id = newUnitId(proposal.id, index, i);
         if (records.some((r) => r.id === id)) throw new Error('新单位身份已存在');
-        const unit = generateUnit(spawnInput(event), { registry, seed: id, skillModel: 'skills-v4' }).unit;
+        const unit = generateUnit(spawnInput(event), { registry, seed: id, skillModel: SMALL_RULES.skillModel }).unit;
         unit.id = id;
-        prepareSkillModel(unit,V29_OVERFLOW_D20); prepareCombatModel(unit,V29_OVERFLOW_D20); upgradeCombatSkills(unit); prepareItemModel(unit,V29_OVERFLOW_D20);prepareTraitLevelModel(unit,V29_OVERFLOW_D20); applySpawnWound(unit, event);
+        prepareRosterUnit(unit);
+        applySpawnWound(unit, event);
         if (event.effects?.length) {
           if (!event.duration) throw Error('spawn effects缺少期限');
           grantStoryEffects(unit, event.effects, event.duration, `${proposal.id}:${index}:${i}`);

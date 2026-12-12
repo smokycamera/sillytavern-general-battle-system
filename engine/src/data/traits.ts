@@ -13,7 +13,7 @@ export const TRAIT_ALIASES: Readonly<Record<string, string>> = {
   '克制·步兵': 'anti-infantry', '反步兵': 'anti-infantry',
   '克制·大型': 'anti-large', '反坦克': 'anti-large', '反装甲': 'anti-large', '反载具': 'anti-large',
   '克制·机动': 'pike-wall', '克制机动': 'pike-wall', '枪阵': 'pike-wall', '反骑兵': 'pike-wall',
-  '穿甲箭': 'ap-weapon', '穿甲弹': 'ap-weapon',
+  'armor-piercing-shot': 'ap-weapon', 'anti-mobile': 'pike-wall', '穿甲箭': 'ap-weapon', '穿甲弹': 'ap-weapon',
   '防空': 'anti-air',
   '毒击': 'poison-strike', '涂毒': 'poison-strike',
   '背刺': 'sneak-attack', '伏击': 'sneak-attack', '暗杀': 'sneak-attack',
@@ -55,7 +55,7 @@ export const TRAIT_FORMER_NAMES: Readonly<Record<string, readonly string[]>> = {
   fortification: ['守城工事'], 'siege-breaker': ['攻城工兵'], versatile: ['远近双全'], 'poison-strike': ['毒击'],
 };
 
-/** 只读兼容旧称；规范 id、别名、现名依次匹配，停用特质的原名仍能找到原 id 供旧档使用。 */
+/** 只读兼容旧称；规范 id、别名、现名依次匹配。 */
 export function resolveTraitId(value: string, registry = traitRegistry()): string | undefined {
   const name = value.trim();
   if (registry.has(name)) return name;
@@ -74,11 +74,11 @@ export type NarrativeTrait =
 /** 正文写的特质名：停用项与身体/装备项不建档，并给出原因及可代替的 speed/level。 */
 export function narrativeTrait(value: string, registry = traitRegistry()): NarrativeTrait {
   const name = value.trim(), id = resolveTraitId(name, registry), trait = id ? registry.get(id) : undefined;
+  if (name === '快速' || name === 'fast') return { kind: 'ignored', name, reason: '移动快慢由speed表达', speed: 4 };
+  if (name === '精锐' || name === 'elite') return { kind: 'ignored', name, reason: '训练程度由level表达', level: 4 };
+  if (name === '老练' || name === 'veteran') return { kind: 'ignored', name, reason: '训练程度由level表达', level: 3 };
   if (!id || !trait) return { kind: 'unknown', name };
   if (trait.derived) return { kind: 'ignored', name, reason: trait.derived };
-  if (trait.legacy?.replacement) return { kind: 'trait', id: trait.legacy.replacement, renamed: registry.get(trait.legacy.replacement)?.name };
-  if (trait.legacy) return { kind: 'ignored', name, reason: trait.legacy.note,
-    ...(id === 'fast' ? { speed: 4 } : id === 'veteran' ? { level: 3 } : id === 'elite' ? { level: 4 } : {}) };
   return { kind: 'trait', id, ...(trait.name !== name && registry.get(id) ? { renamed: trait.name } : {}) };
 }
 

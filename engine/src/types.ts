@@ -228,10 +228,6 @@ export interface Trait {
   /** 外部来源的执行链已接通；未完成项仍保留在全特质矩阵中继续实施。 */
   v2SourceReady?: boolean;
   v2Desc?: string;
-  /** V12 及以前战斗的说明；V13 改了效果的特质才有。 */
-  v12Desc?: string;
-  /** 停用：已有单位继续生效，正文与配装不再提供；replacement 是正文旧写法的新去处。 */
-  legacy?: { note: string; replacement?: string };
   /** 由身体或装备自动产生，不能手写或授予。 */
   derived?: string;
   id: string;

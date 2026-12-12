@@ -38,7 +38,7 @@ export function movementPoints(unit: Combatant, tags: string[] = []): number {
   const light = ['human', 'large'].includes(unit.body ?? 'human') && (unit.armor?.tier ?? 0) <= 2;
   // 平原专精 L2 起机动+1、L9 起+2（旧规则一律 L5 即+1），与坐骑、快速等其他来源取较大值。
   const plains = tags.includes('plains') ? plainsMobility(traitLevel(unit, 'plains-runner', ids)) : 0;
-  const mobility = Math.max(unit.mount === true || ids.includes('fast') || ids.includes('mechanized') ? 1 : 0, ids.includes('skirmisher') && light ? phase2Value(unit, 'skirmisher', 'skirmishMobility', 1) : 0, ids.includes('agile') && light ? phase2Value(unit, 'agile', 'agileMobility', 0) : 0, plains);
+  const mobility = Math.max(unit.mount === true || ids.includes('mechanized') ? 1 : 0, ids.includes('skirmisher') && light ? phase2Value(unit, 'skirmisher', 'skirmishMobility', 1) : 0, ids.includes('agile') && light ? phase2Value(unit, 'agile', 'agileMobility', 0) : 0, plains);
   const armor = !vehicle && armorBurdenTier(unit) >= 3 ? 1 : 0;
   const night = tags.includes('night') ? nightMovePenalty(traitLevel(unit, 'night-fighter', ids)) : 0;
   if (gradedNumbers(unit) || revisedLoad(unit)) {

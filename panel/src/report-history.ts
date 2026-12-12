@@ -1,4 +1,4 @@
-import { retiredOpening } from './battle-mode.js';
+import { currentBattleSnapshot } from '../../engine/src/rules.js';
 import { readReportStart } from './report-start-archive.js';
 import { SmallBattle } from '../../engine/src/small/battle.js';
 import { MassBattle } from '../../engine/src/mass/battle.js';
@@ -65,7 +65,7 @@ function restartOpening(save: NarrativeSave, report: BattleReport): BattleStart 
   try {
     const start = readReportStart(report);
     if (!start) return '这份战报缺少开局记录，无法恢复原局重战';
-    return retiredOpening(start) ? '旧版战斗模式已停用，战报仍可查看。' : start;
+    return !currentBattleSnapshot(start.kind, start.snapshot) ? '旧版战斗模式已停用，战报仍可查看。' : start;
   } catch {
     return '开局存档记录不完整，无法重战';
   }

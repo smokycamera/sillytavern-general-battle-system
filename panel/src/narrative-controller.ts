@@ -19,7 +19,7 @@ import { prepareReportDeletion, prepareReportRestore, prepareReportRestart, stam
 import type { SaveReceipt, TavernAdapter } from './tavern.js';
 import { prepareBattleItemWrite } from './battle-items.js';
 import { assertTraitSourcePanelWrite, prepareBlessingRevocation } from './trait-state.js';
-import { moraleLabel, woundedLabel, isAirborne, positionedUnit, observedUnits, concealmentLabel, worksLabel, formationNode, type ObservationContext, traitSourceActive, traitRegistry, standardConditionMap, STANDARD_CONDITIONS, postureLabel, ITEM_FORM_NAMES, itemSpecText, traitLevelToken, activeTraitIds, gradedTraitEnabled, traitLevel, traitLadderSummary, traitLevelSources, traitPrerequisiteReason, RULES_BY_ID, type Combatant } from '../../engine/src/index.js';
+import { moraleLabel, woundedLabel, isAirborne, positionedUnit, observedUnits, concealmentLabel, worksLabel, formationNode, type ObservationContext, traitSourceActive, traitRegistry, standardConditionMap, postureLabel, ITEM_FORM_NAMES, itemSpecText, traitLevelToken, activeTraitIds, gradedTraitEnabled, traitLevel, traitLadderSummary, traitLevelSources, traitPrerequisiteReason, CURRENT_BATTLE_RULES, currentBattleSnapshot, type Combatant } from '../../engine/src/index.js';
 import { reviewMigration, type MigrationReview } from './migration-review.js';
 import { assertInventoryPanelWrite, calibrateSavedWeaponRanges, deleteUnitArchive, prepareInventoryState, prepareInventoryTransaction, type InventoryAction, type InventoryIntent, type InventorySave } from './inventory-state.js';
 import { cellLabel, type BattlefieldSpec } from '../../engine/src/small/spatial.js';
@@ -66,7 +66,7 @@ export function narrativeProjection(
   const lines = blocks.facts;
   const battleId = save.battle ? `${save.battle.kind}:${String(save.battle.snap.seed)}` : undefined;
   const battleOpen = !!battleId && !(save.committedOutcomeIds ?? []).includes(battleId);
-  const individualCasualties = battleOpen && RULES_BY_ID[String(save.battle?.snap.rulesId)]?.casualtyModel === 'individual-v1';
+  const individualCasualties = battleOpen && (save.battle && currentBattleSnapshot(save.battle.kind, save.battle.snap) && CURRENT_BATTLE_RULES[save.battle.kind].casualtyModel) === 'individual-v1';
   const combatants = battleOpen && Array.isArray(save.battle?.snap.combatants) ? save.battle!.snap.combatants as Combatant[] : [];
   const field = save.battle?.snap.battlefield as BattlefieldSpec | undefined;
   const limited = battleOpen && combatants.some((u) => u.rulesVersion === 'v2');

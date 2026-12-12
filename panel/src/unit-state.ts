@@ -1,7 +1,7 @@
 import { projectEquipment, settleBattleEquipment } from './inventory-state.js';
 import { reuniteTransportGroups } from '../../engine/src/small/transport-groups.js';
 import { validatePlatform } from '../../engine/src/platforms.js';
-import { V23_OVERFLOW_D20, prepareSkillModel } from '../../engine/src/index.js';
+import { SMALL_RULES, prepareSkillModel } from '../../engine/src/index.js';
 import { validateBattleControlState } from '../../engine/src/battle-control.js';
 import { refreshBarrier } from '../../engine/src/barrier.js';
 import { validateRecoveryRemainders } from '../../engine/src/recovery.js';
@@ -15,7 +15,7 @@ import { validateEnhancements, validateChannelProtection, type Enhancements } fr
 import { synchronizePersonnel, validateCombatModel } from '../../engine/src/combat-model.js';
 import { capSingleLife, limitCombatantLife } from '../../engine/src/health-limits.js';
 import { isEnduranceModel, spCapacity } from '../../engine/src/resources.js';
-import { validateArmsModel, validateArmsState, isArmsV2 } from '../../engine/src/arms.js';
+import { validateArmsModel, validateArmsState } from '../../engine/src/arms.js';
 import { validateTraitModel } from '../../engine/src/trait-model.js';
 import { validateTraitLevelModel } from '../../engine/src/trait-level-model.js';
 import { validateItemModel } from '../../engine/src/item-model.js';
@@ -960,7 +960,7 @@ export function learnUnitRecord(record: UnitRecord, skills: NonNullable<Combatan
   if (record.retired || record.hp <= 0 || record.status === 'dead') throw new Error('阵亡或解散档案不能学习');
   const unit = materializeUnitRecord(record, registry);
   if (record.snapshot) { unit.abilityState = clone(record.snapshot.abilityState); unit.resources = clone(record.snapshot.resources); }
-  prepareSkillModel(unit, V23_OVERFLOW_D20);
+  prepareSkillModel(unit, SMALL_RULES);
   const learned = learnAbilities(unit, skills ?? [], { rebuildRequested: true });
   return unitRecordFromCombatant(learned, record, { kind: 'edit', sourceId });
 }

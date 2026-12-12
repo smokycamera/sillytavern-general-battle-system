@@ -2,7 +2,6 @@ import { UnitTemplateEditor } from './unit-template-editor.js';
 import { battleAwards, settleBattle } from './battle-settlement.js';
 import { prepareRosterUnit } from './roster-preparation.js';
 import { SkillExampleEditor } from './skill-example-editor.js';
-import { retiredBattle, RETIRED_BATTLE } from './battle-mode.js';
 import { setUiLanguage, ui, uiLanguage } from './ui-language.js';
 import { BODY_LABELS, isVehicleBody } from '../../engine/src/vehicle-size.js';
 import { isVolleyMode, optionWeaponMode, type WeaponMode } from '../../engine/src/equipment-batches.js';
@@ -97,8 +96,7 @@ import { abilityDescription, itemValueSummary } from './item-description.js';
 import {
   generateUnit, traitCatalog, traitRegistry, resolveTraitId,
   SmallBattle, MassBattle, applyXp, xpProgress, approx, approxDelta,
-  armorDR, fieldModsFor, LITE_D20,
-  V30_OVERFLOW_D20, V32_OVERFLOW_D20, independentSkillDamageScale, isAirborne, abilityUsabilityReason,
+  armorDR, fieldModsFor, SMALL_RULES, independentSkillDamageScale, isAirborne, abilityUsabilityReason,
   generatedLayeredField, randomSeed, woundedLabel, regenerationAmount, moraleLabel,
   FORMATION_NODES, concealmentLabel,
   type Combatant, type GenerateInput, type Order, type BattleLogEntry, type Side,
@@ -667,7 +665,7 @@ function restore(): void {
   // 旧存档已结算标记也封口，不能因旧版缺少完整战果 id 而重写最新档案。
   const restoredBattle = currentBattle();
   openingSavedFor = restoredBattle ?? undefined;
-  if (!restoredBattle) for (const unit of state.roster) prepareRosterUnit(unit, 'restore');
+  if (!restoredBattle) for (const unit of state.roster) prepareRosterUnit(unit);
   if (restoredBattle && state.xpSettled) {
     const id = battleIdOf(restoredBattle);
     if (!state.committedOutcomeIds.includes(id)) state.committedOutcomeIds.push(id);
@@ -733,8 +731,8 @@ function defaultRank(u: Pick<Combatant, 'archetype'>): 'front' | 'rear' | 'reser
 
 async function addUnit(input: GenerateInput, opts: { encounter?: boolean } = {}): Promise<void> {
   // 特质去重：AI 标签/面板勾选可能重复给同一特质
-  const { unit } = generateUnit({ ...input, rulesVersion: 'v2', damageModel: 'wounds-v2', numericModel: 'graded-v1', loadModel: 'capacity-v2', era: undefined, traits: [...new Set(input.traits)] }, { registry: reg, skillModel: 'skills-v4' });
-  prepareRosterUnit(unit, 'new');
+  const { unit } = generateUnit({ ...input, rulesVersion: 'v2', damageModel: 'wounds-v2', numericModel: 'graded-v1', loadModel: 'capacity-v2', era: undefined, traits: [...new Set(input.traits)] }, { registry: reg, skillModel: SMALL_RULES.skillModel });
+  prepareRosterUnit(unit);
   // id 去重
   state.idSeq++;
   state.roster.push(unit);
@@ -748,7 +746,7 @@ async function addUnit(input: GenerateInput, opts: { encounter?: boolean } = {})
 /** 储存器档案实体化为本场编制，保留稳定 id、当前兵力、状态和玩家编辑过的基础属性。 */
 function materializeStorageUnit(r0: RosterUnit): Combatant {
   const unit=materializeUnitRecord(r0, reg, { era: state.era });
-  prepareRosterUnit(unit, 'archive');
+  prepareRosterUnit(unit);
   return unit;
 }
 
@@ -844,7 +842,7 @@ function prefetchCommandIntents(b: SmallBattle): void {
   }
 }
 function playerDiplomacy(b = currentBattle()) {
-  return b && !retiredBattle(b) ? incomingDiplomacy(b, 'ally')[0] : undefined;
+  return b ? incomingDiplomacy(b, 'ally')[0] : undefined;
 }
 let diplomacyReplyDraft: { seed: string; id: number; text: string } | undefined;
 /** Commit only on the originating faction's activation, never during background prefetch. */
@@ -902,7 +900,7 @@ async function autoSmall(b: SmallBattle): Promise<void> {
           }
         } catch (error) { if (error instanceof CommandCancelled) return; throw error; }
       }
-      const result = b.rules.resolutionVersion === 'v2' && b.rng instanceof SeededRng ? await battleWorker.run({ kind: 'small',
+      const result = b.rng instanceof SeededRng ? await battleWorker.run({ kind: 'small',
         snap: b.toSnapshot(), rules: b.rules, traits: b.traitRegistry, conditions: b.conditions.all(), summons: !!b.summonUnit, actorId: b.active.id, intent }) : undefined;
       if (!valid()) return;
       clearBattleQueries();
@@ -928,7 +926,7 @@ function smallActorBlocked(b: SmallBattle): boolean {
 async function runAuto(): Promise<void> {
   if (fullAuto.running) return;
   const b = state.small;
-  if (!b || retiredBattle(b)) return;
+  if (!b) return;
   const epoch = automationEpoch;
   let lastPaint = -Infinity;
   if (!b.isOver()) {
@@ -966,7 +964,7 @@ async function resumeSmallTurnIfNeeded(): Promise<void> {
   if (uiBusy || fullAuto.running) return;
   smallResumeRequested = false;
   const b = state.small, unsaved = allyControlUnsaved;
-  if (!b || retiredBattle(b) || playerDiplomacy(b) || battleSaveFailed || (runtime.canWrite && !runtime.canWrite())) return;
+  if (!b || playerDiplomacy(b) || battleSaveFailed || (runtime.canWrite && !runtime.canWrite())) return;
   if (!unsaved && (b.isOver() || !b.active || (!smallActorBlocked(b) && !aiActsFor(b, b.active, allyControlDefaults())))) return;
   await panelTask(async () => {
     allyControlUnsaved = false;
@@ -980,7 +978,6 @@ async function resumeSmallTurnIfNeeded(): Promise<void> {
 function startFullAuto(): void {
   const battle = currentBattle(), context = controller.inventoryContext(), workerEpoch = battleWorkerEpoch;
   if (!battle || battle.isOver()) return;
-  if (retiredBattle(battle)) throw Error(ui(RETIRED_BATTLE));
   if (controller.migrationReview()) throw Error('请先完成档案迁移预览');
   fullAuto.start(async () => {
     if (uiBusy) return true;
@@ -1125,7 +1122,6 @@ function renderWorkspace(scope: RenderScope, tacticalQuery?: TacticalQuerySource
     let content = '';
     if (workspaceTab === 'battle') {
       const battleContent = !b ? renderBattlePreparation()
-        : retiredBattle(b) ? ''
         : b instanceof SmallBattle ? renderTacticalBattle(b, tacticalView, tacticalAutomation(b), tacticalQuery ?? tacticalQueries)
         : renderFormationBattle(b, formationView, state.orderDraft, massAutoCommand(), u => unitDetailHtml(u, battleFieldTags()), massOrderPreviewText, formationQueries);
       content = (b ? renderBattleToolbar(b) : '') + (b?.isOver() ? renderBattleExit(b) : '') + battleContent + renderXp();
@@ -1153,14 +1149,9 @@ function renderWorkspace(scope: RenderScope, tacticalQuery?: TacticalQuerySource
   }
 }
 function renderBattleToolbar(b: SmallBattle | MassBattle): string {
-  if (retiredBattle(b)) {
-    if (b.isOver()) return '';
-    return `<section class="battle-exit"><p>${ui(RETIRED_BATTLE)}</p>
-      <button data-action="battle-finish" data-reason="ceasefire">${ui("停止交战并结算")}</button></section>`;
-  }
   const actor=b instanceof SmallBattle?b.active:b.combatants.find(u=>u.id===formationView.selectedId)??b.combatants.find(u=>u.side==='ally'&&u.status==='ready'&&!b.isAttached(u.id));
   const finish = `<div class="battle-finish-actions">${!b.isOver() ? `<button data-action="battle-finish" data-reason="ceasefire">${ui("停止交战并结算")}</button><button class="danger" data-action="battle-finish" data-reason="surrender">${ui("投降并结算")}</button>` : ''}<button data-action="llm-notes">${ui("llm笔记")}</button>${!b.isOver() ? `<button data-action="letter-open" ${letterRecipients(b).length ? '' : 'disabled'}>${ui("发信")}</button>` : ''}</div>`;
-  return `<div class="battle-toolbar"><label class="battle-lethality" title="${ui("本场此后双方生命归零只会濒死失能，编队减员算可救伤兵；取消勾选改回致命。已阵亡的不会复活，已经濒死的保持濒死。")}"><input type="checkbox" data-role="non-lethal" ${b.nonLethal?'checked':''} ${b.isOver()?'disabled':''}>${ui("非致命")}</label>${cannonAmmoControl(actor,b.isOver()||actor?.side!=='ally')}${renderContextStatus()}${b instanceof SmallBattle && b.battlefield ? '' : `<label class="battle-auto"><input type="checkbox" aria-label="${ui("全自动战斗（含主控）")}" data-role="full-auto-battle" ${fullAuto.running ? 'checked' : ''} ${b.isOver() ? 'disabled' : ''}>${ui(fullAuto.running ? '自动推进中 · 点击暂停' : '全自动战斗（含主控）')}</label>`}<label class="battle-tactic" title="${ui("AI替我方单位行动时的取舍：托管、代打本次和全自动都按它")}">${ui("AI策略")} <select data-role="battle-tactic" ${b.isOver() || b.rules.resolutionVersion !== 'v2' ? 'disabled' : ''}>${Object.entries(TACTICAL_PREFERENCES).map(([id,name]) => `<option value="${esc(id)}" ${b.allyTactic === id ? 'selected' : ''}>${ui(name)}</option>`).join('')}</select></label>${finish}</div>`;
+  return `<div class="battle-toolbar"><label class="battle-lethality" title="${ui("本场此后双方生命归零只会濒死失能，编队减员算可救伤兵；取消勾选改回致命。已阵亡的不会复活，已经濒死的保持濒死。")}"><input type="checkbox" data-role="non-lethal" ${b.nonLethal?'checked':''} ${b.isOver()?'disabled':''}>${ui("非致命")}</label>${cannonAmmoControl(actor,b.isOver()||actor?.side!=='ally')}${renderContextStatus()}${b instanceof SmallBattle && b.battlefield ? '' : `<label class="battle-auto"><input type="checkbox" aria-label="${ui("全自动战斗（含主控）")}" data-role="full-auto-battle" ${fullAuto.running ? 'checked' : ''} ${b.isOver() ? 'disabled' : ''}>${ui(fullAuto.running ? '自动推进中 · 点击暂停' : '全自动战斗（含主控）')}</label>`}<label class="battle-tactic" title="${ui("AI替我方单位行动时的取舍：托管、代打本次和全自动都按它")}">${ui("AI策略")} <select data-role="battle-tactic" ${b.isOver() ? 'disabled' : ''}>${Object.entries(TACTICAL_PREFERENCES).map(([id,name]) => `<option value="${esc(id)}" ${b.allyTactic === id ? 'selected' : ''}>${ui(name)}</option>`).join('')}</select></label>${finish}</div>`;
 }
 function renderRoundIntents(b: SmallBattle | MassBattle, intents: import('./llm-command.js').RoundIntents | undefined): string {
   const labels = { attack: '进攻', advance: '推进', hold: '驻守', withdraw: '后撤', support: '支援', open_gate: '开门', close_gate: '关门', use_ability: '使用技能或道具' };
@@ -1359,12 +1350,12 @@ const unitStatusNames = { ready: '可战', dying: '濒死', dead: '阵亡', rout
 
 function visibleUnitRecord(u: { id: string; side: Side }): boolean {
   const b = currentBattle();
-  return !b || b.isOver() || b.rules.resolutionVersion !== 'v2' || u.side === 'ally' || b.visibleCombatants('ally').some((c) => c.id === u.id);
+  return !b || b.isOver() || u.side === 'ally' || b.visibleCombatants('ally').some((c) => c.id === u.id);
 }
 function unitHtml(u: Combatant, index: number, inBattle: boolean, ride = ''): string {
   if (!visibleUnitRecord(u)) return '';
   const battle = currentBattle(); const physical = inBattle && battle instanceof MassBattle ? battle.effectiveUnit(u) : u; const concealment = battle && concealmentLabel(battle.observationContext(), u);
-  const pressure = inBattle && battle?.rules.resolutionVersion === 'v2' ? moraleLabel({ ...battle.observationContext(), units: battle.visibleCombatants('ally') }, u, reg) : '';
+  const pressure = inBattle && battle ? moraleLabel({ ...battle.observationContext(), units: battle.visibleCombatants('ally') }, u, reg) : '';
   const isActive = inBattle && state.small?.active?.id === u.id;
   const cls = [`unit`, u.side, u.status === 'dead' ? 'dead' : '', u.status === 'routing' ? 'routing' : '', u.status === 'fled' ? 'fled' : '', isActive ? 'active' : ''].join(' ');
   const statusWord = u.status === 'dead' ? ' †' : u.status === 'ready' ? '' : ' ' + (u.status === 'dying' ? '‼' : '') + ui(unitStatusNames[u.status]);
@@ -1419,7 +1410,7 @@ function unitDetailHtml(u: Combatant, fieldTags: string[]): string {
   rows.push(`<span>${ui("速")} <b>${displayNumber(u.base.spd)}</b></span>`);
   if (modern) rows.push(`<div class="sub">${ui('{label}：命中／规避 +{edge} · 输出 ×{damage}', {
     label: ui(isVehicleBody(u.body) ? '平台加成' : '训练加成'), edge: trainingEdge(u.level),
-    damage: approx(trainingDamage(u.level, currentBattle()?.rules ?? V30_OVERFLOW_D20), 2),
+    damage: approx(trainingDamage(u.level, currentBattle()?.rules ?? SMALL_RULES), 2),
   })}${u.bonuses ? ' · ' + ui('单位强化') + esc(enhancementLabel(u.bonuses, ui)) : ''}</div>`);
   rows.push(`<span>${ui(u.scale === 'hero' ? '生命' : isVehicleBody(u.body) ? '载具数' : '人数')} <b>${displayNumber(u.hp)}/${displayNumber(u.base.hpMax)}</b></span>`);
   if(u.combatModel&&u.scale!=='hero')rows.push(`<span>${ui(isVehicleBody(u.body) ? '单个载具最大生命' : '单个成员最大生命')} <b>${displayNumber(memberDurability(u))}</b></span>`);
@@ -1451,7 +1442,7 @@ function unitDetailHtml(u: Combatant, fieldTags: string[]): string {
     } else {
     const tierNames = ['无甲', '轻甲', '中甲', '重甲', '超重甲'];
     // 实际减伤 = (基础档+特质档修正，封顶4档) 表值 × 护甲效率，最终封顶 90%
-    const rules = state.mass ? state.mass.rules : LITE_D20;
+    const rules = state.mass ? state.mass.rules : SMALL_RULES;
     const dr = Math.round(armorDR(u, rules, reg) * 100);
     let tierBonus = 0;
     for (const id of u.traits) {
@@ -1823,7 +1814,7 @@ function renderLoadoutSkills(): string {
 function abilityEffectLabel(a: Ability, target: Combatant, actor: Combatant = target): string[] {
   return a.effects.map((e) => {
     switch (e.op) {
-      case 'damage': if (a.damageBasis) return `${a.damageBasis === 'shield' ? '以盾牌' : '以所持武器'}出手${e.shape === 'burst' ? '（范围）' : ''}`; return `伤害约${Math.round((diceAvg(e.baseDice) + (e.apDice ? diceAvg(e.apDice) : 0)) * (a.damageScale ?? 1) * independentSkillDamageScale(actor, a, currentBattle()?.rules ?? V32_OVERFLOW_D20))}${e.shape === 'burst' ? '（范围）' : ''}`;
+      case 'damage': if (a.damageBasis) return `${a.damageBasis === 'shield' ? '以盾牌' : '以所持武器'}出手${e.shape === 'burst' ? '（范围）' : ''}`; return `伤害约${Math.round((diceAvg(e.baseDice) + (e.apDice ? diceAvg(e.apDice) : 0)) * (a.damageScale ?? 1) * independentSkillDamageScale(actor, a, currentBattle()?.rules ?? SMALL_RULES))}${e.shape === 'burst' ? '（范围）' : ''}`;
       case 'trait': return `获得${reg.get(e.traitId)?.name ?? e.traitId}，持续${displayNumber(e.dur)}轮`;
       case 'zone': return zoneEffectDescription(target.recoveryModel && !a.itemEffectModel && e.kind === 'healing' ? {...e,amount:(e.amount ?? 4 + e.power * 3) * 1.5} : e);
       case 'move': return moveEffectDescription(e, a);
@@ -2309,7 +2300,7 @@ async function handleAction(e: Event): Promise<void> {
   // 单纯查看编队不经过异步物品分发，点击内完成选中与渲染，避免连续点选排成微任务队列。
   if (act === 'formation-select-actor') {
     const b = state.mass;
-    if (!b || b.rules.resolutionVersion !== 'v2') return;
+    if (!b) return;
     selectFormationUnit(b, formationView, state.orderDraft, el.dataset.id!, false, true, formationQueries);
     render('view'); return;
   }
@@ -2370,7 +2361,7 @@ async function handleAction(e: Event): Promise<void> {
   }
   if (['formation-unit', 'formation-cell'].includes(act)) {
     const b = state.mass;
-    if (!b || b.rules.resolutionVersion !== 'v2') return;
+    if (!b) return;
     const before = JSON.stringify(state.orderDraft), editable = !massAutoCommand() && !b.isOver() && !b.planningLocked;
     try {
       if (act !== 'formation-cell') selectFormationUnit(b, formationView, state.orderDraft, el.dataset.id!, editable, false, formationQueries);
@@ -2446,10 +2437,10 @@ async function executePanelAction(act: string, task: () => void | Promise<void>)
     if (controller.migrationReview() && !act.startsWith('migration-') && !['log-detail', 'unit-detail', 'modal-stop'].includes(act)) throw new Error('先核对迁移预览；预览期间不会改写原档或推进战斗');
     await task();
     if (!valid()) return;
-    if (state.small && !retiredBattle(state.small)) prefetchCommandIntents(state.small);
+    if (state.small) prefetchCommandIntents(state.small);
     if (battleSaveFailed) { const receipt = state.saveReceipt; restore(); state.saveReceipt = receipt; render(); return; }
     const platformEndedTurn = platformProgress !== undefined && state.small && platformProgress !== battleProgress(state.small);
-    if (state.small && !retiredBattle(state.small) && (platformEndedTurn || ['grid-endturn', 'grid-mobile-endturn', 'grid-auto', 'small-start', 'mass-start'].includes(act)
+    if (state.small && (platformEndedTurn || ['grid-endturn', 'grid-mobile-endturn', 'grid-auto', 'small-start', 'mass-start'].includes(act)
       || smallActorBlocked(state.small))) {
       // 先保存动作及反应结果，再跳过失能行动者并执行后续自动回合。
       const active = state.small.active;
@@ -2617,9 +2608,8 @@ async function approveSuggestion(s: Suggestion): Promise<void> {
         .map((t) => resolveTraitId(t, reg))
         .filter((x): x is string => !!x))];
       if (s.leader) {
-        // 敌方首领：统率光环（己方士气+10）+ 精锐，数值上是个头目
+        // 敌方首领：统率光环
         if (!traits.includes('commander')) traits.push('commander');
-        if (!traits.includes('elite')) traits.push('elite');
       }
       // side：spawn 标签可选 ally（生成玩家/友军单位），缺省 enemy（向后兼容）
       const side = s.side ?? 'enemy';
@@ -2691,7 +2681,6 @@ async function resolveMassRound(expectedRound: number, expectedSeed?: string): P
   const b = state.mass!;
   if (expectedRound !== b.round || expectedSeed && expectedSeed !== b.seed) throw new Error('旧回合按钮已失效');
   if (playerDiplomacy(b)) return;
-  if (retiredBattle(b)) throw Error(ui(RETIRED_BATTLE));
   const snapshot = structuredClone(b.toSnapshot()), drafts = structuredClone(state.orderDraft), valid = battleStepGuard(b);
   try {
     const settings = llmSettingsView().settings;
@@ -2823,7 +2812,7 @@ async function ensureBattleCommander(battle: SmallBattle | MassBattle, side: 'en
 async function prepareLlmCommanders(battle: SmallBattle | MassBattle, context?: LlmEncounterContext,
   preparation?: { setup: EncounterSetup; roster: Combatant[] }, expectedBattle: SmallBattle | MassBattle | null = null, onlySide?: 'enemy' | 'neutral'): Promise<LlmEncounterContext | undefined> {
   const settings = llmSettingsView().settings;
-  if (!settings.enabled || !settings.commandEnemy || battle.rules.resolutionVersion !== 'v2') return context;
+  if (!settings.enabled || !settings.commandEnemy) return context;
   const identity = adapter.identity(), namespace = adapter.namespace(), generation = controller.inventoryContext(),
     fingerprint = preparationFingerprint(), settingsKey = JSON.stringify(settings), messagesKey = JSON.stringify(recentContextMessages());
   const valid = () => currentBattle() === expectedBattle && identity === adapter.identity() && namespace === adapter.namespace()
@@ -3579,7 +3568,7 @@ async function handleChange(e: Event): Promise<void> {
     if(!(await persist()))state.nonLethal=previous;
     render('battle');return;
   }
-  if (e.target instanceof HTMLSelectElement && e.target.dataset.role === 'battle-tactic') { const b = currentBattle(); if (b && !b.isOver() && b.rules.resolutionVersion === 'v2') { b.allyTactic = normalizeTactic(e.target.value); (await persist()); render('battle'); } return; }
+  if (e.target instanceof HTMLSelectElement && e.target.dataset.role === 'battle-tactic') { const b = currentBattle(); if (b && !b.isOver()) { b.allyTactic = normalizeTactic(e.target.value); (await persist()); render('battle'); } return; }
   if (e.target instanceof HTMLSelectElement && e.target.dataset.role === 'prompt-scope' || e.target instanceof HTMLInputElement && e.target.dataset.role === 'prompt-pin') {
     const el = e.target as HTMLInputElement, settings = controller.snapshot(['promptSettings']).promptSettings ?? {};
     if (el.dataset.role === 'prompt-pin') { const ids = new Set(settings.pinnedUnitIds ?? []); if (el.checked) ids.add(el.dataset.id!); else ids.delete(el.dataset.id!); settings.pinnedUnitIds = [...ids]; }
@@ -3610,7 +3599,7 @@ async function handleChange(e: Event): Promise<void> {
     if (actor) { const value = (el as HTMLSelectElement).value; const [type, targetId, abilityId, abilityActorId] = value ? JSON.parse(value) : []; state.mass.setHasteOrder(value ? { unitId: actor.id, type, targetId, abilityId, abilityActorId } : undefined, actor.id); await persist(); render('view'); }
     return;
   }
-  if ((role === 'formation-order' || role === 'formation-target') && state.mass?.rules.resolutionVersion === 'v2') {
+  if ((role === 'formation-order' || role === 'formation-target') && state.mass) {
     if (massAutoCommand() || state.mass.isOver() || state.mass.planningLocked) return;
     try {
       if (role === 'formation-order') setFormationChoice(state.mass, formationView, state.orderDraft, (el as HTMLSelectElement).value, formationQueries);
@@ -3800,7 +3789,6 @@ async function runMcpGameTask(task: () => Promise<void>): Promise<void> {
 async function mcpGameAct(actorId: string, action: GameAction): Promise<void> {
   const b = state.small;
   if (!b) throw Error('当前不是小战，请使用 battle_orders');
-  if (retiredBattle(b)) throw Error(ui(RETIRED_BATTLE));
   const event = action.type === 'end_turn' ? 'grid-endturn' : action.type === 'auto' ? 'grid-auto' : 'grid-execute';
   const saved = await executePanelAction(event, () => { executeSmallGameAction(b, actorId, action); });
   if (!saved) throw Error(state.saveReceipt?.error ?? '行动保存尚未确认，请读取状态并核实保存，不要重复执行');
@@ -3883,7 +3871,6 @@ async function mcpGameStart(args: Record<string, unknown>): Promise<void> {
 async function mcpGameOrders(orders: Order[], resolve: boolean): Promise<void> {
   const b = state.mass;
   if (!b || b.isOver() || b.planningLocked) throw Error('当前不是可下令的会战计划阶段');
-  if (retiredBattle(b)) throw Error(ui(RETIRED_BATTLE));
   if (massAutoCommand()) throw Error('当前由系统指挥，玩家没有手动军令权限');
   const visible = new Set(b.visibleCombatants('ally').map(u => u.id));
   for (const order of orders) {

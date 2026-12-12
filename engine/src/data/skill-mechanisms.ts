@@ -91,7 +91,7 @@ export const acceptsModifierPower = (modifier: SkillModifier) => !FIXED_MODIFIER
   && (!modifier.trait || isGradedTrait(canonicalTraitId(modifier.trait)));
 const TRAIT_BY_ID = new Map(TRAITS.map((t) => [t.id, t]));
 /** 停用特质与身体/装备特质只为旧技能的 id 保留，新技能不能再选。 */
-const retiredTraitModifier = (m: SkillModifier) => !!m.trait && !!(TRAIT_BY_ID.get(m.trait)?.legacy || TRAIT_BY_ID.get(m.trait)?.derived);
+const retiredTraitModifier = (m: SkillModifier) => !!m.trait && !!TRAIT_BY_ID.get(m.trait)?.derived;
 /** 新技能不再授予的特质：先锋部署只在开战部署时生效，战中授予没有作用；守护、大守护与随等级缩放的增益守护是同一种减伤，
  *  写成技能效果时改用增益守护。已学技能的旧 id 照常结算。 */
 export const SKILL_GRANT_REPLACEMENTS: Readonly<Record<string, string | undefined>> = { 'trait-vanguard': undefined, 'trait-guardian': 'ward', 'trait-guardian-greater': 'ward' };
