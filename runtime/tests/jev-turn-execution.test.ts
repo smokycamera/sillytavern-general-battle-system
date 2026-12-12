@@ -1,6 +1,6 @@
 import { afterEach, expect, it } from 'vitest';
 import { nativeFixture } from './native-fixture.js';
-import { generateUnit, SmallBattle, standardField, V4_OVERFLOW_D20, traitRegistry } from '../../engine/src/index.js';
+import { generateUnit, SmallBattle, standardField, traitRegistry } from '../../engine/src/index.js';
 import { unitRecordFromCombatant } from '../../panel/src/unit-state.js';
 import { JevCommandController, defaultJevSettings, type JevBattleState } from '../../panel/src/jev-command.js';
 
@@ -15,7 +15,7 @@ it('saves JEV enemy turns and restores movement and actions on the next allied a
     unit.id = 'u' + i; unit.morale = unit.base.moraleMax = 100; return unit;
   });
   const field = standardField(7, 13); field.tiles.fill('open');
-  const b = new SmallBattle({ combatants: units, battlefield: field, seed: 'jev-turn-save', rules: V4_OVERFLOW_D20, traitRegistry: registry });
+  const b = new SmallBattle({ combatants: units, battlefield: field, seed: 'jev-turn-save',  traitRegistry: registry });
   b.start(); b.turnOrder = ['u0', 'u1']; b.turnIndex = 0;
   b.byId('u0').pos = 79; b.byId('u1').pos = 9;
   b.movementSpent.set('u0', 2); b.actedThisTurn.add('u0');

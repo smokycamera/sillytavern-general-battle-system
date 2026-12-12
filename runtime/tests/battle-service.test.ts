@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { BattleService } from '../src/battle-service.js';
 import { nativeFixture } from './native-fixture.js';
-import { generateUnit, SmallBattle, V4_OVERFLOW_D20 } from '../../engine/src/index.js';
+import { generateUnit, SmallBattle, SMALL_RULES } from '../../engine/src/index.js';
 import { unitRecordFromCombatant } from '../../panel/src/unit-state.js';
 
 const cleanups: (() => void)[] = [];
@@ -57,7 +57,7 @@ it('同版本并发命令只接受一笔，旧聊天的预览不能跨上下文�
 it('未保存的战斗候选不改变权威 RNG、动作和日志，重试不重掷', async () => {
   const f = await setup();
   const units = ['ally', 'enemy'].map((side, index) => { const unit = generateUnit({ rulesVersion: 'v2', name: side, side: side as 'ally' | 'enemy', scale: 'hero', level: 3, traits: [] }, { seed: side }).unit; unit.id = 'u' + index; return unit; });
-  const battle = new SmallBattle({ combatants: units, seed: 'native-battle', rules: V4_OVERFLOW_D20 }); battle.start();
+  const battle = new SmallBattle({ combatants: units, seed: 'native-battle', rules: SMALL_RULES }); battle.start();
   await f.service.transact(() => ({ schemaVersion: 2, storage: units.map(unit => unitRecordFromCombatant(unit)), rosterIds: units.map(unit => unit.id), battle: { kind: 'small', snap: battle.toSnapshot() } }));
   const before = f.service.snapshot(); f.setSave(async () => {}); let computations = 0;
   const receipt = await f.service.transact(save => { computations++; const candidate = SmallBattle.fromSnapshot(save.battle!.snap); candidate.autoAction(candidate.active!.id); return { ...save, battle: { kind: 'small', snap: candidate.toSnapshot() } }; });
@@ -251,9 +251,9 @@ it('统一数值先预览，宿主确认保存后才替换档案，并保留可�
   await f.service.transact(()=>({schemaVersion:2,storage:[unitRecordFromCombatant(unit)],rosterIds:[unit.id]}));
   const before=f.service.snapshot();f.service.reviewBalanceUpgrade();
   expect(f.service.status().phase).toBe('review');expect(f.service.snapshot()).toEqual(before);
-  expect(f.service.migrationReview()!.candidate.storage![0]!.base.hpMax).toBe(988);
+  expect(f.service.migrationReview()!.candidate.storage![0]!.base.hpMax).toBe(1482);
   expect((await f.service.acceptMigration()).status).toBe('confirmed');
-  const upgraded=f.service.snapshot();expect(upgraded.storage![0]!.base.hpMax).toBe(988);expect(upgraded.storage![0]!.hp).toBe(981);
+  const upgraded=f.service.snapshot();expect(upgraded.storage![0]!.base.hpMax).toBe(1482);expect(upgraded.storage![0]!.hp).toBe(1475);
   expect((upgraded.migrationBackups as {source:typeof before}[]).at(-1)?.source.storage).toEqual(before.storage);
   expect((await f.service.restoreMigrationBackup()).status).toBe('confirmed');expect(f.service.snapshot().storage).toEqual(before.storage);
 });
