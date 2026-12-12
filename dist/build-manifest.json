@@ -1,8 +1,8 @@
 {
   "format": "tavern-battle-native-build",
   "version": "3.0.26",
-  "builtAt": "2026-12-12T13:42:52.143Z",
-  "sourceFingerprint": "5dfc4096609c63ce467240dcbeb208766017658256fcd9295d9685fea327359d",
+  "builtAt": "2026-12-12T23:48:41.450Z",
+  "sourceFingerprint": "d0996e8836c28379f6b8d02c7f047a3d70c5312fe9f9646617fc0138e11bcaac",
   "baselineSha256": "05b8534c9f65725f38a000c04d25c8e6b9224505fd57ad9969fed39a075c0f57",
   "files": [
     {
@@ -31,9 +31,9 @@
       "sha256": "65e88062099b9074c529334de7ae70a72263bfea62899abb828fbe21e955783d"
     },
     {
-      "path": "dist/assets/panel-D_4geZsi.js",
-      "bytes": 1465520,
-      "sha256": "592b0f48c21832424847c46af492607154f434b13a6c2d69fa2b58c9922690f7"
+      "path": "dist/assets/panel-0E35sXCo.js",
+      "bytes": 1442104,
+      "sha256": "659acb4acb3aae155a5c5d3f8bc63da8ac28bbbf72ac636c1a5d413eb804b824"
     },
     {
       "path": "dist/assets/panel-D_ApSqUn.css",
@@ -61,9 +61,9 @@
       "sha256": "61496bb789f6b15a980c6417c74beb0d925a5b8d9a42fa334515d3d898586164"
     },
     {
-      "path": "dist/assets/worldbooks-CbTnXdGb.js",
-      "bytes": 1474712,
-      "sha256": "af2ff4d7146f2ab8d45bfcedf65d145cf277837967eda50c28d2389cbb545181"
+      "path": "dist/assets/worldbooks-Ct--4m2F.js",
+      "bytes": 1455961,
+      "sha256": "d5bed4f8656f90b9ce918f4530bfe18b07bfc926b562258f3f0dcf5f92932ccf"
     },
     {
       "path": "docs/README.md",
@@ -117,8 +117,8 @@
     },
     {
       "path": "docs/current-release.md",
-      "bytes": 73243,
-      "sha256": "d4552613200d57f60c439060b1636c7312cf0feb2caf900290c13d248318d7db"
+      "bytes": 75238,
+      "sha256": "4a292cc29bc0e27b5d61e992eea9fc3078d1d445f7e01e401478766eb1d22711"
     },
     {
       "path": "docs/effect-round-end-stacking-review-20261026.md",
@@ -593,7 +593,7 @@
     {
       "path": "dist/index.js",
       "bytes": 107791,
-      "sha256": "4345a55b4f3456604943836372217f7ec6ce48b732fd2065a1940b778435a2e1"
+      "sha256": "2e3754e52aff10a29691b53e8a8fee4c1175a6ea4366f39a0ee5818df153ebdf"
     },
     {
       "path": "licenses/Vite-LICENSE.md",
@@ -658,7 +658,7 @@
     {
       "path": "dist/panel/index.html",
       "bytes": 50228,
-      "sha256": "9d95a3e5d74e37138e258d6054bbbc4cc1f859b130199b5bf3bf056326badc69"
+      "sha256": "f02dc03dc1a63430b2c503a5d3c6b2d89b6e01e9f09b19a4fa0a1e9b710b5e0c"
     },
     {
       "path": "scripts/jev-cors-relay.mjs",
