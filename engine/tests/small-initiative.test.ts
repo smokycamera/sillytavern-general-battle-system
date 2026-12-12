@@ -3,6 +3,7 @@ import { LITE_D20, V41_OVERFLOW_D20, V42_LITE_D20, V42_OVERFLOW_D20 } from '../s
 import { SeededRng, type Rng } from '../src/rng.js';
 import { SmallBattle, makeCombatant } from '../src/small/battle.js';
 import type { RulePack } from '../src/types.js';
+import { generateUnit, traitRegistry, CURRENT_BATTLE_RULES } from '../src/index.js';
 import { buildEncounter } from '../../panel/src/game-encounter.js';
 
 const ids = ['a1', 'a2', 'b1', 'b2'];
@@ -69,14 +70,21 @@ it.each([LITE_D20, V41_OVERFLOW_D20, V42_OVERFLOW_D20, V42_LITE_D20])('resumes t
   expect(restored.active?.id).toBe(battle.active?.id);
 });
 
-it('uses the supplied encounter seed for new lightweight small battles', () => {
+it('uses the supplied encounter seed for new grid battles', () => {
   function start(order: string[]) {
-    const battle = buildEncounter({ roster: units(order), seed: 'lite encounter', nonLethal: false, registry: new Map(),
+    const registry = traitRegistry();
+    const roster = order.map(id => {
+      const unit = generateUnit({ name: id, side: id.startsWith('a') ? 'ally' : 'enemy', scale: 'hero',
+        level: 3, rulesVersion: 'v2', traits: [], weaponClass: 'sword' }, { seed: id, registry }).unit;
+      return { ...unit, id };
+    });
+    const battle = buildEncounter({ roster, seed: 'grid encounter', nonLethal: false, registry,
       setup: { mode: 'small', field: 'plains', lighting: 'day', mapLayout: 'standard', objectiveMode: 'annihilation', siegeAttacker: 'ally' },
       summonUnit: () => null });
     if (!(battle instanceof SmallBattle)) throw Error('Expected a small battle');
-    expect(battle.rules.id).toBe(V42_LITE_D20.id);
-    expect(battle.seed).toBe('lite encounter');
+    expect(battle.rules.id).toBe(CURRENT_BATTLE_RULES.small.id);
+    expect(battle.battlefield).toBeDefined();
+    expect(battle.seed).toBe('grid encounter');
     return battle.turnOrder;
   }
   expect(start(ids)).toEqual(start([...ids].reverse()));

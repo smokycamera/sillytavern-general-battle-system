@@ -1,3 +1,4 @@
+import { retiredOpening } from './battle-mode.js';
 import { readReportStart } from './report-start-archive.js';
 import { SmallBattle } from '../../engine/src/small/battle.js';
 import { MassBattle } from '../../engine/src/mass/battle.js';
@@ -55,13 +56,24 @@ export function stampNewBattleReports(previous: NarrativeSave, next: NarrativeSa
   }
 }
 
-export function reportRestartReason(save: NarrativeSave, report: BattleReport): string | undefined {
+function restartOpening(save: NarrativeSave, report: BattleReport): BattleStart | string {
   if(!report.packedStart && report.start?.version!==1)return '这份战报缺少开局记录，无法恢复原局重战';
   if(report.supersededBy)return '这份战果已被重战替代，请选择最近一次战报';
   if((save.committedOutcomeIds??[]).at(-1)!==report.id)return '仅可重打最近一场已结算战斗';
   if(save.battle && `${save.battle.kind}:${String(save.battle.snap.seed)}`!==report.id)return '请先结束并收兵当前战斗';
   if(!report.afterArchiveStamp || archiveStamp(save)!==report.afterArchiveStamp)return '战后档案或库存已经变化，不能用旧开局覆盖后续进展';
-  return undefined;
+  try {
+    const start = readReportStart(report);
+    if (!start) return '这份战报缺少开局记录，无法恢复原局重战';
+    return retiredOpening(start) ? '旧版战斗模式已停用，战报仍可查看。' : start;
+  } catch {
+    return '开局存档记录不完整，无法重战';
+  }
+}
+
+export function reportRestartReason(save: NarrativeSave, report: BattleReport): string | undefined {
+  const opening = restartOpening(save, report);
+  return typeof opening === 'string' ? opening : undefined;
 }
 
 export function prepareReportDeletion(save: NarrativeSave, id: string): NarrativeSave {
@@ -85,8 +97,9 @@ export function prepareReportRestore(save: NarrativeSave): NarrativeSave {
 export function prepareReportRestart(save: NarrativeSave, id: string, expectedRevision: number, seed: string): NarrativeSave {
   if(expectedRevision!==(save.factRevision??0))throw Error('重战预览已过期，请按最新状态重新打开');
   const report=save.reports?.find(r=>r.id===id);if(!report)throw Error('战报不存在');
-  const reason=reportRestartReason(save,report);if(reason)throw Error(reason);
-  const start=structuredClone(readReportStart(report)!);
+  const opening = restartOpening(save, report);
+  if (typeof opening === 'string') throw Error(opening);
+  const start = structuredClone(opening);
   if(start.battleId!==id || `${start.kind}:${String(start.snapshot.seed)}`!==id || start.snapshot.round!==1 || start.snapshot.started!==true
     || !Array.isArray(start.before?.storage) || !Array.isArray(start.before?.inventory) || !Array.isArray(start.before?.rosterIds))throw Error('开局存档记录不完整，无法重战');
   const newId=start.kind+':'+seed;
@@ -111,7 +124,7 @@ export function prepareReportRestart(save: NarrativeSave, id: string, expectedRe
   const next: NarrativeSave={...structuredClone(save),...structuredClone(start.before),
     battle:{kind:start.kind,snap:structuredClone(start.snapshot)},activeBattleStart:start,
     encounterContext:structuredClone(context),
-    mode:start.kind,smallTarget:'',orderDraft:{},xpSettled:false,selectedReportId:undefined,
+    mode:start.kind,orderDraft:{},xpSettled:false,selectedReportId:undefined,
     factRevision:expectedRevision+1};
   if (next.fallenGear) {
     next.fallenGear = next.fallenGear.filter(entry => entry.battleId !== id);

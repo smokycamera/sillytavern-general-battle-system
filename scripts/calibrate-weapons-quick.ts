@@ -19,7 +19,7 @@ for (const armor of [0, 1, 3] as const) for (const weaponClass of weapons) {
     sustained: preview.expectedDamage / (1 + weaponReloadTurns(attacker.weapon)), hit: preview.hitChance, penetration: attacker.weapon!.penetration!, exact: preview.exact });
 }
 const output = process.argv.find((arg) => arg.startsWith('--output='))?.slice(9) ?? 'engine/sim/out/weapons-quick.json';
-const sourceFiles = ['engine/src/data/weapons.ts', 'engine/src/gen/equipment.ts', 'engine/src/damage.ts', 'engine/src/loadout.ts', 'scripts/calibrate-weapons-quick.ts'];
+const sourceFiles = ['engine/src/data/weapons.ts', 'engine/src/data/tables/weapons.ts', 'engine/src/gen/equipment.ts', 'engine/src/damage.ts', 'engine/src/loadout.ts', 'scripts/calibrate-weapons-quick.ts'];
 const sources = Object.fromEntries(sourceFiles.map((p) => [p, createHash('sha256').update(readFileSync(p)).digest('hex')]));
 mkdirSync(output.slice(0, output.lastIndexOf('/')), { recursive: true });
 writeFileSync(output, JSON.stringify({ generatedAt: new Date().toISOString(), method: '432 exact expected-damage evaluations, no random matches; distance 2, Q3, same training/equipment level, healthy units, no traits, sustained = burst/(reload+1); excludes movement, suppression, target depletion and alternate weapons', sources, rows }, null, 2));

@@ -30,9 +30,10 @@ import { tacticalSkillCost, tacticalRestValue } from '../skill-economy.js';
 import { isEnduranceModel, fatiguePenalty, abilityCost, prepareResourceModel, recoverSp, skillExertion, resourceRound } from '../resources.js';
 import { actionPotential } from '../skill-tactics.js';
 import { hasteMagnitude, hasteAttackScale } from '../haste.js';
-import { commanderScores, normalizeCommanderProfiles, type CommanderProfiles, type CommanderProfile, type CommandChoice } from '../commander-profile.js';
-import { isCommandV2, commandProfile, commandQuality, commandCohesion, commandScores, commandOpening, beginCommandRound, noteCommandAttack, readCommandRounds, styleActive, commandAttacked, commandAttackers, commandScale, COMMAND_KNOBS, COMMAND_STYLES, COORDINATED_CONTROLS, type CommandRound } from '../command-v2.js';
-import { smallCommandFeatures } from './command-features.js';
+import { commanderScores, normalizeCommanderProfiles, type CommanderProfiles, type CommanderProfile } from '../commander-profile.js';
+import { isCommandV2, commandProfile, commandQuality, commandCohesion, commandOpening, beginCommandRound, noteCommandAttack, readCommandRounds, commandAttacked, commandAttackers, COORDINATED_CONTROLS, type CommandRound } from '../command-v2.js';
+import { chooseGridPlan, describePlan, type GridPlan } from './plan-choice.js';
+import { coordinatedScores } from './coordinated-scores.js';
 import { killProbability } from '../fire-budget.js';
 import { validateGear, quickItemAction, itemUseAbility, itemEmergency, ITEM_EMERGENCY_DISCOUNT } from '../items.js';
 import { prepareItemModel, validateItemModel, itemsV15 } from '../item-model.js';
@@ -143,8 +144,6 @@ export interface SmallAttackOpts extends Partial<AttackOpts> {
   weaponMode?: 'auto' | WeaponMode;
 }
 
-/** V19 §2.2 控制候选：生效概率、生效后施加的状态与推拉落点。 */
-interface CommandControl { p: number; conditions: import('../types.js').ActiveCondition[]; cell?: number }
 /** AI 估算假想落点时的观测：某个单位、或某阵营的已知单位，能否看见站在那里的目标。 */
 interface HypotheticalSight { sees(observer: Combatant, target: Combatant): boolean; side(side: Side, target: Combatant): boolean }
 interface WeaponContext {
@@ -2813,9 +2812,7 @@ export class SmallBattle {
     // Read-only evaluation: observations and preview samples are reused until an action is chosen.
     const boundedForecasts = !!field.layerVersion && this.rules.attackPreviewModel === 'exact-sequence-v1';
     this.observationMemo = new Map(); this.gridPathsMemo = new WeakMap(); beginPreviewScope(true, boundedForecasts);
-    const plans: { score: number; path: GridPath; offensive?: boolean; selfDefenseScore?: number; targetId?: string; abilityId?: string; weaponMode?: SmallAttackOpts['weaponMode']; cell?: number; structureMode?: string; kind: 'structure' | 'gate' | 'climb' | 'weapon' | 'charge' | 'ability' | 'brace' | 'overwatch' | 'hold' | 'land' | 'reload' | 'haste-move' | 'haste-flight';
-      /** V19：技能位移后的落点、对主目标的伤害预览、控制效果的生效概率与生效后的目标。 */
-      landing?: number; preview?: { expectedDamage: number; variance?: number }; control?: CommandControl }[] = [];
+    const plans: GridPlan[] = [];
     const knownUnits = this.visibleCombatants(unit.side), loads = this.visibleLoads(knownUnits);
     // Price ongoing effects against the observed board once. Range, hit chance and
     // displacement still use the caster's proposed position for each candidate.
@@ -3316,31 +3313,15 @@ export class SmallBattle {
     // 仍保留原地攻击/固守/警戒；若出口上的动作全部非法，再回退到普通候选。
     const defendsEscape = objective.kind === 'escape'
       && this.combatants.some(other => other.id === objective.unitId && combatHostile(other, unit, this.combatants));
-    // 单纯自保不能推进战斗：存在有效进攻时，仅保留固守的队友掩护收益。
-    // 无法还击或玩家明确选择固守时，仍允许靠姿态减轻当前威胁。
-    if (!this.actedThisTurn.has(unitId) && tactic !== 'defensive' && plans.some(plan => plan.offensive)) for (const plan of plans) plan.score -= plan.selfDefenseScore ?? 0;
-    if (tactic === 'aggressive') for (const plan of plans) if (['weapon','charge'].includes(plan.kind)) plan.score += plan.kind === 'charge' ? 3 : 1.5;
-    // 固守只影响自动决策；护送对象抵达出口仍优先，手动命令不受限制。
-    const eligible = tactic === 'defensive' && !(objective.kind === 'escape' && objective.unitId === unitId) ? plans.filter(plan => plan.path.cost === 0) : plans;
-    const anchored = defendsEscape && unit.pos === objective.cell
-      ? eligible.filter(plan => plan.path.cells.at(-1) === objective.cell)
-      : [];
-    const focused = this.intentActive && this.actionIntent?.targetId ? eligible.filter(plan => plan.offensive && plan.targetId === this.actionIntent!.targetId) : [];
-    const candidates = focused.length ? focused : anchored.length ? anchored : eligible.length ? eligible : plans;
-    const completesEscort = (plan: typeof plans[number]) => objective.kind === 'escape' && objective.unitId === unitId
-      && plan.path.cells.at(-1) === objective.cell && (!isAirborne(unit) || plan.kind === 'land');
-    const choice = (plan: typeof plans[number]) => ({
-      key: JSON.stringify(field.layerVersion ? [plan.kind, plan.path.cells, plan.targetId, plan.abilityId, plan.weaponMode, plan.cell, plan.structureMode] : [plan.kind, plan.path.cells, plan.targetId, plan.abilityId, plan.weaponMode]), score: plan.score,
-      attack: !!plan.offensive, breach: plan.kind === 'structure', ranged: plan.kind === 'structure' ? plan.structureMode?.startsWith('ability:') ? unit.abilities.find(a => a.id === plan.structureMode!.slice(8))?.delivery !== 'melee' : isRangedWeapon(weaponForMode(unit,plan.structureMode as WeaponMode)) : plan.kind === 'weapon' ? plan.weaponMode === 'volley:ranged' || plan.weaponMode === 'volley:all' || isRangedWeapon(weaponForMode(unit,plan.weaponMode as WeaponMode)) : plan.kind === 'ability' && !movementOnlySkill(unit.abilities.find(a => a.id === plan.abilityId) ?? { effects: [] }) && (unit.abilities.find(a => a.id === plan.abilityId)?.range?.max ?? 0) > 1,
-      move: plan.path.cost > 0 || plan.kind === 'ability' && hasSkillMovement(unit.abilities.find(a => a.id === plan.abilityId) ?? { effects: [] }), defend: plan.kind === 'brace' || plan.kind === 'hold' || plan.kind === 'overwatch' || plan.kind === 'ability' && !!unit.abilities.find(a => a.id === plan.abilityId)?.effects.some(e => e.op === 'barrier' || e.op === 'heal' || e.op === 'dispel' && e.polarity === 'negative' || e.op === 'condition' && ['blessed','encouraged'].includes(e.conditionId)),
-    });
     const turnKey = `${this.seed}:${this.round}:${unitId}`;
     const scoreTrace = this.aiTrace ? (event: object) => this.aiTrace!({ stage: 'scores', mode: 'small', unitId, round: this.round, ...event }) : undefined;
-    const commandScoresList = commandV2 ? this.commandV2Scores(unit, candidates, choice, profile!, quality!, turnKey, foes, knownUnits, sightAt, (cell) => incoming({ ...unit, pos: cell }), scoreTrace)
-      : commanderScores(candidates.map(choice), profile, turnKey, !!field.layerVersion, scoreTrace);
-    const ranked = new Map(candidates.map((plan, i) => [plan, commandScoresList[i]!]));
-    const best = candidates.sort((a, b) => Number(completesEscort(b)) - Number(completesEscort(a))
-      || ranked.get(b)! - ranked.get(a)! || a.path.cost - b.path.cost || (a.targetId ?? '').localeCompare(b.targetId ?? ''))[0];
+    const { best, eligible, ranked } = chooseGridPlan(plans, {
+      unit, objective, tactic, defendsEscape, acted: this.actedThisTurn.has(unitId),
+      focusId: this.intentActive ? this.actionIntent?.targetId : undefined,
+      score: candidates => commandV2
+        ? this.commandV2Scores(unit, candidates, profile!, quality!, turnKey, foes, knownUnits, sightAt, cell => incoming({ ...unit, pos: cell }), scoreTrace)
+        : commanderScores(candidates.map(plan => describePlan(plan, unit, !!field.layerVersion)), profile, turnKey, !!field.layerVersion, scoreTrace),
+    });
     this.aiTrace?.(structuredClone({ stage: 'decision', mode: 'small', unitId, side: unit.side, round: this.round, reconsidered,
       tactic, known: knownUnits.map(u => ({ id: u.id, side: u.side, pos: u.pos, hp: u.hp, status: u.status })),
       resources: unit.resources, movementLeft: this.movementLeft(unitId), acted: this.actedThisTurn.has(unitId),
@@ -3442,8 +3423,8 @@ export class SmallBattle {
     return value * .5;
   }
 
-  private commandV2Scores<P extends { score: number; path: GridPath; kind: string; offensive?: boolean; targetId?: string; landing?: number; preview?: { expectedDamage: number; variance?: number }; control?: CommandControl }>(
-    unit: Combatant, candidates: P[], choice: (plan: P) => CommandChoice, profile: CommanderProfile, quality: ReturnType<typeof commandQuality>, turnKey: string,
+  private commandV2Scores(
+    unit: Combatant, candidates: GridPlan[], profile: CommanderProfile, quality: ReturnType<typeof commandQuality>, turnKey: string,
     foes: Combatant[], known: Combatant[], sight: HypotheticalSight, incomingAt: (cell: number) => number, trace?: (event: object) => void): number[] {
     const field = this.battlefield!, own = combatSide(unit, this.combatants);
     // 本轮尚未行动的己方单位，按先攻顺序。
@@ -3479,47 +3460,16 @@ export class SmallBattle {
       }
       return none;
     };
-    const follows = new Map<string, ReturnType<typeof followUp>>();
-    const followNow = (ally: Combatant, target: Combatant) => { const key = ally.id + '>' + target.id; if (!follows.has(key)) follows.set(key, followUp(ally, target)); return follows.get(key); };
-    // §2.2 下一个对目标 f>0 的友军；加分 = 配合预判系数 × P × Δ。生效后的目标只取决于状态和推拉落点，同样的控制只预览一次。
-    if (quality.cooperation) for (const plan of candidates) {
-      const target = plan.control ? foes.find(f => f.id === plan.targetId) : undefined;
-      const ally = target && pending.find(a => (followNow(a, target)?.value ?? 0) > 0);
-      if (!ally) continue;
-      const key = ally.id + '>' + target.id + ':' + JSON.stringify([plan.control!.conditions.map(c => [c.id, c.dur, c.potency, c.magnitude]), plan.control!.cell]);
-      if (!follows.has(key)) {
-        const after = { ...target, conditions: target.conditions.map(c => ({ ...c })), ...(plan.control!.cell === undefined ? {} : { pos: plan.control!.cell }) };
-        for (const condition of plan.control!.conditions) applySkillCondition(after, condition);
-        follows.set(key, followUp(ally, after));
-      }
-      const after = follows.get(key);
-      if (after) plan.score += quality.cooperation * plan.control!.p * (after.value - followNow(ally, target)!.value);
-    }
-    const style = COMMAND_STYLES[profile.style], exposure = style.exposure === 'mid' || style.exposure === 'low', incoming = new Map<number, number>();
-    const features = styleActive(profile.style) ? smallCommandFeatures({ field, unit, friends: known.filter(u => u.status === 'ready' && u.pos !== undefined && combatSide(u, this.combatants) === own),
-      foes, side: own, rounds: this.commandRounds, movement: this.movementBudget(unit.id), range: Math.max(0,...batchWeapons(unit).map(w=>gridWeaponRange(w,true,this.rules.armsModel))),
-      reach: foe => gridWeaponRange(meleeWeapon(foe), true, this.rules.armsModel), health: memberHealth(unit),
-      incomingAt: cell => { if (!exposure) return 0; if (!incoming.has(cell)) incoming.set(cell, incomingAt(cell)); return incoming.get(cell)!; } }) : undefined;
-    const scores = commandScores(candidates.map(plan => {
-      const option = choice(plan), target = plan.targetId ? foes.find(f => f.id === plan.targetId) : undefined;
-      return { ...option, ...(features ? { features: features({ cells: plan.landing === undefined ? plan.path.cells : [...plan.path.cells, plan.landing], landing: plan.landing ?? plan.path.cells.at(-1)!,
-        attack: option.attack, ranged: option.ranged, breach: !!option.breach, stay: plan.kind === 'hold' || plan.kind === 'brace' || plan.kind === 'overwatch', target, killChance: target && plan.preview ? killProbability([plan.preview], memberHealth(target)) : 0 }) } : {}) };
-    }), profile, turnKey, trace);
-    // §2.3 大师：与最高分相差不超过比较阈值的候选（最多3个），加上下一个友军的最佳后续攻击 V(c)。
-    if (quality.compare && pending.length) {
-      const scale = commandScale(candidates.map(plan => plan.score)), order = candidates.map((_, i) => i).sort((a, b) => scores[b]! - scores[a]!);
-      const top = order.filter(i => scores[i]! >= scores[order[0]!]! - COMMAND_KNOBS.masterCompare * scale).slice(0, 3);
-      const ally = pending[0]!, follow = new Map(foes.map(target => [target.id, followNow(ally, target)]));
-      if (top.length > 1 && [...follow.values()].every(Boolean)) {
-        const best = (except?: string) => Math.max(0, ...foes.filter(target => target.id !== except).map(target => follow.get(target.id)!.value));
-        for (const i of top) {
-          const plan = candidates[i]!, target = plan.offensive && plan.preview ? foes.find(f => f.id === plan.targetId) : undefined;
-          if (!target) { scores[i] = scores[i]! + best(); continue; }
-          const kill = killProbability([plan.preview!], memberHealth(target)), next = follow.get(target.id)!;
-          scores[i] = scores[i]! + Math.max(best(target.id), (1 - kill) * (Math.min(Math.max(0, memberHealth(target) - plan.preview!.expectedDamage), next.damage) + next.condition));
-        }
-      }
-    }
+    const scores = coordinatedScores(candidates, {
+      unit, foes, pending, profile, quality, turnKey, trace, layered: !!field.layerVersion, preview: followUp,
+      context: () => ({
+        field, unit, foes, side: own, rounds: this.commandRounds, incomingAt,
+        friends: known.filter(u => u.status === 'ready' && u.pos !== undefined && combatSide(u, this.combatants) === own),
+        movement: this.movementBudget(unit.id), health: memberHealth(unit),
+        range: Math.max(0, ...batchWeapons(unit).map(w => gridWeaponRange(w, true, this.rules.armsModel))),
+        reach: foe => gridWeaponRange(meleeWeapon(foe), true, this.rules.armsModel),
+      }),
+    });
     this.aiTrace?.({ stage: 'command-previews', mode: 'small', unitId: unit.id, round: this.round, ability: profile.ability, previews, budget });
     return scores;
   }

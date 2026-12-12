@@ -134,8 +134,6 @@
     /* 技能确认层 */
     .modal-backdrop { position: fixed; inset: 0; z-index: 1000; background: rgba(0,0,0,.72); display: flex; align-items: center; justify-content: center; padding: 14px; }
     .modal-card { width: min(520px, 96vw); max-height: 88vh; overflow: auto; background: var(--panel); border: 1px solid var(--gold); border-radius: 9px; padding: 12px; box-shadow: 0 12px 42px rgba(0,0,0,.65); }
-    .effect-list { margin: 6px 0; padding: 7px; background: #101218; border: 1px solid var(--line); border-radius: 6px; }
-    .effect-list > div { padding: 2px 0; }
     /* 角色（主控英雄）子界面 */
     .role-card { padding: 6px; background: #1a1d25; border: 1px solid var(--line); border-radius: 6px; }
     .role-card .stat-grid { margin-bottom: 2px; }
@@ -262,6 +260,13 @@
     .preparation-roster > span { display:flex; flex-direction:column; gap:5px; }
     .preparation-roster small { color:var(--dim); }
     .workspace-diagnostics { padding:12px 20px; color:var(--dim); }
+    .unit-templates { margin:10px 0; padding:0 12px; border-radius:8px; background:var(--card); }
+    .unit-templates .row { margin:10px 0; flex-wrap:wrap; }
+    .unit-templates select, .unit-templates input { flex:1 1 150px; min-width:0; max-width:100%; }
+    .unit-templates [role="status"]:not(:empty) { padding-bottom:12px; color:var(--gold); }
+    .skill-examples summary { cursor:pointer; padding:12px 0; font-weight:bold; }
+    .skill-examples textarea { margin:10px 0; box-sizing:border-box; width:100%; resize:vertical; padding:10px; line-height:1.6; color:var(--txt); background:var(--card); border:1px solid var(--line); border-radius:6px; }
+    .skill-examples [role="status"] { margin-top:8px; color:var(--gold); }
     .workspace-diagnostics summary { cursor:pointer; display:flex; align-items:center; }
     body[data-theme=light] { background:#f1efe7; }
     button:focus-visible, select:focus-visible, input:focus-visible { outline:2px solid var(--gold); outline-offset:3px; }
