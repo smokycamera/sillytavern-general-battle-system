@@ -22,7 +22,11 @@ English covers the main battle, party, loadout, and report controls. Existing re
 
 ## This release
 
-3.0.26 combines positive damage bonuses across sources, reduces critical damage budgets, and adds worn items that grant a barrier at battle entry. New battles use V41, including the earlier skill progression and preview fixes; existing battles retain their saved rules. See the [mechanics review](docs/offense-barrier-v41-review-20261028.md) and [current release](docs/current-release.md).
+On the test branch, open **Settings → Skill suggestions** to edit one effect combination per line or import a JSON list. Review it and click **Save suggestions**. This affects the unit editor across chats. Existing skills stay unchanged.
+
+Mapless skirmishes and classic mass battles are retired. Preview and confirm rule updates for older units before deploying them. You can settle and close a retired battle and read its reports. Restarting it is disabled.
+
+3.0.26 combines positive damage bonuses across sources, reduces critical damage budgets, and adds worn items that grant a barrier at battle entry. New battles use V45. Existing grid and formation battles retain their saved rules. See the [mechanics review](docs/offense-barrier-v41-review-20261028.md) and [current release](docs/current-release.md).
 
 ## Documentation
 

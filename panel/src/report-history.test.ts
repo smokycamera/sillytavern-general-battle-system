@@ -4,6 +4,7 @@ import {unitRecordFromCombatant,materializeUnitRecord,commitBattleOutcome,update
 import {prepareInventoryState,createInventoryItem} from './inventory-state.js';
 import {prepareBattleItems,prepareBattleItemWrite} from './battle-items.js';
 import {captureBattleArchive,captureBattleStart,archiveStamp,stampNewBattleReports,prepareReportDeletion,prepareReportRestore,prepareReportRestart,reportRestartReason} from './report-history.js';
+import { packReportStart } from './report-start-archive.js';
 import {renderReportWorkspace} from './report-view.js';
 import {factsOf,type NarrativeSave} from './narrative-state.js';
 import type {LlmEncounterContext} from './llm-context.js';
@@ -61,6 +62,22 @@ describe('战报删除与原局重战',()=>{
   const spending=structuredClone(replay),actors=spending.battle!.snap.combatants as Combatant[];
   const actor=actors.find(u=>u.id==='A')!,ability=actor.abilities.find(a=>a.itemSourceId==='dose')!;actor.resources[ability.cost!.resource]!--;actor.abilityState.push({abilityId:ability.id,used:1,cdLeft:0});
   expect(prepareBattleItemWrite(replay,spending).inventory!.find(i=>i.id==='dose')!.qty).toBe(2);
+ });
+ it.each(['small', 'mass'] as const)('%s 旧版战报可保留，禁止原局重战或覆盖当前档案',mode=>{
+  const {next,start}=finished(mode);
+  const snapshot = next.reports![0]!.start!.snapshot;
+  if (mode === 'small') delete snapshot.battlefield;
+  else {
+    snapshot.rulesId = 'lite-tw';
+    // Make the fixture large enough to exercise the compressed opening path.
+    snapshot.log = [{ round: 1, kind: 'rule', text: '旧版开局记录'.repeat(3000) }];
+    next.reports![0] = packReportStart(next.reports![0]!);
+    expect(next.reports![0]!.packedStart).toBeDefined();
+  }
+  const original=structuredClone(next);
+  expect(reportRestartReason(next,next.reports![0]!)).toMatch(/旧版战斗模式已停用/);
+  expect(()=>prepareReportRestart(next,start.battleId,2,'retry')).toThrow(/旧版战斗模式已停用/);
+  expect(next).toEqual(original);
  });
  it('收兵、报告选择与删除不改变重战资格；后续单位或库存更新立即阻止回退',()=>{
   const {next,start}=finished();const closed={...next,battle:null,rosterIds:['A'],selectedReportId:undefined};

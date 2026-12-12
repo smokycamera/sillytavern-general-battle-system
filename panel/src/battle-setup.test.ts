@@ -27,6 +27,16 @@ function unit(id: string, side: 'ally' | 'enemy', input: Partial<GenerateInput> 
   u.id = id; return u;
 }
 describe('按实际规模准备新战场', () => {
+  it.each(['small', 'mass'] as const)('%s 混入旧单位时提示更新，禁止整场回退旧战斗', mode => {
+    const roster = [unit('a', 'ally'), unit('b', 'enemy')];
+    delete roster[1]!.rulesVersion;
+    const original = structuredClone(roster);
+    expect(() => buildEncounter({ roster, nonLethal: false, seed: 'mixed', registry, summonUnit: () => null,
+      setup: { mode, field: 'plains', lighting: 'day', mapLayout: 'standard', objectiveMode: 'annihilation', siegeAttacker: 'ally' },
+    })).toThrow(/预览规则更新/);
+    expect(roster).toEqual(original);
+  });
+
   it('32个未指定部署单位可自动利用支援/预备空位开战，场景64卡封顶；明确部署不被擅改', () => {
     const units = Array.from({ length: 32 }, (_, n) => unit('team-' + n.toString().padStart(2, '0'), n < 16 ? 'ally' : 'enemy'));
     const before = structuredClone(units), prepared = prepareMassRoster(units);

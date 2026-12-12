@@ -12,7 +12,8 @@ import {anchoredWeaponLabel,anchoredProtection,armorEffectLabel} from '../../eng
 import { fallbackAbilityRange } from '../../engine/src/actions.js';
 import { armorTraitId, equipmentTraitIds, autoTraitLabel } from '../../engine/src/trait-sources.js';
 import { playerTraitDescription, playerTraitLevelDescription } from './player-trait-description.js';
-import { SKILL_CATEGORIES, skillMechanismName } from '../../engine/src/data/skill-mechanisms.js';
+import skillExamples from './skill-examples.json';
+import { SKILL_CATEGORIES } from '../../engine/src/data/skill-mechanisms.js';
 import { skillDefinitionName, skillDefinitionId } from '../../engine/src/skill-catalog.js';
 import { WEAPON_CLASSES, ABILITY_BLUEPRINTS, traitCatalog, isGradedTrait, type Trait, type Combatant, abilityUsabilityReason, effectiveProtection, equipmentReason } from '../../engine/src/index.js';
 import { armorChoices, bodyChoices, equipmentFields, captureEquipment, selectField, htmlText as esc } from './equipment-form.js';
@@ -55,7 +56,7 @@ export function captureUnitDraft(prefix: string, d: UnitDraft, opts: { managed?:
     prepared: root.querySelector<HTMLInputElement>(`[data-role="${prefix}-skill-prepared"][data-index="${i}"]`)?.checked ?? d.skills[i]?.prepared ?? false }));
   return next;
 }
-export function unitForm(prefix: string, d: UnitDraft, registry: Map<string, Trait>, opts: { editing?: boolean; managed?: boolean } = {}): string {
+export function unitForm(prefix: string, d: UnitDraft, registry: Map<string, Trait>, opts: { editing?: boolean; managed?: boolean; examples?: string[] } = {}): string {
   const select = (key: string, options: [string, string][], disabled = false) => selectField(prefix + '-' + key, String(d[key as keyof UnitDraft]), options, disabled);
   const input = (key: string, extra = '') => `<input data-role="${prefix}-${key}" value="${esc(d[key as keyof UnitDraft])}" ${extra}>`;
   const disabled = opts.managed ? 'disabled' : '';
@@ -100,7 +101,7 @@ export function unitForm(prefix: string, d: UnitDraft, registry: Map<string, Tra
       <label class="check-field"><input type="checkbox" data-role="${prefix}-autoPrepare" ${d.autoPrepare ? 'checked' : ''}>${ui("系统保留准备技能并补齐空缺")}</label>
       ${d.skills.map((s, i) => `<div class="builder-skill"><input data-role="${prefix}-skill" data-index="${i}" list="${prefix}-mechanisms" value="${esc(skillDefinitionName(s.id))}" aria-label="${ui("技能效果")}" placeholder="${ui("物理单体、魔法范围、增益、减益")}"><input data-role="${prefix}-skill-name" data-index="${i}" value="${esc(s.name)}" placeholder="${ui("自定名字（可省略）")}"><input data-role="${prefix}-skill-power" data-index="${i}" type="number" min="1" max="10" value="${esc(s.power)}" aria-label="${ui("技能等级")}" ${ABILITY_BLUEPRINTS[s.id]?.fixedPower ? 'readonly title="固定预备来源"' : ''}>
         ${!d.autoPrepare ? `<label class="check-field"><input type="checkbox" data-role="${prefix}-skill-prepared" data-index="${i}" ${s.prepared ? 'checked' : ''}>${ui("准备")}</label>` : ''}<button data-action="builder-skill-remove" data-builder="${prefix}" data-index="${i}" aria-label="${ui("移除此技能")}">${ui("移除")}</button></div>`).join('')}
-      <datalist id="${prefix}-mechanisms">${[...SKILL_CATEGORIES.map((c) => c.name), '物理单体近战', '物理单体射击', '物理范围击退', '魔法范围热能+燃烧', '增益范围治疗', '增益加速', '增益净化', '增益回能', '增益屏障', '增益召唤', '增益特质飞行', '眩晕', '定身', '沉默', '缴械', '减速', '击退', '拉拽', '魔法范围扇形', '魔法范围直线', '魔法范围环形', '魔法范围连锁', '魔法范围火墙', '魔法范围毒雾', '增益烟幕', '增益治疗区域', '减益陷阱', '冲锋', '物理单体近战+突进', '物理单体射击+后撤', '魔法单体闪现', '突进', '闪现', '后撤'].map((name) => '<option value="' + esc(name) + '">' + (uiLanguage() === 'en' ? esc(ui(name)) : '') + '</option>').join('')}</datalist>
+      <datalist id="${prefix}-mechanisms">${[...SKILL_CATEGORIES.map((c) => c.name), ...(opts.examples ?? skillExamples)].map((name) => '<option value="' + esc(name) + '">' + (uiLanguage() === 'en' ? esc(ui(name)) : '') + '</option>').join('')}</datalist>
       <button data-action="builder-skill-add" data-builder="${prefix}">${ui("添加技能")}</button><div class="control-presets" aria-label="${ui("快速添加控制技能")}"><span>${ui("控制效果")}</span>${controlRules.map(([name,id,rule])=>'<button data-action="builder-skill-add" data-builder="'+prefix+'" data-mechanism="generic:debuff:'+id+'" data-name="'+name+'" title="'+esc(ui(rule))+'">'+esc(ui(name))+'</button>').join('')}</div>${selectedControls.length?'<p class="sub">'+selectedControls.map(([name,,rule])=>name+'：'+rule).join('；')+'。目标可抵抗，净化可解除。</p>':''}${d.skills.some((s) => s.id === 'bp-call-reinforce') ? `<label>${ui("预备份额")}${input('reserves', 'type="number" min="0" max="2"')}</label>` : ''}
       <p class="sub">${ui("准备技能数量不限，同种效果共享冷却。效果可填“增益治疗”或“物理单体近战+突进”。")}</p>
       <details data-detail-id="${prefix}-skill-help"><summary>${ui("效果写法示例")}</summary><p>${ui("类型：物理单体、物理范围、魔法单体、魔法范围、增益、减益。可添加治疗、加速、定身等具体效果。")}</p><p>${ui("突进（冲锋）、闪现在出手前接近目标；后撤在出手后拉开距离。单写突进、闪现、后撤时，只移动自己。")}</p></details>

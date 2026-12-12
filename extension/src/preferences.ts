@@ -4,6 +4,7 @@ import { normalizeEmbeddedWorldbookSettings, type EmbeddedWorldbookSettings } fr
 
 export interface DisplayPreferences {
   disabledChats?: string[];
+  skillExamples?: string[];
   theme?: 'dark' | 'light';
   language?: UiLanguage;
   entryPosition?: { left: number; top: number };
@@ -30,6 +31,8 @@ export function preferences(host: HostWindow): { read(): DisplayPreferences; wri
         context!.saveSettingsDebounced?.();
       }
       return {
+        ...(Array.isArray(value.skillExamples) && value.skillExamples.every(item => typeof item === 'string')
+          ? { skillExamples: value.skillExamples } : {}),
         ...(Array.isArray(value.disabledChats) ? {disabledChats:value.disabledChats.filter(key => typeof key === 'string')} : {}),
         ...(entryPosition && Number.isFinite(entryPosition.left) && Number.isFinite(entryPosition.top) ? { entryPosition: { ...entryPosition } } : {}),
         theme: value.theme === 'light' ? 'light' : 'dark',

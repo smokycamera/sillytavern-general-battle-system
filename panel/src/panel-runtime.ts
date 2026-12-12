@@ -13,7 +13,6 @@ export interface BattleTurnSave {
   battle: NonNullable<NarrativeSave['battle']>;
   encounterContext?: LlmEncounterContext;
   orderDraft?: OrderDrafts;
-  orderMemory?: OrderDrafts;
 }
 
 export interface CustomWorldbookEntry {
@@ -74,6 +73,7 @@ export interface PanelRuntime {
   getLanguage?: () => UiLanguage;
   setLanguage?: (language: UiLanguage) => void;
   persistBattleTurn?: (turn: BattleTurnSave, revision: number) => Promise<{ receipt: SaveReceipt; revision: number; inventory?: InventoryItem[] }>;
+  skillExamples?: import('./skill-example-editor.js').SkillExamplePreferences;
   getWorldbookSettings?: () => WorldbookEditorState;
   setWorldbookSettings?: (update: WorldbookEditorUpdate) => WorldbookEditorState;
 }

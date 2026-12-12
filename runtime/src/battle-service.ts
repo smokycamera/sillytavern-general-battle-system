@@ -312,8 +312,8 @@ export class BattleService {
       return { receipt: { ...result, error: '战斗或档案已变化，请重新读取' }, revision: expectedRevision };
     }
     try {
-      const { battle, encounterContext, orderDraft, orderMemory } = structuredClone(turn);
-      const candidate = prepareBattleItemWrite(before, { ...before, battle, encounterContext, orderDraft, orderMemory });
+      const { battle, encounterContext, orderDraft } = structuredClone(turn);
+      const candidate = prepareBattleItemWrite(before, { ...before, battle, encounterContext, orderDraft });
       const changed = candidate.inventory !== before.inventory || JSON.stringify(battle) !== JSON.stringify(before.battle);
       candidate.factRevision = expectedRevision + Number(changed);
       const save = prepareNarrativeIds(candidate);

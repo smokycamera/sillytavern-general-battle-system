@@ -1,4 +1,4 @@
-import { SmallBattle, MassBattle, V45_OVERFLOW_D20, V45_OVERFLOW_TW, V42_LITE_D20, generatedLayeredField,
+import { SmallBattle, MassBattle, CURRENT_BATTLE_RULES, generatedLayeredField,
   environmentTags, cellLabel, personnel, type Combatant, type Trait } from '../../engine/src/index.js';
 import { assertBattleCapacity } from '../../engine/src/battle-limits.js';
 import { newBattleCommanderProfiles } from '../../engine/src/commander-profile.js';
@@ -20,6 +20,12 @@ export interface EncounterBuild {
   preparedField?: ReturnType<typeof generatedLayeredField>;
 }
 
+export function rosterUpgradeReason(roster: readonly Combatant[]): string | undefined {
+  if (roster.some(unit => unit.rulesVersion !== 'v2')) {
+    return '参战名单中有旧版单位。请在单位档案中选择「预览规则更新」，确认更新或移出名单后再开战。';
+  }
+}
+
 /** The live UI and MCP preview construct the same battle once, with the same deployment and rule checks. */
 export function buildEncounter(input: EncounterBuild): SmallBattle | MassBattle {
   const { roster, setup, context, seed, registry: traitRegistry, summonUnit } = input;
@@ -27,7 +33,8 @@ export function buildEncounter(input: EncounterBuild): SmallBattle | MassBattle 
     if (!roster.some(u => u.side === 'ally' && u.hp > 0 && u.status === 'ready') || !roster.some(u => (u.side === 'enemy' || openSides && u.side === 'neutral') && u.hp > 0 && u.status === 'ready')) throw Error(openSides ? '开战前必须有可参战的我方及敌方或第三方单位' : '开战前必须同时有可参战的我方与敌方单位');
   };
   assertBattleCapacity(roster, setup.mode);
-  const v2 = roster.every(u => u.rulesVersion === 'v2');
+  const upgrade = rosterUpgradeReason(roster);
+  if (upgrade) throw Error(upgrade);
   const tags = environmentTags([setup.field, ...(setup.lighting === 'night' ? ['night'] : []), ...(setup.mode === 'small' && setup.objectiveMode === 'siege' ? ['siege'] : [])]);
   if (setup.mode === 'mass') {
     requireSides(false);
@@ -35,22 +42,22 @@ export function buildEncounter(input: EncounterBuild): SmallBattle | MassBattle 
     const { combatants, slots, mounted, events } = prepareMassDeployment(roster, tags);
     for (const unit of combatants) setMoraleLock(unit, unit.side === 'ally' && unit.id === input.protagonistId);
     const commanderId = input.commanderId && (mounted.get(input.commanderId) ?? input.commanderId);
-    const battle = new MassBattle({ nonLethal: input.nonLethal, seed: v2 ? seed : undefined,
-      formationSlots: slots, ...(v2 ? { rules: V45_OVERFLOW_TW } : {}),
-      combatants, traitRegistry, commanderId, zones: ['左翼','中军','右翼'], summonUnit, field: { tags: v2 ? tags : setup.field ? [setup.field] : [] } });
+    const battle = new MassBattle({ nonLethal: input.nonLethal, seed,
+      formationSlots: slots, rules: CURRENT_BATTLE_RULES.mass,
+      combatants, traitRegistry, commanderId, zones: ['左翼','中军','右翼'], summonUnit, field: { tags } });
     battle.commanderProfiles = newBattleCommanderProfiles(context?.commanders); battle.start(events); return battle;
   }
-  let battlefield = input.preparedField ?? (v2 ? generatedLayeredField(seed, setup.mapLayout === 'indoor' ? 5 : 7, setup.mapLayout === 'indoor' ? 7 : 13, tags,
-    { roster, attackingSide: setup.siegeAttacker, design: context?.mapDesign, plan: context?.battlefieldPlan, unitBindings: context?.unitBindings }) : undefined);
-  if (battlefield && !input.preparedField) battlefield = prepareBattleObjective(battlefield, roster, setup.objectiveMode, input.protagonistId, setup.siegeAttacker, context?.vipId);
-  const goal = battlefield?.objective;
-  requireSides(!goal || goal.kind === 'annihilation' || goal.kind === 'control' && !goal.attackingSide);
-  if (context?.mapDesign && battlefield?.generation?.source === 'context') context.mapDesign = structuredClone(battlefield.generation.design);
-  if (context && battlefield?.objective.kind === 'escape') { context.vipId = battlefield.objective.unitId; context.vipName = roster.find(u => u.id === context.vipId)?.name; }
+  let battlefield = input.preparedField ?? generatedLayeredField(seed, setup.mapLayout === 'indoor' ? 5 : 7, setup.mapLayout === 'indoor' ? 7 : 13, tags,
+    { roster, attackingSide: setup.siegeAttacker, design: context?.mapDesign, plan: context?.battlefieldPlan, unitBindings: context?.unitBindings });
+  if (!input.preparedField) battlefield = prepareBattleObjective(battlefield, roster, setup.objectiveMode, input.protagonistId, setup.siegeAttacker, context?.vipId);
+  const goal = battlefield.objective;
+  requireSides(goal.kind === 'annihilation' || goal.kind === 'control' && !goal.attackingSide);
+  if (context?.mapDesign && battlefield.generation?.source === 'context') context.mapDesign = structuredClone(battlefield.generation.design);
+  if (context && battlefield.objective.kind === 'escape') { context.vipId = battlefield.objective.unitId; context.vipName = roster.find(u => u.id === context.vipId)?.name; }
   const combatants = structuredClone(roster);
   for (const unit of combatants) setMoraleLock(unit, unit.side === 'ally' && unit.id === input.protagonistId);
-  const battle = new SmallBattle({ nonLethal: input.nonLethal, ...(v2 ? { battlefield } : {}), rules: v2 ? V45_OVERFLOW_D20 : V42_LITE_D20,
-    combatants, seed, traitRegistry, summonUnit, field: { tags: v2 ? tags : setup.field ? [setup.field] : [] } });
+  const battle = new SmallBattle({ nonLethal: input.nonLethal, battlefield, rules: CURRENT_BATTLE_RULES.small,
+    combatants, seed, traitRegistry, summonUnit, field: { tags } });
   battle.commanderProfiles = newBattleCommanderProfiles(context?.commanders); battle.start(); return battle;
 }
 

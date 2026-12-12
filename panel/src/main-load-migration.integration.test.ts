@@ -23,6 +23,9 @@ it('旧战斗在界面结算后更新负载，连续保存和收兵不写回旧�
     expect(f.service.snapshot().storage![0]!.snapshot!.weapon!.load).toBe(6);
     document.querySelector<HTMLButtonElement>('[data-action="workspace-tab"][data-tab="battle"]')!.click();
     await vi.waitFor(() => expect(document.body.getAttribute('aria-busy')).not.toBe('true'));
+    expect(document.body.textContent).toContain('旧版战斗模式已停用');
+    expect(document.querySelector('[data-action="small-attack"]')).toBeNull();
+    expect(f.service.snapshot().battle!.snap.rulesId).toBe(battle.rules.id);
     document.querySelector<HTMLButtonElement>('[data-action="battle-finish"][data-reason="ceasefire"]')!.click();
     await vi.waitFor(() => {
       expect(document.body.getAttribute('aria-busy')).not.toBe('true');
