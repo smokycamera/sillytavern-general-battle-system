@@ -1,5 +1,6 @@
+import { settleMorale } from '../src/small/turns.js';
 import { expect, it } from 'vitest';
-import { generateUnit, SmallBattle, MassBattle, standardField, traitRegistry, type Combatant } from '../src/index.js';
+import { generateUnit, SmallBattle, MassBattle, standardField, traitRegistry } from '../src/index.js';
 import { movementPoints } from '../src/tactics.js';
 import { formationNode } from '../src/mass/formation.js';
 const registry=traitRegistry();
@@ -12,7 +13,7 @@ function small(side:'ally'|'enemy'='ally') {
  const field=standardField();field.tiles.fill('open');
  const battle=new SmallBattle({combatants:[a,b],battlefield:field,traitRegistry:registry,seed:'routing'});battle.start();
  a.pos=side==='ally'?10:52;b.pos=side==='ally'?0:62;a.morale=0;
- const settle=()=> (battle as unknown as {settleMorale(u:Combatant):void}).settleMorale(a);
+ const settle=()=> settleMorale(battle, a);
  return {a,b,battle,settle};
 }
 it('both sides keep retreating after a failed rally; repeated settlement cannot move twice',()=>{
@@ -22,7 +23,7 @@ it('both sides keep retreating after a failed rally; repeated settlement cannot 
   settle();expect(a.pos).toBe(first);
   battle.round++;settle();expect(Math.abs(a.pos!-first)).toBe(14);expect(a.moraleState!.attempts).toBe(1);
   const restored=SmallBattle.fromSnapshot(structuredClone(battle.toSnapshot()),{traitRegistry:registry});const other=restored.combatants.find(u=>u.id==='a')!;
-  restored.round++;(restored as unknown as {settleMorale(u:Combatant):void}).settleMorale(other);
+  restored.round++;settleMorale(restored, other);
   expect(Math.abs(other.pos!-a.pos!)).toBe(14);expect(other.moraleState!.attempts).toBe(2);
  }
 });

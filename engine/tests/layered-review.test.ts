@@ -1,3 +1,4 @@
+import { resolveGroundStates } from '../src/small/battle-effects.js';
 import { compileWeapon } from '../src/gen/equipment.js';
 import { describe, it, expect } from 'vitest';
 import { SmallBattle, MassBattle, generateUnit, standardField, createStructure, damageStructure, tileCost, movementStepCost, traitRegistry, type Combatant, type Ability } from '../src/index.js';
@@ -65,7 +66,7 @@ describe('review: layered movement and structural action contracts', () => {
   it('bridge rescue cannot teleport to the far side of a closed wall', () => {
     const { a, b, field, battle } = fixture(); b.pos = 24; field.tiles[24] = 'deep_water';
     for (const p of [17, 23, 25, 31]) field.structures![p] = createStructure('wall', 3);
-    a.pos = 52; (battle as unknown as { resolveGroundStates(): void }).resolveGroundStates();
+    a.pos = 52; resolveGroundStates(battle);
     expect(b.status).toBe('fled'); expect(b.pos).toBe(24);
   });
   it('AI does not demolish an irrelevant city building while an enemy is already reachable', () => {

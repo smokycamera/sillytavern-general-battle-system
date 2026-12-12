@@ -19,6 +19,24 @@
 - **改战斗规则**。在 `engine/src/current-rules.ts` 修改共用数值和两种模式的差异。入口在 `panel/src/game-encounter.ts`，战前单位准备在 `panel/src/roster-preparation.ts`。改变快照格式或不兼容的结算语义时更新规则编号，并测试新旧档的读取行为。
 - **读取旧档**。只恢复当前编号且模式匹配的快照。旧战斗在迁移预览中隔离，确认后备份原档，保留单位、装备、技能和已有战报。旧局无法续战或原局重战。旧单位可在档案里预览规则更新。停用特质的处理集中在 `panel/src/retired-traits.ts`。
 
+## 修改功能时先看哪里
+
+| 想改的内容 | 文件位置 | 负责的事 |
+| --- | --- | --- |
+| 单位页面 | `panel/src/roster-view.ts`、`unit-card.ts` | 队伍和档案列表、单位详情与角色卡 |
+| 添加、修改、移除单位 | `panel/src/roster-editor.ts` | 表单草稿、预览、保存、上场和移出 |
+| 聊天存读档 | `panel/src/panel-state.ts`、`panel-save.ts` | 面板状态、存档字段、读档与空聊天重置 |
+| 剧情待确认列表与战报明细 | `panel/src/narrative-view.ts`、`battle-log-view.ts` | 事件说明、档案引用与战报展开内容 |
+| 点击战斗按钮 | `panel/src/battle-actions.ts` | 把操作交给引擎。自动推进、保存和重绘由 `main.ts` 协调 |
+| 两种战斗共用的单位准备 | `engine/src/battle-preparation.ts` | 校验单位、准备技能和资源、记录读档时的属性校准 |
+| 小战的可用操作、移动和攻击 | `engine/src/small/` 下的 `action-options.ts`、`battlefield-movement.ts`、`attack-context.ts`、`attack.ts` | 菜单、行走与反应、攻击条件、实际攻击 |
+| 小战技能与回合 | 同目录的 `skill-targets.ts`、`skills.ts`、`turns.ts`、`battle-effects.ts` | 目标与落点、技能执行、回合切换、持续效果和伤亡 |
+| 小战自动行动 | 同目录的 `action-planning.ts`、`auto-action.ts` | 先只读评估候选动作，释放临时缓存后执行 |
+| 会战军令 | `engine/src/mass/` 下的 `order-rules.ts`、`order-preview.ts`、`planning.ts` | 合法性、预览和自动选令 |
+| 会战回合 | 同目录的 `round.ts`、`support-phase.ts`、`maneuvers.ts`、`attack-phase.ts` | 阶段顺序、支援、机动和交战 |
+
+两种模式各自保留 `battle.ts` 作为对外入口。模块共用的内部状态放在本模式的 `battle-runtime.ts`。新增需要跨回合保留的字段时，同时检查 `toSnapshot` 和 `fromSnapshot`，用同一种子比较连续执行与中途读档的结果。路径、观测和预览缓存只在当次查询中使用。
+
 ## 测试分支的太空机动
 
 V45 小战与会战中，太空机动在真空中提供活动能力，在其他环境提供飞行 L1。已有飞行等级照常生效。
@@ -525,4 +543,4 @@ npm run build:extension
 npm run verify:dist
 ```
 
-全量测试由发布 CI 运行，原有五项 V5/V6 冻结回放差异继续明确列在既有基线中，不扩大允许失败范围。新编译物品使用当前佩戴锚定值，不能混用历史预算的断言。
+全量测试由发布 CI 运行。V5/V6 冻结样本只验证历史记录保留和旧战斗隔离。新编译物品使用当前佩戴锚定值，不能混用历史预算的断言。

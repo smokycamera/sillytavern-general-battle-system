@@ -1,3 +1,4 @@
+import { orderReason } from '../src/mass/order-rules.js';
 import { describe, it, expect, vi } from 'vitest';
 import { MassBattle } from '../src/mass/battle';
 import { generateUnit } from '../src/gen/generator';
@@ -37,7 +38,7 @@ describe('F3 已承诺火力', () => {
   it('下令者失能后该军令不再计入火力', () => {
     const battle = fireBudgetBattle(), order = { unitId: 'A0', type: 'volley' as const, targetId: 'B0' };
     battle.issue(order); battle.byId('A0').conditions.push({ id: 'stunned', dur: 9 });
-    expect((battle as unknown as { orderReason(assigned: typeof order): string | undefined }).orderReason(order)).toBeTruthy();
+    expect(orderReason(battle, order)).toBeTruthy();
     expect(battle.recommendedOrder('A1')?.targetId).toBe('B0');
   });
 });
