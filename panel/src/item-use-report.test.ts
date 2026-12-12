@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyCombatDamage, attachCarriedItems, compileItem, gearItem, generateUnit, MassBattle, memberHealth,
   parseSkillMechanism, skillMechanismId, SmallBattle, standardField, syncGearAbilities, traitRegistry,
-  V15_OVERFLOW_D20, V15_OVERFLOW_TW, type Combatant } from '../../engine/src/index.js';
+  SMALL_RULES, MASS_RULES, type Combatant } from '../../engine/src/index.js';
 import { battleEpilogue, battleIdOf, makeNarrativeBatch, type BattleReport } from './battle-reports.js';
 
 const registry = traitRegistry();
@@ -24,8 +24,8 @@ function fixture(mode: Mode, effect: Effect = 'buff治疗') {
   const enemy = make('敌人', 'enemy');
   const field = standardField(); field.tiles.fill('open');
   const options = { combatants: [actor, enemy], seed: 'item-epilogue', traitRegistry: registry };
-  const b = mode === 'small' ? new SmallBattle({ ...options, battlefield: field, rules: V15_OVERFLOW_D20 })
-    : new MassBattle({ ...options, rules: V15_OVERFLOW_TW });
+  const b = mode === 'small' ? new SmallBattle({ ...options, battlefield: field, rules: SMALL_RULES })
+    : new MassBattle({ ...options, rules: MASS_RULES });
   b.start();
   if (b instanceof SmallBattle) { b.turnOrder = [actor.id, enemy.id]; b.turnIndex = 0; actor.pos = 40; enemy.pos = 33; }
   return { b, actor, ability: actor.abilities.find(a => a.itemSourceId || a.equipmentSourceId)! };

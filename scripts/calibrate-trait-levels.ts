@@ -1,7 +1,8 @@
 /** 有界机械对照：固定交替攻击序列，不使用完整战场AI，48个配对种子。 */
 import { writeFileSync } from 'node:fs';
-import { generateUnit, traitRegistry, standardConditionMap, V16_OVERFLOW_D20, V16_OVERFLOW_TW, prepareCombatModel, prepareTraitModel, prepareItemModel, prepareTraitLevelModel,
-  resolveAttack, previewAttack, lifestealRecovery, memberHealth, SeededRng, bracePose, type Combatant, type RulePack } from '../engine/src/index.js';
+import { generateUnit, traitRegistry, standardConditionMap, SMALL_RULES, MASS_RULES, prepareCombatModel, prepareTraitModel, prepareItemModel, prepareTraitLevelModel,
+  resolveAttack, previewAttack, lifestealRecovery, SeededRng, bracePose, type Combatant, type RulePack
+} from '../engine/src/index.js';
 const registry = traitRegistry(), defs = standardConditionMap(), seeds = 48, limit = 30;
 const rows: Record<string, number | string>[] = [];
 function make(id: string, scale: 'hero' | 'company', traits: string[], level: number, rules: RulePack, rifle = false): Combatant {
@@ -10,7 +11,7 @@ function make(id: string, scale: 'hero' | 'company', traits: string[], level: nu
   u.id = id; prepareCombatModel(u, rules); prepareTraitModel(u, rules); prepareItemModel(u, rules); prepareTraitLevelModel(u, rules); return u;
 }
 for (const mode of ['small', 'mass'] as const) for (const scenario of ['守护防御', '克制步兵进攻', '守护+吸血+克制步兵', '盾墙+守护防御']) for (const level of [1, 5, 10]) {
-  const scale = mode === 'small' ? 'hero' : 'company', rules = mode === 'small' ? V16_OVERFLOW_D20 : V16_OVERFLOW_TW;
+  const scale = mode === 'small' ? 'hero' : 'company', rules = mode === 'small' ? SMALL_RULES : MASS_RULES;
   let wins = 0, draws = 0, rounds = 0, outgoing = 0, incoming = 0, healing = 0, permanent = 0, preview = 0;
   const first: number[] = [];
   for (let seed = 0; seed < seeds; seed++) {

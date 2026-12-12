@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { generateUnit, prepareCombatModel, V7_OVERFLOW_D20, traitRegistry, standardConditionMap,
+import { generateUnit, prepareCombatModel, SMALL_RULES, traitRegistry, standardConditionMap,
   penetrationContext, previewAttack, resolveAttack, type Combatant, type GenerateInput } from '../src/index.js';
 import { compileArmor } from '../src/gen/equipment.js';
 import { anchoredProtection, armorTransmission, armorEffectLabel, defensePower } from '../src/power-anchors.js';
@@ -10,9 +10,9 @@ const registry=traitRegistry(),conditionDefs=standardConditionMap();
 function unit(id:string,extra:Partial<GenerateInput>={}):Combatant {
   const u=generateUnit({name:id,side:id==='a'?'ally':'enemy',rulesVersion:'v2',damageModel:'wounds-v2',scale:'hero',level:1,
     hpMax:2000,weaponClass:'rifle',weaponLevel:10,armorTier:0,armorLevel:1,traits:[],...extra},{seed:id,noVariance:true,registry}).unit;
-  prepareCombatModel(u,V7_OVERFLOW_D20);return u;
+  prepareCombatModel(u,SMALL_RULES);return u;
 }
-const options=(a:Combatant,d:Combatant)=>({attacker:a,defender:d,rules:V7_OVERFLOW_D20,traitRegistry:registry,conditionDefs,ranged:true,distance:4});
+const options=(a:Combatant,d:Combatant)=>({attacker:a,defender:d,rules:SMALL_RULES,traitRegistry:registry,conditionDefs,ranged:true,distance:4});
 
 describe('unarmored equipment grades and signed armor enhancements',()=>{
  it('L10 gauze protects a low-level wearer from overmatch without granting base armor or weight',()=>{

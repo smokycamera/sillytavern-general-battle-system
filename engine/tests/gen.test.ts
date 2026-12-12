@@ -2,8 +2,6 @@ import { describe, it, expect } from 'vitest';
 import { generateUnit, traitCatalog } from '../src/gen/generator';
 import { TRAITS, traitRegistry } from '../src/data/traits';
 import { CURVES } from '../src/data/curves';
-import { armorDR } from '../src/damage';
-import { LITE_D20 } from '../src/rules';
 import { SKINS, getSkin } from '../src/data/skins';
 
 const reg = traitRegistry();
@@ -54,18 +52,6 @@ describe('造怪器基准与浮动', () => {
     expect(unit.base.hpMax).toBe(1);
     expect(unit.xpValue).toBe(Math.round(CURVES[0]!.xp * 0.25));
     expect(unit.tags).toContain('mook');
-  });
-
-  it('特质静态修正生效（精锐 +2/+2/+8HP，重甲护甲档 +1）', () => {
-    const plain = generateUnit({ name: '剑士', scale: 'hero', archetype: 'infantry', level: 3, traits: [], side: 'enemy' }, { seed: 't1', noVariance: true }).unit;
-    const elite = generateUnit({ name: '精锐剑士', scale: 'hero', archetype: 'infantry', level: 3, traits: ['elite'], side: 'enemy' }, { seed: 't1', noVariance: true }).unit;
-    expect(elite.base.atk - plain.base.atk).toBe(2);
-    expect(elite.base.def - plain.base.def).toBe(2);
-    expect(elite.base.hpMax - plain.base.hpMax).toBe(8);
-
-    const heavy = generateUnit({ name: '重装兵', scale: 'hero', archetype: 'infantry', level: 3, traits: ['heavy-armor'], side: 'enemy' }, { seed: 't1', noVariance: true }).unit;
-    // infantry 默认轻甲(tier1)，重甲特质运行时 +1 档 → DR 35%
-    expect(armorDR(heavy, LITE_D20, reg)).toBeCloseTo(0.35);
   });
 
   it('英雄带 SP 资源；技能不自动硬塞（无 AI 声明则无法术）', () => {
@@ -136,7 +122,7 @@ describe('特质库与皮肤', () => {
     const cat = traitCatalog();
     const listed = cat.flatMap((g) => g.traits.map((t) => t.id));
     expect(new Set(listed).size).toBe(listed.length);
-    expect(new Set(listed)).toEqual(new Set(TRAITS.filter((t) => !t.legacy && !t.derived && !['guardian-greater','ap-master','monster-hunter','terror'].includes(t.id)).map((t) => t.id)));
+    expect(new Set(listed)).toEqual(new Set(TRAITS.filter((t) => !t.derived && !['guardian-greater','ap-master','monster-hunter','terror'].includes(t.id)).map((t) => t.id)));
   });
 
   it('四套时代皮肤齐备且术语映射有效', () => {

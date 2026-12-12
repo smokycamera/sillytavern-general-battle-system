@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, expect, it, vi } from 'vitest';
 import { nativeFixture } from '../../runtime/tests/native-fixture.js';
-import { generateUnit, SmallBattle, standardField, V4_OVERFLOW_D20 } from '../../engine/src/index.js';
+import { generateUnit, SmallBattle, standardField } from '../../engine/src/index.js';
 import { unitRecordFromCombatant } from './unit-state.js';
 import { readLlmSettings, LLM_SETTINGS_KEY } from './llm-settings.js';
 import { LAYOUT_TRIES } from './llm-context.js';
@@ -15,7 +15,8 @@ it('uses built-in turns for old JEV saves, persists independent connections, and
     u.id = 'u' + i; u.morale = u.base.moraleMax = 100; return u;
   });
   const field = standardField(7, 13); field.tiles.fill('open');
-  const b = new SmallBattle({combatants:units, battlefield:field, rules:V4_OVERFLOW_D20, seed:'panel-builtin'});
+  const archivedUnits = structuredClone(units);
+  const b = new SmallBattle({combatants:units, battlefield:field,  seed:'panel-builtin'});
   b.start(); b.turnOrder = ['u0', 'u1']; b.turnIndex = 0;
   b.byId('u0').pos = 79; b.byId('u1').pos = 9;
   b.movementSpent.set('u0', 2); b.actedThisTurn.add('u0');
@@ -130,7 +131,7 @@ it('uses built-in turns for old JEV saves, persists independent connections, and
   f.disk.delete('a');f.chats.delete('a');f.context.characters!.splice(0,1);f.context.characterId='0';await f.service.load();
   expect(localStorage.getItem(LLM_SETTINGS_KEY)).toBe(config);
   expect(document.querySelector<HTMLInputElement>('[data-role="llm-token"]')!.value).toBe('private-fixture-key');
-  await f.service.transact(()=>({schemaVersion:2,storage:units.map(u=>unitRecordFromCombatant(u)),rosterIds:units.map(u=>u.id),autoTurn:false,protagonistId:'u0'}));
+  await f.service.transact(()=>({schemaVersion:2,storage:archivedUnits.map(u=>unitRecordFromCombatant(u)),rosterIds:units.map(u=>u.id),autoTurn:false,protagonistId:'u0'}));
   f.context.chat!.push({is_user:true,mes:'在森林迎敌。'}, {is_user:false,mes:'夜间，双方指挥官各有专长。',gen_finished:'done'});
   nav('battle');button('small-start').click();await idle();
   expect(f.service.snapshot().battle).toBeUndefined();

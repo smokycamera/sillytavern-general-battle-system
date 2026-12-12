@@ -1,7 +1,7 @@
 /** P3c数值消融：固定种子的有限交战窗口，不将这些窗口冒称完整AI胜率。 */
 import { mkdirSync, readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { generateUnit, SmallBattle, MassBattle, standardField, traitRegistry, SeededRng, hashSeed, V2_D20, V2_TW, type GenerateInput, type Combatant } from '../engine/src/index.js';
+import { generateUnit, SmallBattle, MassBattle, standardField, traitRegistry, SeededRng, hashSeed, SMALL_RULES, MASS_RULES, type GenerateInput, type Combatant } from '../engine/src/index.js';
 const registry = traitRegistry(), pairs = 500;
 const selectedCase = process.argv.find((arg) => arg.startsWith('--case='))?.slice(7);
 type Mode = 'small' | 'mass';
@@ -33,7 +33,7 @@ function run(c: Case, mode: Mode, seed: number, variant: boolean) {
   if (c.id === 'terror') b.morale = 45;
   for (const u of units) u.tags = ['zone:中军', 'rank:' + (c.moving && mode === 'mass' ? 'reserve' : c.ranged && u.id === 'a' ? 'rear' : 'front')];
   const rng = new SeededRng('p3c-pair:' + seed), field = standardField(); field.tiles.fill('open');
-  const battle = mode === 'small' ? new SmallBattle({ combatants: units, rng, rules: V2_D20, battlefield: field, traitRegistry: registry }) : new MassBattle({ combatants: units, rng, rules: V2_TW, traitRegistry: registry });
+  const battle = mode === 'small' ? new SmallBattle({ combatants: units, rng, rules: SMALL_RULES, battlefield: field, traitRegistry: registry }) : new MassBattle({ combatants: units, rng, rules: MASS_RULES, traitRegistry: registry });
   battle.start(); rng.setState(hashSeed('p3c-pair:' + seed));
   if (battle instanceof SmallBattle) { battle.turnOrder = ['a', 'b']; battle.turnIndex = 0; a.pos = reverse ? 17 : 45; b.pos = reverse ? c.ranged ? 31 : 24 : c.ranged ? 31 : 38; }
   let preview = 0, landed = false, routing = false, shots = 0;

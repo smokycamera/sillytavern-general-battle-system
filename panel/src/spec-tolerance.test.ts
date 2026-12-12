@@ -3,7 +3,7 @@ import { parseProtocol } from './protocol.js';
 import { serializeEvent } from './protocol-syntax.js';
 import { materializeUnitRecord } from './unit-state.js';
 import { captureGeneration, namespaceOf, prepareNarrativeTransaction, proposalFromMessage, type MessageEnvelope, type NarrativeSave } from './narrative-state.js';
-import { traitRegistry, V6_D20 } from '../../engine/src/index.js';
+import { traitRegistry, SMALL_RULES } from '../../engine/src/index.js';
 import { prepareCombatModel } from '../../engine/src/combat-model.js';
 import { upgradeCombatSkills } from '../../engine/src/skill-upgrade.js';
 import { normalizeNarrativeSkill, normalizeNarrativeSpec } from './spec-tolerance.js';
@@ -118,7 +118,7 @@ describe('正文技能规格兼容和局部恢复', () => {
   it('同义强化确实进入防御和屏障效果，已有标准强化不变', () => {
     const save = transact({}, spawn('护体:buff防御L5+3防御,护盾:buff屏障L5-2防护,加速:buff加速L5+4速度'));
     const unit = materializeUnitRecord(save.storage![0]!, registry);
-    prepareCombatModel(unit, V6_D20); upgradeCombatSkills(unit);
+    prepareCombatModel(unit, SMALL_RULES); upgradeCombatSkills(unit);
     expect(unit.abilities.map(a => a.bonuses)).toEqual([{ power: 3 }, { power: -2 }, { power: 4 }]);
     expect(unit.abilities[0]!.effects).toEqual(expect.arrayContaining([expect.objectContaining({ op: 'condition', conditionId: 'encouraged', magnitude: 1.15 })]));
     expect(unit.abilities[1]!.effects).toEqual(expect.arrayContaining([expect.objectContaining({ op: 'barrier', defensePower: 5 })]));

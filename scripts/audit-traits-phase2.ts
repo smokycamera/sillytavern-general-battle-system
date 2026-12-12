@@ -1,10 +1,10 @@
 /** 数据驱动逐级审计：实际执行/预览/可见集合/余量入口，不比较参数表常数。 */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { GRADED_TRAITS, traitRegistry, generateUnit, prepareCombatModel, prepareTraitModel, prepareTraitLevelModel, prepareItemModel,
-  V17_OVERFLOW_D20, V17_OVERFLOW_TW, collectMods, resolveStack, standardConditionMap, traitPenetrationBonus, traitLevel,
+  SMALL_RULES, MASS_RULES, collectMods, resolveStack, standardConditionMap,
   lifestealAmount, fatigueAfter, regenerationAmount, settleRegeneration, healingYield, weaponConditions, conditionDamage,
   moraleProfile, bracePose, entrench, movementPoints, formationMarchCost, tileCost, standardField, terrainStalks, canSpot,
-  controlBonus, pushPreview, previewAttack, weaponBreachBudget, gridWeapon, penetrationContext, setStrength, FORMATION_NODES, situationalTraitMods, type Combatant, type ObservationContext,
+  controlBonus, pushPreview, previewAttack, weaponBreachBudget, gridWeapon, penetrationContext, setStrength, FORMATION_NODES, situationalTraitMods, type Combatant, type ObservationContext
 } from '../engine/src/index.js';
 const reg = traitRegistry(), defs = standardConditionMap(), field = standardField(); field.tiles.fill('open');
 type Mode = 'small' | 'mass';
@@ -12,12 +12,12 @@ function make(id: string, L: number, mode: Mode, trait?: string): Combatant {
   const u = generateUnit({ name:id, side:id==='u'?'ally':'enemy', scale:mode==='mass'?'company':'hero', hpMax:mode==='mass'?100:10000,
     rulesVersion:'v2', damageModel:'wounds-v2', level:5, traits:trait?[trait]:[], traitLevels:trait?{[trait]:L}:undefined,
     weaponClass:trait==='ap-weapon'?'heavy-rifle':['sharpshooter','anti-air'].includes(trait??'')?'rifle':'sword', weaponLevel:10, armorTier:0, shield:trait==='shield-wall' }, { seed:id, noVariance:true }).unit;
-  u.id=id; const rules=mode==='small'?V17_OVERFLOW_D20:V17_OVERFLOW_TW;
+  u.id=id; const rules=mode==='small'?SMALL_RULES:MASS_RULES;
   prepareCombatModel(u,rules); prepareTraitModel(u,rules); prepareItemModel(u,rules); prepareTraitLevelModel(u,rules);
   u.pos=id==='u'?28:21; u.formationPosition=(id==='u'?'ally':'enemy')+':中军:front'; u.morale=40; return u;
 }
 function metrics(id: string,L:number,mode:Mode): Record<string,number> {
-  const u=make('u',L,mode,id), e=make('e',5,mode), rules=mode==='small'?V17_OVERFLOW_D20:V17_OVERFLOW_TW;
+  const u=make('u',L,mode,id), e=make('e',5,mode), rules=mode==='small'?SMALL_RULES:MASS_RULES;
   const context:ObservationContext={mode,units:[u,e],fieldTags:[],...(mode==='small'?{battlefield:field}:{}),rules,conditions:defs,traitRegistry:reg};
   const out:Record<string,number>={};
   const stack=(key:string,ctx:Parameters<typeof collectMods>[1])=>{

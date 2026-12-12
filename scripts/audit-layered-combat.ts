@@ -2,7 +2,7 @@
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { performance } from 'node:perf_hooks';
 import { isDeepStrictEqual } from 'node:util';
-import { generatedLayeredField, generateUnit, SmallBattle, V11_OVERFLOW_D20, groundBlocked, type Combatant, type BattlefieldPlan } from '../engine/src/index.js';
+import { generatedLayeredField, generateUnit, SmallBattle, SMALL_RULES, groundBlocked, type BattlefieldPlan } from '../engine/src/index.js';
 const samples: number[] = [], cases: unknown[] = [], failures: unknown[] = [], count = Number(process.env.TB_CASES ?? 24);
 if (!Number.isSafeInteger(count) || count < 1 || count > 256) throw Error('TB_CASES must be 1–256');
 const began = performance.now();
@@ -20,7 +20,7 @@ for (let n = 0; n < count; n++) {
   const start = performance.now();
   try {
     const field = generatedLayeredField(seed, 7, 13, [tag], { roster: units, attackingSide: attack, plan });
-    const battle = new SmallBattle({ battlefield: field, combatants: units, rules: V11_OVERFLOW_D20, seed });
+    const battle = new SmallBattle({ battlefield: field, combatants: units, rules: SMALL_RULES, seed });
     battle.commanderProfiles = { [attack]: { ability: 'expert', style: 'siege' }, [attack === 'ally' ? 'enemy' : 'ally']: { ability: 'expert', style: 'depth', preferences: { reserve: 3, counterattack: 3 } } };
     battle.start(); let actions = 0;
     const first = structuredClone(battle.toSnapshot());

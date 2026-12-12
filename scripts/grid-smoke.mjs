@@ -50,9 +50,8 @@ try {
   assert.equal(await page.evaluate(() => window.readBattle().actedThisTurn.includes('a')), true);
   console.log('✓ 正式固守：主行动扣除→自动朝向→重开保留→移动取消，行动不返还');
   const mobile = structuredClone(fixture);
-  const mobileSource = { id: 'march-training', name: '急行训练', kind: 'blessing', traitIds: ['fast'], duration: { kind: 'battles', count: 1 }, remaining: 1 };
-  mobile.storage.find((r)=>r.id==='a').snapshot.traitSources = [mobileSource];
-  mobile.battle.snap.combatants.find((u)=>u.id==='a').traitSources = [mobileSource];
+  mobile.storage.find(r => r.id === 'a').snapshot.speedTier = 4;
+  mobile.battle.snap.combatants.find(u => u.id === 'a').speedTier = 4;
   mobile.battle.snap.combatants.find((u)=>u.id==='b').pos = 7;
   await page.evaluate(({ save, html }) => { window.loadFixture(save); document.querySelector('#panel').srcdoc = html; }, { save: mobile, html });
   await p.locator('.grid-board').waitFor();

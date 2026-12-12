@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import {
   generateUnit, SmallBattle, standardField, traitRegistry, skillDefinitionId,
-  V30_OVERFLOW_D20, V32_OVERFLOW_D20, diceAvg,
+  SMALL_RULES, diceAvg,
   type RulePack,
 } from '../engine/src/index.js';
 
@@ -61,10 +61,10 @@ function cast(level: number, definition: string, tier: 1 | 2, critical: boolean,
 
 const rows = [];
 for (let level = 1; level <= 10; level++) for (const [kind, label, definition] of definitions) for (const armor of [1, 2] as const) {
-  const normal = cast(level, definition, armor, false, V32_OVERFLOW_D20), critical = cast(level, definition, armor, true, V32_OVERFLOW_D20);
+  const normal = cast(level, definition, armor, false, SMALL_RULES), critical = cast(level, definition, armor, true, SMALL_RULES);
   rows.push({ level, kind, label, definition, armor, ...normal, normal: normal.nominal, normalPercent: normal.percent,
     critical: critical.nominal, criticalPercent: critical.percent, criticalActualLoss: critical.actualLoss, criticalResolution: critical.resolution,
-    ...(kind === 'weapon-single' ? { before: cast(level, definition, armor, false, V30_OVERFLOW_D20).nominal } : {}) });
+    ...(kind === 'weapon-single' ? { before: cast(level, definition, armor, false, SMALL_RULES).nominal } : {}) });
 }
 const out = 'artifacts/standard-skill-damage-v32-20261023'; mkdirSync(out, { recursive: true });
 const sourceHash = createHash('sha256');
@@ -72,7 +72,7 @@ for (const path of readdirSync('engine/src', { recursive: true }).filter((p): p 
   sourceHash.update(path.replaceAll('\\', '/')); sourceHash.update(readFileSync('engine/src/' + path));
 }
 const metadata = { head: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
-  sourceSha256: sourceHash.digest('hex'), rules: V32_OVERFLOW_D20.id, configs: rows.length, actualCasts: rows.length * 2 + 20,
+  sourceSha256: sourceHash.digest('hex'), rules: SMALL_RULES.id, configs: rows.length, actualCasts: rows.length * 2 + 20,
   method: 'Fixed mean damage dice and forced normal/critical hits in SmallBattle.useAbility; exact preview normal means checked within rounding; no hit-rate or AI simulation',
   reference: 'human hero infantry; unit/weapon/armor/skill all same level; quality 3; no variance, bonuses, traits, shield, barrier, fatigue or buffs; full HP; adjacent open ground' };
 writeFileSync(out + '/results.json', JSON.stringify({ metadata, rows }, null, 2));

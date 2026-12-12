@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
-import { generateUnit, SmallBattle, standardField, V24_OVERFLOW_D20, gridDistance, createStructure, attachCarriedItems, compileItem, applyCombatDamage, memberHealth, type UnitIntent } from '../src/index.js';
+import { generateUnit, SmallBattle, standardField, gridDistance, createStructure, attachCarriedItems, compileItem, applyCombatDamage, memberHealth, type UnitIntent } from '../src/index.js';
 function fixture() {
   const field = standardField(7, 13); field.tiles.fill('open'); field.layerVersion = 1; field.structures = field.tiles.map(() => null);
   const combatants = ['ally','ally','enemy','enemy'].map((side, i) => {
@@ -8,7 +8,7 @@ function fixture() {
       weaponClass: 'rifle', weaponLevel: 4, armorTier: 1, traits: [] }, { seed: 'intent-unit-'+i, noVariance: true }).unit;
     u.id = 'u'+i; return u;
   });
-  const b = new SmallBattle({ combatants, battlefield: field, rules: V24_OVERFLOW_D20, seed: 'intent-baseline' }); b.start();
+  const b = new SmallBattle({ combatants, battlefield: field,  seed: 'intent-baseline' }); b.start();
   combatants.forEach((u,i) => u.pos = [77,79,14,16][i]); return b;
 }
 function navigationFixture() {
@@ -41,10 +41,10 @@ describe('unit intents', () => {
     expect(open.log.some(e => e.intentFailure?.temporary && e.text.includes('移动额度不足'))).toBe(true);
     expect(open.log.some(e => e.intentFailure && !e.intentFailure.temporary)).toBe(false);
   });
-  it('T1 preserves the pre-change three-round replay', () => {
+  it('T1 preserves the V45 three-round replay', () => {
     const b = fixture(); let guard = 0;
     while (!b.isOver() && b.round <= 3 && guard++ < 100) b.autoAction(b.active!.id);
-    expect(createHash('sha256').update(JSON.stringify(b.toSnapshot())).digest('hex')).toBe('2da788e414e6d04e0fd6cf91c25c8da19ab5c8e5671d0e7d11b71bdde5e6db65');
+    expect(createHash('sha256').update(JSON.stringify(b.toSnapshot())).digest('hex')).toBe('0fd416bb8edb784e06bc759799b4b44b7aafb5c79691b2cf957325367ca28600');
   }, 120_000);
   it.each<UnitIntent>([{ mode: 'advance', cell: 45 }, { mode: 'hold', cell: 15 }, { mode: 'withdraw', cell: 1 }, { mode: 'support', supportId: 'u3' }, { mode: 'attack', targetId: 'u1' }])('T2 executes $mode through grid AI', intent => {
     const b = fixture(); b.turnOrder = ['u2','u3','u0','u1']; b.turnIndex = 0;

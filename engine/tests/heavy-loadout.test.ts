@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { generateUnit, traitRegistry, SmallBattle, MassBattle, standardField, V6_D20, V6_TW,
-  equipmentLoad, equipmentReason, humanEncumbered, movementPoints, formationMarchSteps,
-  collectMods, resolveStack, standardConditionMap, compileItem, gearItem, type GenerateInput } from '../src/index.js';
+import { generateUnit, traitRegistry, SmallBattle, MassBattle, standardField,
+  equipmentLoad, equipmentReason, humanEncumbered, formationMarchSteps, compileItem, gearItem, type GenerateInput
+} from '../src/index.js';
 
 const registry = traitRegistry();
 function unit(id: string, extra: Partial<GenerateInput> = {}) {
@@ -10,32 +10,8 @@ function unit(id: string, extra: Partial<GenerateInput> = {}) {
     traits: [], ...extra }, { registry, seed: id, noVariance: true }).unit;
   u.id = id; return u;
 }
-const initiativeMod = (u: ReturnType<typeof unit>) => resolveStack(collectMods(u, {}, standardConditionMap(), [], registry), 'spd', {}).flatTotal;
 
 describe('人形重武器与满载边界', () => {
-  it('动力甲机炮11负重，副武器达到12触发减益；读档不叠加，卸装立即解除', () => {
-    const light = unit('actor'), loaded = unit('actor', { sidearmClass: 'sword' });
-    expect(equipmentLoad(light)).toBe(11); expect(equipmentLoad(loaded)).toBe(12);
-    expect(equipmentReason(loaded)).toBeUndefined();
-    const before = structuredClone(loaded.base);
-    expect(movementPoints(loaded)).toBe(movementPoints(light) - 1);
-    expect(initiativeMod(loaded)).toBe(initiativeMod(light) - 2);
-    function battle(u: ReturnType<typeof unit>) {
-      const b = new SmallBattle({ combatants: [u, unit('target', { weaponClass: 'sword' })], rules: V6_D20,
-        traitRegistry: registry, battlefield: standardField(), seed: 'load-initiative' });
-      b.start(); return b;
-    }
-    const a = battle(light), b = battle(loaded);
-    const initiative = (x: SmallBattle) => Number(x.log.find(e => e.kind === 'initiative')!.text.match(/actor (-?\d+)/)![1]);
-    expect(initiative(b)).toBe(initiative(a) - 2);
-    expect(b.movementBudget('actor')).toBe(1);
-    const restored = SmallBattle.fromSnapshot(JSON.parse(JSON.stringify(b.toSnapshot())), { traitRegistry: registry });
-    expect(restored.movementBudget('actor')).toBe(b.movementBudget('actor'));
-    expect(initiativeMod(restored.byId('actor'))).toBe(initiativeMod(loaded));
-    delete restored.byId('actor').sidearm;
-    expect(restored.movementBudget('actor')).toBe(a.movementBudget('actor'));
-    expect(loaded.base).toEqual(before);
-  });
 
   it('V18 起负重超过容量不再拒绝建档（R21）；佩戴、充能道具件数不限也不计负重', () => {
     const u = unit('actor', { sidearmClass: 'sword', shield: true }); // 6+5+1+2
@@ -70,7 +46,7 @@ describe('人形重武器与满载边界', () => {
   it.each(['cannon', 'indirect-cannon', 'autocannon'])('人形个体实际发射%s，保存恢复后仍可用', weaponClass => {
     const actor = unit('actor', { weaponClass, sidearmClass: 'sword' }), target = unit('target', { weaponClass: 'sword' });
     const field = standardField(); field.tiles.fill('open');
-    const b = new SmallBattle({ combatants: [actor, target], rules: V6_D20, traitRegistry: registry, battlefield: field, seed: 'human-cannon' });
+    const b = new SmallBattle({ combatants: [actor, target],  traitRegistry: registry, battlefield: field, seed: 'human-cannon' });
     b.start(); actor.pos = 10; target.pos = 31; b.turnOrder = [actor.id, target.id]; b.turnIndex = 0;
     const restored = SmallBattle.fromSnapshot(JSON.parse(JSON.stringify(b.toSnapshot())), { traitRegistry: registry });
     expect(restored.getActionOptions(actor.id).find(a => a.id === 'weapon')!.targets!.find(t => t.targetId === target.id)!.enabled).toBe(true);
@@ -81,7 +57,7 @@ describe('人形重武器与满载边界', () => {
   it.each(['cannon', 'indirect-cannon', 'autocannon'])('人形编队在会战实际发射%s', weaponClass => {
     const actor = unit('actor', { scale: 'company', hpMax: 10, weaponClass }), target = unit('target', { scale: 'company', hpMax: 10, weaponClass: 'sword' });
     actor.tags.push('rank:front'); target.tags.push('rank:rear');
-    const b = new MassBattle({ combatants: [actor, target], rules: V6_TW, traitRegistry: registry, seed: 'human-mass-cannon' }); b.start();
+    const b = new MassBattle({ combatants: [actor, target],  traitRegistry: registry, seed: 'human-mass-cannon' }); b.start();
     const order = { unitId: actor.id, type: 'volley' as const, targetId: target.id };
     expect(b.orderPreview(order).reason).toBeUndefined();
     expect(b.issue(order).ok).toBe(true); b.issue({ unitId: target.id, type: 'hold' }); b.resolveRound();

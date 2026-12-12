@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { generateUnit, traitRegistry, prepareCombatModel, V4_D20 } from '../../engine/src/index.js';
+import { generateUnit, traitRegistry, prepareCombatModel, SMALL_RULES } from '../../engine/src/index.js';
 import { SINGLE_LIFE_LIMIT } from '../../engine/src/health-limits.js';
 import { parseProtocol } from './protocol.js';
 import { normalizeUnitRecord, unitRecordFromCombatant, updateUnitRecord, materializeUnitRecord, migratePanelUnits } from './unit-state.js';
@@ -33,10 +33,10 @@ describe('生命上限贯穿正文、编辑与档案', () => {
   });
   it('旧档加载同步外层和快照，保留较低伤势、零生命、单位版本与历史', () => {
     const unit = generateUnit({ rulesVersion: 'v2', name: '旧档', side: 'ally', scale: 'hero', level: 6, hpMax: 1000, traits: [] }, { registry, seed: 'old' }).unit;
-    prepareCombatModel(unit, V4_D20); const original = unitRecordFromCombatant(unit);
+    prepareCombatModel(unit, SMALL_RULES); const original = unitRecordFromCombatant(unit);
     original.base.hpMax = original.snapshot!.base.hpMax = 100000; original.hp = original.snapshot!.hp = 73;
     const copied = structuredClone(original), limited = normalizeUnitRecord(original);
-    expect(original).toEqual(copied); expect(limited.base.hpMax).toBe(1000); expect(limited.snapshot!.base.hpMax).toBe(1000); expect(limited.hp).toBe(73);
+    expect(original).toEqual(copied); expect(limited.base.hpMax).toBe(6000); expect(limited.snapshot!.base.hpMax).toBe(6000); expect(limited.hp).toBe(73);
     expect(limited.revision).toBe(original.revision); expect(limited.history).toEqual(original.history); expect(normalizeUnitRecord(limited)).toEqual(limited);
     const loaded = migratePanelUnits({ storage: [original], rosterIds: [original.id], registry }); expect(loaded.backup).toHaveLength(0); expect(loaded.roster[0]!.hp).toBe(73);
     original.hp = original.snapshot!.hp = 0; original.status = original.snapshot!.status = 'dead'; expect(normalizeUnitRecord(original).hp).toBe(0);

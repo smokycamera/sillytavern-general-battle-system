@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { generatedField, findGridPath, generateUnit, SmallBattle, traitRegistry, V2_D20, type GenerateInput } from '../../engine/src/index.js';
+import { generatedField, findGridPath, generateUnit, SmallBattle, traitRegistry, type GenerateInput } from '../../engine/src/index.js';
 import { recommendBattleMode, normalizeObjectiveMode, prepareBattleObjective, prepareMassRoster, battleCapacityIssue } from './battle-setup.js';
-import { MassBattle, V2_TW, formationNode } from '../../engine/src/index.js';
+import { MassBattle, formationNode } from '../../engine/src/index.js';
 import { renderTacticalBattle } from './tactical-view.js';
 import { buildEncounter } from './game-encounter.js';
 const registry = traitRegistry();
@@ -40,7 +40,7 @@ describe('按实际规模准备新战场', () => {
   it('32个未指定部署单位可自动利用支援/预备空位开战，场景64卡封顶；明确部署不被擅改', () => {
     const units = Array.from({ length: 32 }, (_, n) => unit('team-' + n.toString().padStart(2, '0'), n < 16 ? 'ally' : 'enemy'));
     const before = structuredClone(units), prepared = prepareMassRoster(units);
-    const b = new MassBattle({ combatants: prepared, rules: V2_TW, traitRegistry: registry, seed: 'capacity' });
+    const b = new MassBattle({ combatants: prepared,  traitRegistry: registry, seed: 'capacity' });
     b.start(); expect(b.combatants).toHaveLength(32);
     expect(units).toEqual(before);
     const nodes = b.combatants.map((u) => formationNode(u).id);
@@ -58,7 +58,7 @@ describe('按实际规模准备新战场', () => {
       const field = prepareBattleObjective(generatedField('mission', width, height), roster, normalizeObjectiveMode(mode), 'a');
       const owner = mode === 'escort' ? 'ally' : 'enemy', defender = owner === 'ally' ? 'enemy' : 'ally';
       expect(field.objective).toMatchObject({ unitId: owner === 'ally' ? 'a' : 'b', defenderWins: true });
-      const b = new SmallBattle({ combatants: roster, rules: V2_D20, traitRegistry: registry, seed: 'mission', battlefield: field });
+      const b = new SmallBattle({ combatants: roster,  traitRegistry: registry, seed: 'mission', battlefield: field });
       b.start(); b.battlefield!.tiles.fill('open');
       const target = b.byId(owner === 'ally' ? 'a' : 'b'), blocker = b.byId(defender === 'ally' ? 'a' : 'b');
       target.pos = field.objective.cell + (owner === 'ally' ? width! : -width!);
@@ -118,7 +118,7 @@ describe('按实际规模准备新战场', () => {
     }
     expect(variants.size).toBeGreaterThan(8);
     const units = [unit('a', 'ally'), unit('b', 'enemy')];
-    const b = new SmallBattle({ combatants: units, rules: V2_D20, traitRegistry: registry, seed: 'battle',
+    const b = new SmallBattle({ combatants: units,  traitRegistry: registry, seed: 'battle',
       battlefield: generatedField('battle', 7, 9, ['forest']) });
     b.start(); const snap = structuredClone(b.toSnapshot());
     const restored = SmallBattle.fromSnapshot(snap, { traitRegistry: registry });

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { generateUnit, prepareCombatModel, traitRegistry, V3_D20, V23_OVERFLOW_D20 } from '../../engine/src/index.js';
+import { generateUnit, prepareCombatModel, traitRegistry, SMALL_RULES } from '../../engine/src/index.js';
 import { editUnitRecord, deployUnitRecord, unitRecordFromCombatant } from './unit-state.js';
 import { recoverUnitRecord } from './post-battle-recovery.js';
 import { narrativeIds } from './narrative-ids.js';
@@ -31,7 +31,7 @@ it('makes healed dying heroes deployable and recovers only reversible cohort los
 function woundedCompany(memberLife = true, id = 'stored-company'): NarrativeSave {
   const unit = generateUnit({ name: '伤兵连', side: 'ally', scale: 'company', level: 3, rulesVersion: 'v2', hp: 60, hpMax: 100, traits: [] }, { seed: id }).unit;
   unit.id = id;
-  prepareCombatModel(unit, memberLife ? V23_OVERFLOW_D20 : V3_D20, 20);
+  prepareCombatModel(unit, memberLife ? SMALL_RULES : { ...SMALL_RULES, combatModel: 'cohort-v1' }, 20);
   if (memberLife) unit.formation!.health = [{ hp: 10, count: 2 }, { hp: 20, count: 58 }];
   unit.recoverableWounded = 15;
   unit.morale = 25;

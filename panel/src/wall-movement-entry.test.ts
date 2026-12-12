@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { SmallBattle, generateUnit, standardField, traitRegistry, V34_OVERFLOW_D20 } from '../../engine/src/index.js';
+import { SmallBattle, generateUnit, standardField, traitRegistry } from '../../engine/src/index.js';
 import { createStructure } from '../../engine/src/small/layers.js';
 import { tacticalMovementPreview, renderTacticalBattle } from './tactical-view.js';
 import { makeNarrativeBatch, reportForDelivery } from './battle-reports.js';
@@ -10,7 +10,7 @@ function setup() {
   f.tiles.fill('open'); f.layerVersion = 1; f.structures = f.tiles.map(() => null);
   f.structures[33] = createStructure('wall', 3, { top: true, access: [34] }); // B5 <- C5
   for (const p of [37, 45, 53]) f.structures[p] = createStructure('wall', 3, { top: true }); // F5-F7
-  const b = new SmallBattle({ combatants: [a, e], battlefield: f, rules: V34_OVERFLOW_D20, seed: 'wall-entry' });
+  const b = new SmallBattle({ combatants: [a, e], battlefield: f,  seed: 'wall-entry' });
   b.start(); b.turnOrder = ['a', 'e']; b.turnIndex = 0; a.pos = 34; e.pos = 79;
   return { a, b };
 }

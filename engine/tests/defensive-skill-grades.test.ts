@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { generateUnit, prepareCombatModel, upgradeCombatSkills, compileSkill, parseSkillMechanism,
-  V7_OVERFLOW_D20, V7_OVERFLOW_TW, V6_OVERFLOW_D20, standardConditionMap, traitRegistry,
+  SMALL_RULES, MASS_RULES, standardConditionMap, traitRegistry,
   penetrationContext, previewAttack, resolveAttack, SmallBattle, MassBattle, standardField,
   type Combatant, type GenerateInput, type AttackOpts, type Ability } from '../src/index.js';
 import { applySkillCondition, prepareCondition, applyDispel, conditionChance, skillEffectValue } from '../src/skill-effects.js';
@@ -19,11 +19,11 @@ function unit(id: string, extra: Partial<GenerateInput> = {}): Combatant {
   const u = generateUnit({ name: id, side: id === 'a' ? 'enemy' : 'ally', rulesVersion: 'v2', damageModel: 'wounds-v2',
     scale: 'hero', level: 1, hpMax: 10000, weaponClass: 'rifle', weaponLevel: 5, armorTier: 0, traits: [], ...extra },
     { seed: id, noVariance: true, registry }).unit;
-  u.id = id; prepareCombatModel(u, V7_OVERFLOW_D20); u.base.atk = 100; u.base.def = 1;
+  u.id = id; prepareCombatModel(u, SMALL_RULES); u.base.atk = 100; u.base.def = 1;
   return u;
 }
 function options(a: Combatant, d: Combatant): Omit<AttackOpts, 'rng'> {
-  return { attacker: a, defender: d, rules: V7_OVERFLOW_D20, conditionDefs, traitRegistry: registry, ranged: true, distance: 4 };
+  return { attacker: a, defender: d, rules: SMALL_RULES, conditionDefs, traitRegistry: registry, ranged: true, distance: 4 };
 }
 function learn(u: Combatant, kind: 'ward' | 'barrier', power: number, bonuses?: Ability['bonuses']): Ability {
   const skill = compileSkill({ id: 'generic:buff:' + kind, bonuses }, power, u.id);
@@ -94,7 +94,7 @@ describe('defensive skill grades', () => {
     ward(d, 4, 8, 1); grantBarrier(d, 100, 3, 'd', 7);
     expect(defensePower(d, 'kinetic', true)).toBe(9);
     expect(resolveAttack({ ...options(a, structuredClone(d)), rng: fixed() }).wardMult).toBeCloseTo(.72);
-    const legacy = { ...options(a, d), rules: V6_OVERFLOW_D20 };
+    const legacy = { ...options(a, d), rules: { ...SMALL_RULES, overmatch: false } };
     expect(penetrationContext(legacy).overmatchMultiplier).toBeUndefined();
   });
   it('lets a weaker-magnitude high-L ward apply and expires each grade independently', () => {
@@ -145,7 +145,7 @@ describe('defensive skill grades', () => {
   it('keeps exact single-shot preview and sequential-shot preview consistent with shield depletion', () => {
     const a = unit('a'), d = unit('d');
     a.weapon = { id: 'fixed', name: 'fixed', powerModel: 'wounds-v2', customized: true, baseDice: '1d2+19', damageScale: 1, level: 5, channel: 'kinetic', penetration: 11, attacks: 1 };
-    const rules = { ...V7_OVERFLOW_TW, tw: { ...V7_OVERFLOW_TW.tw, min: 1, max: 1 } };
+    const rules = { ...MASS_RULES, tw: { ...MASS_RULES.tw, min: 1, max: 1 } };
     grantBarrier(d, 10, 3, 'd', 9);
     const opts = { ...options(a, d), rules }, before = JSON.stringify([a, d]);
     const preview = previewAttack(opts);
@@ -163,15 +163,15 @@ describe('defensive skill grades', () => {
     const s = learn(d, 'barrier', 9);
     expect(abilityTargetReason({ actor: d, target: d, ability: s })).toBeUndefined();
     const field = standardField(); field.tiles.fill('open');
-    expect(skillEffectValue({ units: [a, d], mode: 'small', fieldTags: [], rules: V7_OVERFLOW_D20, battlefield: field }, d, d, s)).toBeGreaterThan(0);
+    expect(skillEffectValue({ units: [a, d], mode: 'small', fieldTags: [], rules: SMALL_RULES, battlefield: field }, d, d, s)).toBeGreaterThan(0);
   });
   it.each(['small', 'mass'] as const)('%s casts retain grades through save/restore and dispelling', mode => {
     for (const kind of ['ward', 'barrier'] as const) {
       const d = unit('d', { body: mode === 'mass' ? 'vehicle' : 'human' }), a = unit('a', { body: mode === 'mass' ? 'vehicle' : 'human' });
       const s = learn(d, kind, 9); d.resources.SP = 30;
       const b = mode === 'small'
-        ? new SmallBattle({ combatants: [d, a], rules: V7_OVERFLOW_D20, battlefield: standardField(), seed: 'defense' })
-        : new MassBattle({ combatants: [d, a], rules: V7_OVERFLOW_TW, seed: 'defense' });
+        ? new SmallBattle({ combatants: [d, a],  battlefield: standardField(), seed: 'defense' })
+        : new MassBattle({ combatants: [d, a],  seed: 'defense' });
       b.start(); if (b instanceof SmallBattle) { b.turnOrder = ['d', 'a']; b.turnIndex = 0; }
       expect(b.useAbility(d.id, s.id, d.id).ok).toBe(true);
       if (b instanceof MassBattle) { b.issue({ unitId: a.id, type: 'hold' }); b.resolveRound(); }
@@ -185,7 +185,7 @@ describe('defensive skill grades', () => {
   });
   it('uses defense grades on zone damage and nested zone protection', () => {
     const a = unit('a'), d = unit('d'); a.pos = 7; d.pos = 8;
-    const context = { units: [a, d], mode: 'small' as const, fieldTags: [], battlefield: standardField(), rules: V7_OVERFLOW_D20 };
+    const context = { units: [a, d], mode: 'small' as const, fieldTags: [], battlefield: standardField(), rules: SMALL_RULES };
     const zone = compileSkill('generic:buff:barrier+ward+zone-smoke', 9, d.id).effects.find(e => e.op === 'zone')!;
     expect(zone.op).toBe('zone'); if (zone.op !== 'zone') return;
     expect(zone.effects).toEqual(expect.arrayContaining([expect.objectContaining({ op: 'barrier', defensePower: 9 }), expect.objectContaining({ op: 'condition', defensePower: 9 })]));

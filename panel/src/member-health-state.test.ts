@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {traitRegistry,applyCombatDamage,memberHealth,SmallBattle,V6_D20,standardField} from '../../engine/src/index.js';
+import {traitRegistry,applyCombatDamage,memberHealth,SmallBattle,standardField } from '../../engine/src/index.js';
 import {newUnitDraft,buildUnit,unitDraftFromRecord,editUnitBuild} from './unit-builder.js';
 import {unitRecordFromCombatant,materializeUnitRecord,commitBattleOutcome} from './unit-state.js';
 import {prepareInventoryState,createInventoryItem,prepareInventoryTransaction} from './inventory-state.js';
@@ -25,7 +25,7 @@ describe('成员生命的本地档案与重战',()=>{
  it('终章只列剩余车辆数，非零伤损进入AI事实；提交与原局重战保留开局受伤成员',()=>{
   const a=vehicle(),d=vehicle('敌军','enemy');applyCombatDamage(a,27,1);
   const records=[a,d].map(u=>unitRecordFromCombatant(u)),before=prepareInventoryState({storage:records,rosterIds:records.map(r=>r.id),inventory:[],factRevision:1});
-  const b=new SmallBattle({combatants:[a,d],rules:V6_D20,battlefield:standardField(),seed:'health-replay',traitRegistry:registry});b.start();
+  const b=new SmallBattle({combatants:[a,d],battlefield:standardField(),seed:'health-replay',traitRegistry:registry});b.start();
   const start=captureBattleStart(b,captureBattleArchive(before));applyCombatDamage(a,19,1);b.finishBattle('ceasefire');
   const id=battleIdOf(b),result=commitBattleOutcome({battleId:id,committedIds:[],records,roster:[a,d],combatants:b.combatants,awards:[],registry});
   // 成员生命分组由单位资料提供；终章状态行只写剩余总数。
@@ -46,7 +46,7 @@ describe('成员生命的本地档案与重战',()=>{
   expect(inventory.inventory).toHaveLength(1);
   // 通用机制名称通过正式解析生成，检查升级后的范围参数能够通过档案验证。
   const caster=buildUnit(d,registry,'caster'),loaded=materializeUnitRecord(unitRecordFromCombatant(caster),registry);
-  // 新建单位按 V21 默认规则准备技能（skills-v4 → skill-v10.0）；纯范围伤害不涉及复合状态与组合控制，参数与 V13 相同。
-  expect(loaded.abilities[0]!.effectVersion).toBe('skill-v10.0');expect(loaded.abilities[0]!.areaExposure).toBe(24);
+  // 新建单位按 V21 默认规则准备技能（skills-v4 → skill-v11.0）；纯范围伤害不涉及复合状态与组合控制，参数与 V13 相同。
+  expect(loaded.abilities[0]!.effectVersion).toBe('skill-v11.0');expect(loaded.abilities[0]!.areaExposure).toBe(24);
  });
 });

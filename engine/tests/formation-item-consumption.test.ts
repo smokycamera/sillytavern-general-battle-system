@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
-  applyCombatDamage, attachCarriedItems, compileItem, generateUnit, itemUseAbility, MassBattle, memberHealth,
+  applyCombatDamage, attachCarriedItems, compileItem, generateUnit, MassBattle, memberHealth,
   parseSkillMechanism, recoveryCapacity, skillMechanismId, SmallBattle, standardField, traitRegistry,
-  V14_OVERFLOW_D20, V15_OVERFLOW_D20, V15_OVERFLOW_TW, type Combatant,
+  SMALL_RULES, type Combatant
 } from '../src/index.js';
 import { itemAbilitySummary } from '../../panel/src/item-description.js';
 
@@ -16,14 +16,14 @@ function carry(u: Combatant, effect: string, quantity = 100): Combatant {
   return attachCarriedItems(u, [{ id: 'dose', name: effect, quantity, revision: 1,
     mechanics: compileItem({ kind: 'item', form: 'single', power: 3, active: skillMechanismId(parseSkillMechanism(effect)!) }, { id: 'dose', name: effect, seed: 'dose' }) }]);
 }
-function fight(mode: 'small' | 'mass', allies: Combatant[], old = false) {
+function fight(mode: 'small' | 'mass', allies: Combatant[]) {
   const enemy = unit('enemy', 100, 'enemy');
   if (mode === 'mass') {
-    const battle = new MassBattle({ combatants: [...allies, enemy], rules: V15_OVERFLOW_TW, seed: 'item-consumption', traitRegistry: registry });
+    const battle = new MassBattle({ combatants: [...allies, enemy],  seed: 'item-consumption', traitRegistry: registry });
     battle.start(); battle.issue({ unitId: enemy.id, type: 'hold' }); return battle;
   }
   const field = standardField(); field.tiles.fill('open');
-  const battle = new SmallBattle({ combatants: [...allies, enemy], battlefield: field, rules: old ? V14_OVERFLOW_D20 : V15_OVERFLOW_D20, seed: 'item-consumption', traitRegistry: registry });
+  const battle = new SmallBattle({ combatants: [...allies, enemy], battlefield: field, rules: SMALL_RULES, seed: 'item-consumption', traitRegistry: registry });
   battle.start(); battle.turnOrder = [...allies, enemy].map(u => u.id); battle.turnIndex = 0;
   allies.forEach((u, i) => { u.pos = 40 + i; }); enemy.pos = 26; return battle;
 }
@@ -103,15 +103,6 @@ describe('编队治疗按实际伤量使用，护盾按本次总件数计算', (
       const restored = battle instanceof SmallBattle ? SmallBattle.fromSnapshot(battle.toSnapshot(), { traitRegistry: registry }) : MassBattle.fromSnapshot(battle.toSnapshot(), { traitRegistry: registry });
       expect(restored.byId(a.id).barrier?.remaining).toBe(expected);
     }
-  });
-  it('重复使用护盾批次取较强容量，旧规则仍一次一件；复合道具保留其他效果的覆盖用量', () => {
-    const actor = carry(unit('actor'), 'buff屏障', 150), battle = fight('small', [actor]);
-    expect(execute(battle, actor).ok).toBe(true); expect(actor.resources['item:dose']).toBe(50); expect(actor.barrier?.remaining).toBe(2600);
-    expect(battle.useAbility(actor.id, 'item:dose', actor.id, { bypassTurn: true }).ok).toBe(false); expect(actor.resources['item:dose']).toBe(50);
-    const old = carry(unit('old'), 'buff屏障'), legacy = fight('small', [old], true);
-    expect(execute(legacy, old).ok).toBe(true); expect(old.resources['item:dose']).toBe(99); expect(old.barrier?.remaining).toBe(26);
-    const combined = carry(unit('combined'), 'buff治疗+屏障'); fight('small', [combined]); applyCombatDamage(combined, 1, 1);
-    expect(itemUseAbility(combined, listed(combined), combined).ability.cost?.amount).toBe(100);
   });
   it('道具说明只写用法与效果，不解释编队件数规则', () => {
     expect(itemAbilitySummary(listed(carry(unit('healer'), 'buff治疗')))).not.toContain('件数');

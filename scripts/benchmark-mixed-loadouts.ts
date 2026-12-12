@@ -1,7 +1,7 @@
 // Run with vite-node scripts/benchmark-mixed-loadouts.ts (optional unit counts as arguments).
 import { performance } from 'node:perf_hooks';
 import { createHash } from 'node:crypto';
-import { SmallBattle, standardField, V43_OVERFLOW_D20 } from '../engine/src/index.js';
+import { SmallBattle, standardField, SMALL_RULES } from '../engine/src/index.js';
 import { batchWeapons } from '../engine/src/equipment-batches.js';
 import { captureGeneration, namespaceOf, prepareNarrativeTransaction, proposalFromMessage } from '../panel/src/narrative-state.js';
 import { prepareBattleItems } from '../panel/src/battle-items.js';
@@ -23,7 +23,7 @@ for (const count of (process.argv.length > 2 ? process.argv.slice(2).map(Number)
   for (let trial = -1; trial < 3; trial++) {
     const combatants = structuredClone(template), field = standardField(13, 19);
     field.tiles.fill('open'); field.layerVersion = 1; field.structures = field.tiles.map(() => null);
-    const battle = new SmallBattle({ combatants, battlefield:field, rules:V43_OVERFLOW_D20, seed:'mixed-benchmark' });
+    const battle = new SmallBattle({ combatants, battlefield:field, rules:SMALL_RULES, seed:'mixed-benchmark' });
     battle.start();
     combatants.forEach((u, i) => {
       const n = i % (count / 2);

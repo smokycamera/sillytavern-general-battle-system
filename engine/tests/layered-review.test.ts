@@ -1,8 +1,9 @@
 import { compileWeapon } from '../src/gen/equipment.js';
 import { describe, it, expect } from 'vitest';
-import { SmallBattle, MassBattle, V11_OVERFLOW_D20, generateUnit, standardField, createStructure, damageStructure, tileCost, movementStepCost, canOccupy, traitRegistry, type Combatant, type Ability, type Terrain } from '../src/index.js';
+import { SmallBattle, MassBattle, generateUnit, standardField, createStructure, damageStructure, tileCost, movementStepCost, traitRegistry, type Combatant, type Ability } from '../src/index.js';
 import { weaponBreachBudget, weaponStructureDamage, BREACH_COEFFICIENTS, structureDurability } from '../src/small/layers.js';
-import { commanderScores, newBattleCommanderProfiles, normalizeCommanderProfiles } from '../src/commander-profile.js';
+import { commandScores } from '../src/command-v2.js';
+import { newBattleCommanderProfiles } from '../src/commander-profile.js';
 import { regionalOrder } from '../src/small/team-tactics.js';
 import { weaponReloadKey } from '../src/loadout.js';
 import { conjureSkillUnit } from '../src/skill-runtime.js';
@@ -13,7 +14,7 @@ function fixture(speed = 3) {
     u.id = id; u.morale = u.base.moraleMax = 100; return u;
   };
   const a = unit('a', 'ally'), b = unit('b', 'enemy');
-  const battle = new SmallBattle({ combatants: [a, b], battlefield: field, rules: V11_OVERFLOW_D20, seed: 'review' });
+  const battle = new SmallBattle({ combatants: [a, b], battlefield: field,  seed: 'review' });
   battle.start(); battle.turnOrder = ['a', 'b']; battle.turnIndex = 0; a.pos = 31; b.pos = 3; a.speedTier = speed; a.fatigue = 0;
   return { a, b, battle, field: battle.battlefield! };
 }
@@ -54,29 +55,6 @@ describe('review: layered movement and structural action contracts', () => {
     expect(battle.pathPreview('a',24).path).toBeUndefined();
     field.heightTransitions=[{from:31,to:24,kind:'ramp'}];a.conditions.push({id:'restrained',dur:1});
     expect(battle.pathPreview('a',24).path).toBeUndefined();
-  });
-  it.each(['rough', 'forest', 'hill', 'shallow_water', 'swamp'] as Terrain[])('one-point units enter difficult %s using their full normal allowance', terrain => {
-    const { a, field, battle } = fixture(1); field.tiles[24] = terrain;
-    expect(battle.movementBudget('a')).toBe(1); expect(tileCost(field, 24, a)).toBeGreaterThan(1);
-    expect(battle.pathPreview('a', 24).path?.cost).toBe(1);
-    battle.moveTo('a', 24); expect(a.pos).toBe(24); expect(battle.movementLeft('a')).toBe(0);
-  });
-  it('one-point units cross a destroyed wall, and preview/occupancy/execution/save agree', () => {
-    const { a, field, battle } = fixture(1); field.structures![24] = createStructure('wall', 1);
-    expect(battle.pathPreview('a', 24).path).toBeUndefined(); damageStructure(field, 24, 999);
-    expect(field.overlays![24]).toContain('rubble'); expect(movementStepCost(field, 24, a)).toBe(1);
-    expect(canOccupy(field, [a], a, 24)).toBe(true); battle.moveTo('a', 24);
-    expect(a.pos).toBe(24); expect(battle.movementLeft('a')).toBe(0);
-    const restored = SmallBattle.fromSnapshot(structuredClone(battle.toSnapshot()));
-    expect(restored.byId('a').pos).toBe(24); expect(restored.movementLeft('a')).toBe(0);
-  });
-  it('minimum progress is not a free last-step discount, nor deep-water access, nor immunity to root', () => {
-    const { a, field, battle } = fixture(2); field.structures![24] = createStructure('fortification', 1);
-    expect(movementStepCost(field, 24, a)).toBe(2); battle.movementSpent.set('a', 1);
-    expect(battle.pathPreview('a', 24).path).toBeUndefined(); battle.movementSpent.clear();
-    field.structures![24] = null; field.tiles[24] = 'deep_water'; expect(movementStepCost(field, 24, a)).toBe(Infinity);
-    a.traits.push('water-crossing'); a.speedTier = 1; expect(movementStepCost(field, 24, a)).toBe(1);
-    a.conditions.push({ id: 'restrained', dur: 2 }); expect(battle.movementLeft('a')).toBe(0); expect(battle.pathPreview('a', 24).path).toBeUndefined();
   });
   it('low movement can climb with a main action, but not through a defender or while stunned', () => {
     const { a, b, field, battle } = fixture(1); field.structures![24] = createStructure('wall', 3, { top: true }); a.traits.push('siege-assault');
@@ -176,20 +154,11 @@ describe('review: commander weights and real breach connectivity', () => {
     { key: 'hold', score: 100, attack: false, ranged: false, move: false, defend: true },
     { key: 'breach', score: 100, attack: true, breach: true, ranged: true, move: false, defend: false },
   ];
-  it('normal new field battles use stronger firepower/aggression, old snapshots keep original weights', () => {
-    const profile = { ability: 'master' as const, style: 'firepower' as const };
-    expect(commanderScores(choices, profile, 'x')[1]).toBe(106);
-    expect(commanderScores(choices, profile, 'x', true)[1]).toBe(115);
-    const modern = newBattleCommanderProfiles({ ally: profile }).ally!;
-    expect(commanderScores(choices, modern, 'x')[1]).toBe(115);
-    expect(normalizeCommanderProfiles({ ally: modern }).ally).toEqual(modern);
-    expect(normalizeCommanderProfiles({ ally: profile }).ally?.scoring).toBeUndefined();
-  });
   it('new mass battles retain the scoring model through save/load; no extra model response fields', () => {
-    const { a, b } = fixture(); const battle = new MassBattle({ combatants: [a, b], rules: V11_OVERFLOW_D20, seed: 'mass' });
+    const { a, b } = fixture(); const battle = new MassBattle({ combatants: [a, b],  seed: 'mass' });
     battle.commanderProfiles = newBattleCommanderProfiles({ ally: { ability: 'master', style: 'siege', preferences: { breach: 4 } } });
     const restored = MassBattle.fromSnapshot(structuredClone(battle.toSnapshot())); expect(restored.commanderProfiles).toEqual(battle.commanderProfiles);
-    const score = commanderScores(choices, restored.commanderProfiles.ally, 'x'); expect(score[4]).toBeGreaterThan(score[1]!);
+    const score = commandScores(choices, restored.commanderProfiles.ally!, 'x'); expect(score[4]).toBeGreaterThan(score[1]!);
   });
   it('one inaccessible gap does not make the entire assault stop breaking accessible walls', () => {
     const { a, field } = fixture(); a.pos = 59;

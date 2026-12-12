@@ -5,8 +5,8 @@ import {
   generateUnit,
   standardField,
   traitRegistry,
-  V2_D20,
-  V2_TW,
+  SMALL_RULES,
+  MASS_RULES,
   type Combatant,
 } from "../../engine/src/index.js";
 import { TavernJevAdapter } from "./jev-adapter.js";
@@ -43,7 +43,7 @@ function small() {
   const b = new SmallBattle({
     combatants: [unit("a", "ally"), unit("b", "enemy")],
     battlefield: field,
-    rules: V2_D20,
+    rules: SMALL_RULES,
     seed: "jev-small",
     traitRegistry: registry,
   });
@@ -62,7 +62,7 @@ function mass() {
   });
   const b = new MassBattle({
     combatants: units,
-    rules: V2_TW,
+    rules: MASS_RULES,
     seed: "jev-mass",
     traitRegistry: registry,
   });

@@ -3,7 +3,7 @@ import { SmallBattle, makeCombatant } from '../src/small/battle';
 import { MassBattle } from '../src/mass/battle';
 import { traitRegistry } from '../src/data/traits';
 import { SeededRng } from '../src/rng';
-import { generateUnit, standardField, V17_OVERFLOW_D20, V17_OVERFLOW_TW } from '../src/index.js';
+import { generateUnit, standardField } from '../src/index.js';
 
 const reg = traitRegistry();
 
@@ -14,8 +14,8 @@ function revisionBattle(mode: 'small' | 'mass') {
     u.id = side; return u;
   });
   const field = standardField(); field.tiles.fill('open');
-  const battle = mode === 'small' ? new SmallBattle({ combatants: units, battlefield: field, rules: V17_OVERFLOW_D20, seed: 'ai-revision', traitRegistry: reg })
-    : new MassBattle({ combatants: units, rules: V17_OVERFLOW_TW, seed: 'ai-revision', traitRegistry: reg });
+  const battle = mode === 'small' ? new SmallBattle({ combatants: units, battlefield: field,  seed: 'ai-revision', traitRegistry: reg })
+    : new MassBattle({ combatants: units,  seed: 'ai-revision', traitRegistry: reg });
   battle.start(); return battle;
 }
 function advanceRevisionBattle(battle: SmallBattle | MassBattle) {
@@ -47,13 +47,13 @@ describe('§6 AI 修订号', () => {
 describe('战斗快照持久化（面板关窗恢复用）', () => {
   it('SmallBattle 快照 JSON 往返：状态/日志/经验/轮转完整保留，恢复后可继续推进', () => {
     const ally = makeCombatant({
-      id: 'ally-1', name: '艾莉', side: 'ally', archetype: 'infantry', pos: 2,
+      id: 'ally-1', name: '艾莉', side: 'ally', archetype: 'infantry',
       base: { atk: 6, def: 14, spd: 3, hpMax: 24 },
       weapon: { id: 'sword', name: '长剑', baseDice: '1d8+3' },
       armor: { id: 'chain', name: '锁子甲', tier: 1 },
     });
     const foe = makeCombatant({
-      id: 'foe-1', name: '哥布林', side: 'enemy', scale: 'mook', archetype: 'infantry', pos: 2,
+      id: 'foe-1', name: '哥布林', side: 'enemy', scale: 'mook', archetype: 'infantry',
       base: { atk: 3, def: 12, spd: 2, hpMax: 7 }, hp: 7,
       weapon: { id: 'spear', name: '短矛', baseDice: '1d6+1' },
       xpValue: 25,
@@ -65,6 +65,7 @@ describe('战斗快照持久化（面板关窗恢复用）', () => {
       field: { tags: ['urban'] },
     });
     b.start();
+    ally.pos = 31; foe.pos = 24;
     b.attack(b.active!.id, b.active!.side === 'ally' ? 'foe-1' : 'ally-1', { bypassTurn: true });
     const logLen = b.log.length;
     expect(logLen).toBeGreaterThan(2);

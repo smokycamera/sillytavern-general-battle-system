@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, afterEach } from 'vitest';
 import {
-  generateUnit, SmallBattle, MassBattle, V11_OVERFLOW_D20, V11_OVERFLOW_TW,
+  generateUnit, SmallBattle, MassBattle, SMALL_RULES, MASS_RULES,
   generatedLayeredField, normalizeBattlefieldPlan, groundBlocked, gridDistance, neighbors, findGridPath,
   canOccupy, prepareGridDeployment, formationNode, recommendedFormationSlots,
   MAX_SMALL_UNITS, MAX_BATTLE_UNITS,
@@ -48,7 +48,7 @@ describe('32-card tactics and 64-card scene preparation', () => {
   it.each([[16,17],[32,32],[1,63],[63,1]])('new mass %s:%s supports standalone heroes and freezes capacity across save/restore', (a,b) => {
     for (const scale of ['company','hero'] as const) {
       const units=army(a,b,scale), before=structuredClone(units), slots=recommendedFormationSlots(units);
-      const battle=new MassBattle({combatants:prepareMassRoster(units),formationSlots:slots,rules:V11_OVERFLOW_TW,seed:'large-mass'});
+      const battle=new MassBattle({combatants:prepareMassRoster(units),formationSlots:slots,rules:MASS_RULES,seed:'large-mass'});
       battle.start(); expect(battle.combatants).toHaveLength(a+b); expect(units).toEqual(before);
       for (const u of battle.combatants) {
         expect(formationNode(u).side).toBe(u.side);
@@ -61,7 +61,7 @@ describe('32-card tactics and 64-card scene preparation', () => {
     }
   });
   it('independent heroes really take orders and replay a full mass round deterministically', () => {
-    const units=army(17,16), battle=new MassBattle({combatants:prepareMassRoster(units),formationSlots:recommendedFormationSlots(units),rules:V11_OVERFLOW_TW,seed:'hero-round'});
+    const units=army(17,16), battle=new MassBattle({combatants:prepareMassRoster(units),formationSlots:recommendedFormationSlots(units),rules:MASS_RULES,seed:'hero-round'});
     battle.commanderProfiles=newBattleCommanderProfiles({ally:{ability:'expert',style:'aggressive'},enemy:{ability:'expert',style:'depth'}});
     battle.start(); const copy=MassBattle.fromSnapshot(structuredClone(battle.toSnapshot()));
     for (const b of [battle,copy]) { expect(b.autoOrders('ally')).toBeGreaterThan(0); b.autoOrders('enemy'); b.resolveRound(); }
@@ -78,7 +78,7 @@ describe('32-card tactics and 64-card scene preparation', () => {
     expect(pushPreview({...context,formationSlots:4},actor,target,effect)).toMatchObject({nodeId:'ally:中军:rear'});
   });
   it('legacy mass saves keep the old capacity and corrupt capacity cannot bypass collision rules', () => {
-    const units=army(2,2,'company'), battle=new MassBattle({combatants:prepareMassRoster(units),rules:V11_OVERFLOW_TW,seed:'old'});
+    const units=army(2,2,'company'), battle=new MassBattle({combatants:prepareMassRoster(units),rules:MASS_RULES,seed:'old'});
     battle.start(); expect(battle.toSnapshot()).not.toHaveProperty('formationSlots');
     const snapshot=structuredClone(battle.toSnapshot());
     expect(MassBattle.fromSnapshot(snapshot).formationSlots).toBeUndefined();
@@ -177,7 +177,7 @@ describe('independent city shape, breaches and legal deployment', () => {
       const prepared=prepareGridDeployment(f,units,'load-'+env+'-'+n);
       expect(units).toEqual(before);expect(prepared).toHaveLength(32);
       for(const u of prepared) {expect(canOccupy(f,prepared,u,u.pos!)).toBe(true);expect(groundBlocked(f,u.pos!,u)).toBe(false);if(f.city?.defender&&u.side!==f.city.defender)expect(f.city.inside).not.toContain(u.pos);}
-      const battle=new SmallBattle({combatants:structuredClone(units),battlefield:f,seed:'load-'+env+'-'+n,rules:V11_OVERFLOW_D20});
+      const battle=new SmallBattle({combatants:structuredClone(units),battlefield:f,seed:'load-'+env+'-'+n,rules:SMALL_RULES });
       // Constructor upgrades resource rules before deployment; compare the exact prepared inputs.
       const runtimePrepared=prepareGridDeployment(f,battle.combatants,'load-'+env+'-'+n,battle.conditions);battle.start();
       expect(battle.combatants.map(u=>[u.id,u.pos,u.elevation,u.airborne === true])).toEqual(runtimePrepared.map(u=>[u.id,u.pos,u.elevation,u.airborne === true]));

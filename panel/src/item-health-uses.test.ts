@@ -2,14 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { parseItemSpecification } from './item-spec.js';
 import { createInventoryItem, prepareInventoryState, type InventorySave } from './inventory-state.js';
 import { unitRecordFromCombatant, materializeUnitRecord } from './unit-state.js';
-import { compileItem, generateUnit, prepareCombatModel, prepareTraitLevelModel, V36_OVERFLOW_D20, V35_OVERFLOW_D20,
+import { compileItem, generateUnit, prepareCombatModel, prepareTraitLevelModel, SMALL_RULES,
   syncWornHealth, setMemberMaximum, memberHealth, applyXp, xpProgress, SmallBattle, standardField, gearItem, syncGearAbilities, traitRegistry, type Combatant } from '../../engine/src/index.js';
 import { itemEffectRows, itemAbilitySummary } from './item-description.js';
 
 function unit(company = false) {
   const u = generateUnit({ name: 'a', side: 'ally', scale: company ? 'company' : 'hero', hpMax: company ? 40 : 500,
     level: 5, rulesVersion: 'v2', damageModel: 'wounds-v2', traits: [], weaponClass: 'sword', armorTier: 0 }, { seed: 'life', noVariance: true }).unit;
-  u.id = 'a'; prepareCombatModel(u,V36_OVERFLOW_D20); prepareTraitLevelModel(u,V36_OVERFLOW_D20);
+  u.id = 'a'; prepareCombatModel(u,SMALL_RULES); prepareTraitLevelModel(u,SMALL_RULES);
   if (company) setMemberMaximum(u,100); return u;
 }
 describe('生命佩戴与充能次数', () => {
@@ -28,7 +28,7 @@ describe('生命佩戴与充能次数', () => {
     }
     current = state.storage![0]!.snapshot!; expect(memberHealth(current)).toBe(beforeLife + Math.round(initial*.67) * (company ? 40 : 1)); if(company)expect(current.hp).toBe(40);
     const copied = JSON.parse(JSON.stringify(current)) as Combatant; syncWornHealth(copied); expect(copied).toEqual(current);
-    prepareTraitLevelModel(copied,V35_OVERFLOW_D20); expect(company ? copied.formation!.memberHp : copied.base.hpMax).toBe(initial);
+    prepareTraitLevelModel(copied, SMALL_RULES); expect(company ? copied.formation!.memberHp : copied.base.hpMax).toBe(initial + Math.round(initial * .67));
     const m=item.mechanics!; if(m.kind!=='item')throw Error('fixture'); expect(itemEffectRows(m.value)[0]!.actual).toBe('+67%');
   });
   it('removing life gear preserves at least one life and never revives a dead unit', () => {
@@ -56,7 +56,7 @@ describe('生命佩戴与充能次数', () => {
     expect(parseItemSpecification('充能法杖L5+2次数')).toMatchObject({form:'charged',bonuses:{uses:2}});
     a.gear=[gearItem('wand','治疗魔杖',m.value)];syncGearAbilities(a);
     expect(materializeUnitRecord(unitRecordFromCombatant(a),traitRegistry()).gear![0]!.ability!.usesPerBattle).toBe(3);
-    const field=standardField();field.tiles.fill('open');const battle=new SmallBattle({combatants:[a,d],rules:V36_OVERFLOW_D20,battlefield:field,seed:'uses'});battle.start();
+    const field=standardField();field.tiles.fill('open');const battle=new SmallBattle({combatants:[a,d],battlefield:field,seed:'uses'});battle.start();
     a.pos=31;d.pos=24;battle.turnOrder=['a','d'];battle.turnIndex=0;
     for(let i=0;i<3;i++) {a.hp=10;const result=battle.useAbility(a.id,'equipment:wand',a.id);expect(result.ok,JSON.stringify(result)).toBe(true);for(let turn=0;turn<4;turn++)battle.endTurn();}
     a.hp=10;expect(battle.useAbility(a.id,'equipment:wand',a.id).ok).toBe(false);

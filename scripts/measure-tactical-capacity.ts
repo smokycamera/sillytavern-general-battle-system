@@ -1,5 +1,5 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { generatedField, generateUnit, SmallBattle, traitRegistry, V2_D20 } from '../engine/src/index.js';
+import { generatedField, generateUnit, SmallBattle, traitRegistry, SMALL_RULES } from '../engine/src/index.js';
 import { renderTacticalBattle } from '../panel/src/tactical-view.js';
 import { recommendBattleMode } from '../panel/src/battle-setup.js';
 const registry = traitRegistry(), rows: Record<string, unknown>[] = [];
@@ -10,7 +10,7 @@ for (const count of [8, 16, 18]) {
       { registry, seed: 'capacity:' + n, noVariance: true }).unit;
     u.id = 'unit-' + String(n).padStart(2, '0'); return u;
   });
-  const b = new SmallBattle({ combatants: units, rules: V2_D20, traitRegistry: registry, seed: 'capacity',
+  const b = new SmallBattle({ combatants: units, rules: SMALL_RULES, traitRegistry: registry, seed: 'capacity',
     battlefield: generatedField('capacity', 7, 9, ['forest']) });
   b.start();
   const renderTimes: number[] = [], actionTimes: number[] = [];

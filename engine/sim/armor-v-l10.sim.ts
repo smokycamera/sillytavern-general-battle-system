@@ -7,7 +7,7 @@ import { it } from 'vitest';
 import { generateUnit } from '../src/gen/generator';
 import { traitRegistry } from '../src/data/traits';
 import { resolveAttack, armorDR } from '../src/damage';
-import { LITE_D20 } from '../src/rules';
+import { SMALL_RULES } from '../src/rules';
 import { SeededRng } from '../src/rng';
 import type { Combatant, GenerateInput } from '../src/types';
 
@@ -49,7 +49,7 @@ interface Row {
 function runMatrix(target: Combatant, nakedTarget: Combatant): Row[] {
   const rows: Row[] = [];
   const hp = target.base.hpMax;
-  const dr = Math.round(armorDR(target, LITE_D20, reg) * 100);
+  const dr = Math.round(armorDR(target, SMALL_RULES, reg) * 100);
   console.log(`  靶子：Lv10 步兵 HP=${hp} 防=${target.base.def} 护甲=${target.armor!.name}（档${target.armor!.tier}·drScale=${target.armor!.drScale}）→ 实际减伤 ${dr}%`);
   for (const c of CLASSES) {
     for (let lv = 1; lv <= 10; lv++) {
@@ -59,10 +59,10 @@ function runMatrix(target: Combatant, nakedTarget: Combatant): Row[] {
       let hits = 0, dmgSum = 0, crits = 0, nakedSum = 0, nakedHits = 0;
       for (let i = 0; i < N; i++) {
         target.hp = hp;
-        const r = resolveAttack({ attacker: a, defender: target, rng, rules: LITE_D20, conditionDefs: condDefs, traitRegistry: reg });
+        const r = resolveAttack({ attacker: a, defender: target, rng, rules: SMALL_RULES, conditionDefs: condDefs, traitRegistry: reg });
         if (r.hit) { hits++; dmgSum += r.finalDamage; if (r.crit) crits++; }
         nakedTarget.hp = hp;
-        const rn = resolveAttack({ attacker: a, defender: nakedTarget, rng, rules: LITE_D20, conditionDefs: condDefs, traitRegistry: reg });
+        const rn = resolveAttack({ attacker: a, defender: nakedTarget, rng, rules: SMALL_RULES, conditionDefs: condDefs, traitRegistry: reg });
         if (rn.hit) { nakedHits++; nakedSum += rn.finalDamage; }
       }
       const hitRate = hits / N;

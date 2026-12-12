@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {generatedLayeredField,SmallBattle,V33_OVERFLOW_D20,generateUnit,type Combatant} from '../../engine/src/index.js';
+import {generatedLayeredField,SmallBattle,SMALL_RULES,generateUnit,type Combatant} from '../../engine/src/index.js';
 import {connectedCitySectors,regionCells} from '../../engine/src/small/region-layout.js';
 import {neighbors,findGridPath} from '../../engine/src/small/spatial.js';
 import {groundBlocked} from '../../engine/src/small/layers.js';
@@ -46,7 +46,7 @@ describe('authoritative connected outlines',()=>{
    for(let q=0;q<queue.length;q++)for(const n of neighbors(f,queue[q]!))if(allowed.has(n)&&!reached.has(n)){reached.add(n);queue.push(n);}
    expect(reached.size).toBe(cells.length);expect(f.generation!.compound!.areas.length).toBeGreaterThan(1);
    skeletons.add(JSON.stringify(f.structures!.flatMap((s,p)=>s&&['wall','gate'].includes(s.kind)&&f.city!.inside.includes(p)?[[p,s.kind]]:[])));
-   const b=new SmallBattle({combatants:structuredClone(roster),battlefield:f,rules:V33_OVERFLOW_D20,seed:'z-room-'+i});b.start();
+   const b=new SmallBattle({combatants:structuredClone(roster),battlefield:f,rules:SMALL_RULES,seed:'z-room-'+i});b.start();
    const snap=b.toSnapshot();expect(SmallBattle.fromSnapshot(structuredClone(snap)).toSnapshot()).toEqual(snap);
   }
   expect(skeletons.size).toBeGreaterThan(1);

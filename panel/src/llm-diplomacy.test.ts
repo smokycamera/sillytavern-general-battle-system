@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { applyDiplomacy, generateUnit, SmallBattle, standardField, V24_OVERFLOW_D20, sendPlayerLetter } from '../../engine/src/index.js';
+import { applyDiplomacy, generateUnit, SmallBattle, standardField, sendPlayerLetter } from '../../engine/src/index.js';
 import { LlmCommandController, emptyCommandMemory, type CommanderState } from './llm-command.js';
 import { LlmIntentPlanner } from './llm-intents.js';
 import { COMMAND_PROMPTS } from './llm-command-prompts.js';
@@ -13,7 +13,7 @@ function fixture() {
     u.id = 'u' + i; return u;
   });
   const field = standardField(7, 13); field.tiles.fill('open');
-  const b = new SmallBattle({ combatants, battlefield: field, rules: V24_OVERFLOW_D20, seed: 'diplomacy-model' }); b.start();
+  const b = new SmallBattle({ combatants, battlefield: field,  seed: 'diplomacy-model' }); b.start();
   combatants.forEach((u, i) => { u.pos = 35 + i * 2; }); b.turnOrder = ['u1', 'u2', 'u0']; b.turnIndex = 0;
   const state: CommanderState = { battleSeed: b.seed, side: 'enemy', brief: { name: '守备官', persona: '谨慎', known: [], mission: '保存兵力' }, memory: emptyCommandMemory() };
   return { b, state };

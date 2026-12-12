@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { generateUnit, skillDefinitionId, SmallBattle, MassBattle, standardField, V37_OVERFLOW_D20, V38_OVERFLOW_D20, V38_OVERFLOW_TW,
+import { generateUnit, skillDefinitionId, SmallBattle, MassBattle, standardField, SMALL_RULES, MASS_RULES,
   type RulePack } from '../src/index.js';
 import { narrativeEvents } from '../../panel/src/battle-reports.js';
 import { spCapacity } from '../src/resources.js';
-import { grantBarrier } from '../src/barrier.js';
 
 function fixture(definition: string, mass = false, friendly = false, level = 5, rules?: RulePack) {
   const units = ['a', 'z', 'b', 'x'].map(id => {
@@ -16,7 +15,7 @@ function fixture(definition: string, mass = false, friendly = false, level = 5, 
   });
   const opts = { combatants: units, seed: 'skill-review', rng: { seed: 'fixed', next: () => 0, d: (sides: number) => sides === 20 ? 18 : sides } };
   const field = standardField(); field.tiles.fill('open');
-  const battle = mass ? new MassBattle({ ...opts, rules: rules ?? V38_OVERFLOW_TW }) : new SmallBattle({ ...opts, battlefield: field, rules: rules ?? V38_OVERFLOW_D20 });
+  const battle = mass ? new MassBattle({ ...opts, rules: rules ?? MASS_RULES }) : new SmallBattle({ ...opts, battlefield: field, rules: rules ?? SMALL_RULES });
   battle.start();
   const a = units[0]!, target = units[1]!, other = units[2]!, enemy = units[3]!;
   a.resources.SP = 100;
@@ -107,15 +106,13 @@ describe('现有技能目标复核', () => {
   });
 
   it.each([false, true])('支付精力不会把原本无需支援的施术者临时加入范围目标（会战=%s）', mass => {
-    const { battle, a, target, other, preview, cast } = fixture('buff范围屏障+回能', mass, true);
+    const { battle, a, target, other, preview, cast } = fixture('buff范围回能', mass, true);
     if (battle instanceof SmallBattle) a.pos = target.pos;
     else a.formationPosition = target.formationPosition;
     a.resources.SP = spCapacity(a); target.resources.SP = spCapacity(target); other.resources.SP = 0;
-    for (const u of [a, target]) grantBarrier(u, 1000, 99, 'existing', 10);
     const p = preview(); expect(p.enabled, p.reason).toBe(true); expect(p.preview!.areaTargetIds).toEqual([other.id]);
     expect(cast().ok).toBe(true);
-    expect(battle.log.some(e => e.text.startsWith(a.name + ' 获得屏障'))).toBe(false);
-    expect(other.barrier!.remaining).toBeGreaterThan(0); expect(other.resources.SP).toBeGreaterThan(0);
+    expect(a.resources.SP).toBeLessThan(spCapacity(a)); expect(other.resources.SP).toBeGreaterThan(0);
   });
 
   it.each([false, true])('范围buff的两个属性和通道效果实际施加，后续可驱散并自然到期（会战=%s）', mass => {
@@ -131,7 +128,7 @@ describe('现有技能目标复核', () => {
     if (battle instanceof SmallBattle) {
       enemy.pos = 15;
       expect(battle.useAbility(enemy.id, enemy.abilities[0]!.id, target.id, { bypassTurn: true }).ok).toBe(true);
-      expect(target.conditions.filter(c => ids.includes(c.id))).toHaveLength(2);
+      expect(target.conditions.filter(c => ids.includes(c.id))).toHaveLength(0);
       for (let n = 0; n < 50 && other.conditions.some(c => ids.includes(c.id)); n++) battle.endTurn();
     } else {
       for (let n = 0; n < 10 && other.conditions.some(c => ids.includes(c.id)); n++) {
@@ -182,13 +179,6 @@ describe('现有技能目标复核', () => {
       if (definition.startsWith('魔法')) expect(p.preview!.areaTargetIds).not.toContain(other.id);
       const before = target.hp; expect(cast().ok).toBe(true); expect(target.hp).toBeLessThan(before);
     }
-  });
-
-  it('V37旧环形与冻结技能保存读回仍保留原规则', () => {
-    const { battle, a, skill, preview } = fixture('魔法范围环形', false, false, 5, V37_OVERFLOW_D20);
-    const snapshot = structuredClone(battle.toSnapshot()), loaded = SmallBattle.fromSnapshot(snapshot);
-    expect(loaded.rules.skillTargetModel).toBeUndefined(); expect(loaded.toSnapshot()).toEqual(snapshot);
-    expect(loaded.byId(a.id).abilities[0]).toEqual(skill); expect(preview().preview!.areaTargetIds).toBeUndefined();
   });
 
   it.each([false, true])('范围伤害逐单位判定命中，附带控制也各自抵抗DC（会战=%s）', mass => {

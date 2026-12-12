@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { generateUnit, SmallBattle, MassBattle, standardField, traitRegistry, V8_OVERFLOW_D20, V8_OVERFLOW_TW,
-  type Combatant, type Ability } from '../src/index.js';
+import { generateUnit, SmallBattle, MassBattle, standardField, traitRegistry,
+  type Combatant, type Ability
+} from '../src/index.js';
 import { weaponTargetReason, abilityTargetReason, abilityRangeDistance } from '../src/actions.js';
 import { rangedTargetDistance, groundToAirRangePenalty } from '../src/aerial.js';
 import { isIndirectCannonWeapon } from '../src/loadout.js';
@@ -16,7 +17,7 @@ function unit(id: string, side: Combatant['side'], weaponClass = 'bow', scale: '
 function small(weapon = 'bow') {
   const a = unit('a', 'ally', weapon), d = unit('d', 'enemy', 'sword');
   const field = standardField(); field.tiles.fill('open');
-  const b = new SmallBattle({ combatants: [a, d], battlefield: field, rules: V8_OVERFLOW_D20, traitRegistry: registry, seed: 'air-range' });
+  const b = new SmallBattle({ combatants: [a, d], battlefield: field,  traitRegistry: registry, seed: 'air-range' });
   b.start(); b.turnOrder = [a.id, d.id]; b.turnIndex = 0; a.airborne = false; a.pos = 38; d.pos = 10;
   return { a, d, b };
 }
@@ -99,7 +100,7 @@ describe('曲射禁对空与地面对空射程预算', () => {
   });
   it.each(['bow', 'cannon', 'indirect-cannon'])('会战%s：+1阵位，军令和AI沿用相同规则', kind => {
     const a = unit('a', 'ally', kind, 'company'), d = unit('d', 'enemy', 'sword', 'company');
-    const b = new MassBattle({ combatants: [a, d], rules: V8_OVERFLOW_TW, traitRegistry: registry, seed: 'mass-aerial' });
+    const b = new MassBattle({ combatants: [a, d],  traitRegistry: registry, seed: 'mass-aerial' });
     b.start(); a.airborne = false; a.formationPosition = 'ally:中军:reserve'; const distance = formationDistance(a, d);
     const order = { unitId: a.id, type: 'volley' as const, targetId: d.id };
     a.weapon!.range = distance; a.weapon!.customized = true;

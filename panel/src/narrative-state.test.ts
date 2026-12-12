@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { generateUnit, traitRegistry, activeTraitIds, applyXp, V6_D20 } from '../../engine/src/index.js';
+import { generateUnit, traitRegistry, activeTraitIds, applyXp, SMALL_RULES } from '../../engine/src/index.js';
 import { prepareCombatModel } from '../../engine/src/combat-model.js';
 import { upgradeCombatSkills } from '../../engine/src/skill-upgrade.js';
 import { unitRecordFromCombatant, materializeUnitRecord } from './unit-state.js';
@@ -46,7 +46,7 @@ describe('正文原子事务', () => {
     const fixture = setup('');
     const unit = generateUnit({ name: '法师', side: 'ally', scale: 'hero', rulesVersion: 'v2', level: 4, traits: [], weaponClass: 'rifle',
       abilityBlueprints: [{ id: 'generic:magic-single', level: 3 }] }, { registry: reg, seed: 'short-skill-references' }).unit;
-    prepareCombatModel(unit, V6_D20); upgradeCombatSkills(unit);
+    prepareCombatModel(unit, SMALL_RULES); upgradeCombatSkills(unit);
     fixture.save.storage = [unitRecordFromCombatant(unit)];
     const transact = (save: NarrativeSave, body: string, messageId: string) => {
       const binding = captureGeneration(save, fixture.ns, 'g1'); binding.complete = true;
@@ -181,7 +181,7 @@ describe('正文原子事务', () => {
     // 旧技能名“束缚术”换成通用的减益定身：抵抗难度按通用公式 8+L。
     expect(restored.resources.reserve).toBe(1); expect(restored.abilities[0]!.definitionId).toBe('generic:debuff:root');
     expect(restored.abilities[0]!.effects[0]).toMatchObject({ op: 'condition', conditionId: 'restrained', saveDC: 15 });
-    expect(restored.abilities[1]!.effects[0]).toMatchObject({ op: 'dispel', count: 2 }); expect(restored.abilities[2]!.fixedPower).toBe(true);
+    expect(restored.abilities[1]!.effects[0]).toMatchObject({ op: 'dispel', count: 6 }); expect(restored.abilities[2]!.fixedPower).toBe(true);
     expect(restored.preparedAbilityIds).toHaveLength(3); expect(restored.abilities).toHaveLength(3);
     const bad = JSON.parse(JSON.stringify(record)); bad.snapshot.abilities[0].effects[0].saveDC = 'bad';
     expect(() => materializeUnitRecord(bad, reg)).toThrow(/参数损坏/);

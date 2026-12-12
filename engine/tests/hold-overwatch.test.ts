@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { generateUnit, SmallBattle, standardField, V34_OVERFLOW_D20 } from '../src/index.js';
+import { generateUnit, SmallBattle, standardField } from '../src/index.js';
 
 function fixture(weaponClass: 'sword' | 'bow' = 'sword') {
   const field = standardField(); field.tiles.fill('open'); field.layerVersion = 1; field.structures = field.tiles.map(() => null);
@@ -8,7 +8,7 @@ function fixture(weaponClass: 'sword' | 'bow' = 'sword') {
       weaponClass: i ? 'sword' : weaponClass, weaponLevel: 3, armorTier: 0, traits: [] }, { seed: side, noVariance: true }).unit;
     unit.id = side; return unit;
   });
-  const battle = new SmallBattle({ combatants: units, battlefield: field, rules: V34_OVERFLOW_D20, seed: 'hold-overwatch' });
+  const battle = new SmallBattle({ combatants: units, battlefield: field,  seed: 'hold-overwatch' });
   battle.start(); battle.turnOrder = ['ally', 'enemy']; battle.turnIndex = 0;
   const actor = units[0]!, foe = units[1]!; actor.pos = 45; foe.pos = 47;
   return { battle, actor, foe, field: battle.battlefield! };

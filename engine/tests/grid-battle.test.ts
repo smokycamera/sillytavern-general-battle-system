@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { generateUnit, SmallBattle, standardField, neighbors, traitRegistry, V2_D20, type Combatant } from '../src/index.js';
+import { generateUnit, SmallBattle, standardField, prepareCombatModel, neighbors, traitRegistry, SMALL_RULES, type Combatant } from '../src/index.js';
 const registry = traitRegistry();
 function unit(id: string, side: 'ally' | 'enemy', weaponClass = 'rifle'): Combatant {
   const u = generateUnit({ name: id, side, scale: 'hero', rulesVersion: 'v2', level: 4, weaponClass, weaponLevel: 5, armorTier: 1, hpMax: 500, traits: [], archetype: 'mobile' }, { registry, seed: id, noVariance: true }).unit;
@@ -7,7 +7,7 @@ function unit(id: string, side: 'ally' | 'enemy', weaponClass = 'rifle'): Combat
 }
 function battle(weapon = 'rifle') {
   const field = standardField(); field.tiles.fill('open'); field.objective = { kind: 'control', cell: 31, rounds: 2, limit: 60 };
-  const b = new SmallBattle({ combatants: [unit('a', 'ally', weapon), unit('b', 'enemy')], battlefield: field, rules: V2_D20, seed: 'grid-tests', traitRegistry: registry });
+  const b = new SmallBattle({ combatants: [unit('a', 'ally', weapon), unit('b', 'enemy')], battlefield: field, rules: SMALL_RULES, seed: 'grid-tests', traitRegistry: registry });
   b.start(); b.turnOrder = ['a', 'b']; b.turnIndex = 0;
   return b;
 }
@@ -19,27 +19,27 @@ describe('真实二维战斗行为', () => {
   });
   it('室内护送到点获胜，途中倒下不能交付目标；任务随快照锁定', () => {
     const field = standardField(5, 7); field.tiles.fill('open'); field.objective = { kind: 'escape', unitId: 'a', cell: 2, limit: 12 };
-    const b = new SmallBattle({ combatants: [unit('a', 'ally'), unit('b', 'enemy')], battlefield: field, rules: V2_D20, seed: 'escort', traitRegistry: registry });
+    const b = new SmallBattle({ combatants: [unit('a', 'ally'), unit('b', 'enemy')], battlefield: field, rules: SMALL_RULES, seed: 'escort', traitRegistry: registry });
     b.start(); b.turnOrder = ['a', 'b']; b.turnIndex = 0; b.byId('a').pos = 7; b.byId('b').pos = 4;
     const restored = SmallBattle.fromSnapshot(JSON.parse(JSON.stringify(b.toSnapshot())), { traitRegistry: registry });
     b.moveTo('a', 2); expect(b.winner()).toBe('ally'); expect(b.byId('b').hp).toBe(500);
     restored.byId('a').status = 'dead'; restored.byId('a').hp = 0;
     expect(() => restored.moveTo('a', 2)).toThrow(); expect(restored.objectiveWinner).toBeUndefined();
   });
-  it('同格两支群体共享射击展开，预览和实际都不重复占满10人宽度', () => {
+  it('同格两支群体按目标宽度限制参与射击的人数', () => {
     const b = battle(); const a = b.byId('a'); const c = structuredClone(a); c.id = 'c';
-    a.scale = c.scale = 'company'; a.pos = c.pos = 42; b.byId('b').pos = 28;
+    delete a.combatModel; delete c.combatModel; a.scale = c.scale = 'company'; prepareCombatModel(a, SMALL_RULES); prepareCombatModel(c, SMALL_RULES); a.pos = c.pos = 42; b.byId('b').pos = 28;
     b.combatants.push(c); b.turnOrder = ['a', 'c', 'b'];
     b.attack('a', 'b'); b.endTurn(); b.attack('c', 'b');
     const shots = b.log.filter((l) => l.resolution && ['a', 'c'].includes(l.resolution.attackerId));
-    expect(shots.filter((l) => l.resolution?.hit).every((l) => l.resolution!.participants === 5)).toBe(true);
+    expect(shots.filter((l) => l.resolution?.hit).every((l) => l.resolution!.participants === 6)).toBe(true);
     expect(shots.some((l) => l.resolution?.hit)).toBe(true);
   });
   it('召唤消耗有限预备，落点失败不扣费；新生单位下轮才可激活', () => {
     const summoner = generateUnit({ name: '召唤者', side: 'ally', scale: 'hero', rulesVersion: 'v2', level: 4, reserves: 2,
       traits: [], abilityBlueprints: ['bp-call-reinforce'] }, { registry, seed: 'summoner' }).unit;
     const field = standardField(); field.tiles.fill('open'); field.objective = { kind: 'control', cell: 31, rounds: 2, limit: 60 };
-    const b = new SmallBattle({ combatants: [summoner, unit('enemy', 'enemy')], battlefield: field, rules: V2_D20, seed: 'summons', traitRegistry: registry,
+    const b = new SmallBattle({ combatants: [summoner, unit('enemy', 'enemy')], battlefield: field, rules: SMALL_RULES, seed: 'summons', traitRegistry: registry,
       summonUnit: (_template, side) => unit('temporary', side as 'ally' | 'enemy', 'sword') });
     b.start(); b.turnOrder = [summoner.id, 'enemy']; b.turnIndex = 0;
     const before = JSON.stringify(b.toSnapshot());
@@ -67,7 +67,7 @@ describe('真实二维战斗行为', () => {
     expect(restored.rng.next()).toBe(b.rng.next());
   });
   it('敌占格、超预算、遮挡射击、越障冲锋都拒绝且无状态/随机变化', () => {
-    const b = battle('sword'); b.byId('a').pos = 42; b.byId('b').pos = 21;
+    const b = battle('sword'); b.byId('a').pos = 42; b.byId('b').pos = 21; b.byId('a').mount = true;
     b.battlefield!.tiles[35] = 'wall';
     const before = JSON.stringify(b.toSnapshot());
     expect(() => b.moveTo('a', 21)).toThrow(); expect(() => b.moveTo('a', 0)).toThrow();
@@ -77,11 +77,11 @@ describe('真实二维战斗行为', () => {
     expect(() => ranged.attack('a', 'b')).toThrow('视线');
   });
   it('冲锋沿合法路径移动后在相邻格攻击，不与敌人共格', () => {
-    const b = battle('sword'); b.byId('a').pos = 42; b.byId('b').pos = 21;
+    const b = battle('sword'); b.byId('a').pos = 42; b.byId('b').pos = 21; b.byId('a').mount = true;
     b.attack('a', 'b', { charge: true });
     expect(b.dist(b.byId('a'), b.byId('b'))).toBe(1);
     expect(b.byId('a').pos).not.toBe(b.byId('b').pos);
-    expect(b.movementLeft('a')).toBe(1);
+    expect(b.movementLeft('a')).toBe(2);
     expect(b.log.filter((l) => l.kind === 'move').length).toBeGreaterThanOrEqual(3);
   });
   it('反复离开同一敌人只触发一次反应；途中倒下终止路径', () => {

@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { generateUnit, SmallBattle, standardField, traitRegistry, compileItem, compileSkill, upgradeCombatSkills, gearItem, gearBonuses, combatBonuses, wornLevelScale,
-  parseSkillMechanism, skillMechanismId, prepareItemModel, rulesById, V19_OVERFLOW_D20, V20_OVERFLOW_D20, V15_OVERFLOW_D20,
-  type Ability, type Combatant, type ItemSpecification } from '../src/index.js';
-import { anchoredProtection } from '../src/power-anchors.js';
+import { generateUnit, traitRegistry, compileItem, compileSkill, upgradeCombatSkills, gearItem, gearBonuses, combatBonuses, wornLevelScale,
+  parseSkillMechanism, skillMechanismId, prepareItemModel, SMALL_RULES,
+  type Ability, type Combatant, type ItemSpecification
+} from '../src/index.js';
 import { bonusMultiplier } from '../src/enhancements.js';
 import { prepareCombatModel } from '../src/combat-model.js';
-import { V6_D20 } from '../src/rules.js';
+
 import { itemValueSummary, overshadowedGear } from '../../panel/src/item-description.js';
 import { materializeUnitRecord, unitRecordFromCombatant } from '../../panel/src/unit-state.js';
 
@@ -29,7 +29,7 @@ function worn(id: string, power: number, bonuses: Record<string, number>) {
 function hero(id: string, extra: Record<string, unknown> = {}): Combatant {
   const u = generateUnit({ name: id, side: 'ally', scale: 'hero', rulesVersion: 'v2', damageModel: 'wounds-v2', level: 5, traits: [], weaponClass: 'sword', armorTier: 1, ...extra },
     { registry, seed: id, noVariance: true, skillModel: 'skills-v3' }).unit;
-  u.id = id; prepareCombatModel(u, V6_D20); return u;
+  u.id = id; prepareCombatModel(u, SMALL_RULES); return u;
 }
 
 describe('V20 组合控制抵抗难度', () => {
@@ -53,16 +53,6 @@ describe('V20 组合控制抵抗难度', () => {
       expect(next.effects.map((e) => e.op === 'condition' ? e.magnitude : 0)).toEqual(old.effects.map((e) => e.op === 'condition' ? e.magnitude : 0));
     }
   });
-  it('V20 战斗入场按 skills-v3 重建；V19 战斗保持原难度', () => {
-    for (const [rules, expected] of [[V19_OVERFLOW_D20, { stunned: 9, restrained: 11 }], [V20_OVERFLOW_D20, { stunned: 10, restrained: 12 }]] as const) {
-      const caster = hero('c', { abilityBlueprints: [{ id: mechanism('减益眩晕+定身'), level: 5 }] }), foe = { ...hero('f'), side: 'enemy' as const };
-      const field = standardField(); field.tiles.fill('open');
-      const battle = new SmallBattle({ combatants: [caster, foe], battlefield: field, rules, seed: 'v20', traitRegistry: registry });
-      expect(dcs(battle.combatants.find((u) => u.id === 'c')!.abilities.find((a) => a.definitionId === mechanism('减益眩晕+定身'))!)).toEqual(expected);
-    }
-    expect(rulesById('v20-overflow-d20')).toMatchObject({ skillModel: 'skills-v3', itemModel: 'items-v2', commandModel: 'command-v2' });
-    expect(rulesById('v19-overflow-d20')).toMatchObject({ skillModel: 'skills-v2', itemModel: 'items-v1' });
-  });
   it('新建的控制道具按新难度冻结', () => {
     const mechanics = compileItem({ kind: 'item', form: 'charged', power: 5, active: mechanism('减益眩晕+定身') }, { id: 'w', seed: 'w' });
     expect(mechanics.kind === 'item' && dcs(mechanics.value.ability!)).toEqual({ stunned: 9, restrained: 11 });
@@ -80,28 +70,19 @@ describe('V20 佩戴修正按道具 L 换算', () => {
     expect([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(wornLevelScale)).toEqual([0.25, 0.5, 0.75, 0.875, 1, 1.125, 1.3125, 1.5, 1.75, 2]);
   });
   it('L1+2伤害与L2+2伤害不同；L5不变；正负一起换算', () => {
-    const u = hero('a'); prepareItemModel(u, V20_OVERFLOW_D20);
+    const u = hero('a'); prepareItemModel(u, SMALL_RULES);
     const damage = (power: number) => { u.gear = [worn('g', power, { damage: 2 })]; return bonusMultiplier(combatBonuses(u), 'damage'); };
     expect([1, 2, 5, 10].map(damage)).toEqual([1.025, 1.05, 1.1, 1.2]);
     u.gear = [worn('m', 2, { damage: 4, defense: -2 })];
     expect(gearBonuses(u)).toEqual({ damage: 2, defense: -1 });
   });
   it('同方向按换算后的数值取最高一件；合计仍限±10', () => {
-    const u = hero('b'); prepareItemModel(u, V20_OVERFLOW_D20);
+    const u = hero('b'); prepareItemModel(u, SMALL_RULES);
     u.gear = [worn('low', 3, { damage: 5 }), worn('high', 8, { damage: 3 })];
     expect(gearBonuses(u)).toEqual({ damage: 4.5 });
     expect(overshadowedGear(u, 'low')).toEqual(['+5伤害']);
     expect(overshadowedGear(u, 'high')).toEqual([]);
     u.bonuses = { damage: 7 }; expect(combatBonuses(u)!.damage).toBe(10);
-  });
-  it('佩戴防护也换算；V19 及以前照写的点数', () => {
-    const u = hero('p'); u.gear = [worn('plate', 10, { protection: 4 })];
-    prepareItemModel(u, V15_OVERFLOW_D20);
-    const before = anchoredProtection(u, 'kinetic');
-    expect(gearBonuses(u)).toEqual({ protection: 4 });
-    prepareItemModel(u, V20_OVERFLOW_D20);
-    expect(gearBonuses(u)).toEqual({ protection: 8 });
-    expect(anchoredProtection(u, 'kinetic') - before).toBeCloseTo(0.8);
   });
   it('道具说明写出折算后的数值', () => {
     const mechanics = compileItem({ kind: 'item', form: 'worn', power: 2, bonuses: { damage: 2 } }, { id: 'r', seed: 'r' });

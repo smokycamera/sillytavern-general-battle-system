@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { generateUnit, traitRegistry, SmallBattle, standardField, V15_OVERFLOW_D20, activeTraitIds, traitLevel, prepareItemModel, type Combatant } from '../../engine/src/index.js';
+import { generateUnit, traitRegistry, SmallBattle, standardField, SMALL_RULES, activeTraitIds, traitLevel, prepareItemModel, type Combatant } from '../../engine/src/index.js';
 import { abilityUseLimit } from '../../engine/src/ability-state.js';
 import legacy from '../../engine/tests/fixtures/legacy-items-v14.json';
 import { parseItemSpecification, parseSpawnItem, splitSpawnItems, spawnItemText } from './item-spec.js';
@@ -7,7 +7,7 @@ import { parseProtocol } from './protocol.js';
 import { captureGeneration, namespaceOf, prepareNarrativeTransaction, proposalFromMessage, type MessageEnvelope, type NarrativeSave } from './narrative-state.js';
 import { createInventoryItem, outOfBattleUse, prepareInventoryState, prepareInventoryTransaction, type InventorySave } from './inventory-state.js';
 import { materializeUnitRecord, unitRecordFromCombatant } from './unit-state.js';
-import { prepareBattleItems, prepareBattleItemWrite } from './battle-items.js';
+import { prepareBattleItems } from './battle-items.js';
 import { reviewMigration } from './migration-review.js';
 import { narrativeProjection } from './narrative-controller.js';
 import { overshadowedGear } from './item-description.js';
@@ -84,7 +84,7 @@ describe('spawn 携带道具与收缴', () => {
     const units = prepareBattleItems(save.storage!.map((r) => materializeUnitRecord(r, registry)), save);
     expect(units.find((u) => u.id === ranger.id)!.carriedItems!.map((c) => [c.name, c.quantity])).toEqual([['治疗药水', 2]]);
     expect(units.filter((u) => u.name === '掷弹兵连').map((u) => u.resources[u.abilities.find((a) => a.itemSourceId)!.cost!.resource])).toEqual([60, 60]);
-    const battle = new SmallBattle({ combatants: units, battlefield: standardField(), rules: V15_OVERFLOW_D20, seed: 'spawn-items', traitRegistry: registry }); battle.start();
+    const battle = new SmallBattle({ combatants: units, battlefield: standardField(), rules: SMALL_RULES, seed: 'spawn-items', traitRegistry: registry }); battle.start();
     const fielded = battle.byId(ranger.id);
     expect(activeTraitIds(fielded)).toEqual(expect.arrayContaining(['stalk', 'forest-lore'])); expect(traitLevel(fielded, 'forest-lore')).toBe(6);
     // 事实清单沿用世界书的统一规格，仍保留道具形态与件数。
@@ -122,7 +122,7 @@ describe('专精等级与 archetype 的正文写法', () => {
     save = commit(save, '<bless id="u1" traits="夜战专精L9" battles="2"/>').save;
     const unit = materializeUnitRecord(save.storage!.find((r) => r.id === id)!, registry);
     expect(unit.traitSources!.at(-1)).toMatchObject({ traitIds: ['night-fighter'], traitLevels: { 'night-fighter': 9 } });
-    prepareItemModel(unit, V15_OVERFLOW_D20); expect(traitLevel(unit, 'night-fighter')).toBe(9); expect(traitLevel(unit, 'forest-lore')).toBe(1);
+    prepareItemModel(unit, SMALL_RULES); expect(traitLevel(unit, 'night-fighter')).toBe(9); expect(traitLevel(unit, 'forest-lore')).toBe(1);
   });
   it('spawn 的原型按配装推断，写错或写了别的值都照常建档并提示；unit_set 写了不认识的原型保留原值', () => {
     const parsed = parseProtocol('<tb><spawn name="骑兵" side="enemy" scale="company" hpMax="40" mount="true" archetype="infantry" weapon="骑枪:长兵器L3"/><spawn name="炮兵" side="enemy" scale="company" hpMax="12" body="vehicle" archetype="artillery" weapon="曲射火炮L6"/><spawn name="步兵" side="enemy" scale="company" hpMax="30" archetype="cavalry" weapon="剑L3"/></tb>');
@@ -164,18 +164,16 @@ describe('旧档转换与战外使用', () => {
     expect(activeTraitIds(hero)).toContain('night-fighter');
     expect(reviewMigration(structuredClone(review.candidate))).toBeUndefined();
   });
-  it('进行中的旧战斗：携行记录随库存转换，快照里的行动原样冻结，继续用药照常从库存扣除', () => {
+  it('进行中的旧战斗：携行记录随库存转换，原档冻结，不能继续用药或扣库存', () => {
     const before = prepareInventoryState(structuredClone(legacy.inBattle) as unknown as InventorySave);
     const hero = (before.battle!.snap.combatants as Combatant[]).find((u) => u.id === 'hero')!;
     expect(hero.carriedItems!.map((c) => [c.id, c.mechanics.kind, !!c.action])).toEqual([['dose', 'item', true], ['bomb', 'item', true]]);
     const oldAction = structuredClone(legacy.inBattle.battle.snap.combatants.find((u: { id: string }) => u.id === 'hero')!.abilities.find((a: { itemSourceId?: string }) => a.itemSourceId === 'dose'));
     expect(hero.carriedItems![0]!.action).toEqual(oldAction);
-    const battle = SmallBattle.fromSnapshot(structuredClone(before.battle!.snap), { traitRegistry: registry });
-    battle.endTurn(); while (battle.active?.id !== 'hero') battle.endTurn();
-    battle.byId('hero').hp -= 10;
-    expect(battle.useAbility('hero', 'item:dose', 'hero').ok).toBe(true);
-    const written = prepareBattleItemWrite(before, { ...before, battle: { kind: 'small', snap: structuredClone(battle.toSnapshot()) } });
-    expect(written.inventory!.find((i) => i.id === 'dose')!.qty).toBe(1);
+    const inventory = structuredClone(before.inventory);
+    expect(() => SmallBattle.fromSnapshot(before.battle!.snap)).toThrow(/重新开战/);
+    expect(before.inventory).toEqual(inventory);
+    expect(hero.carriedItems![0]!.action).toEqual(oldAction);
   });
   it('战外只能直接使用治疗、净化、回能道具', () => {
     const make = (active: string) => createInventoryItem('x', 'x', { kind: 'item', form: 'single', power: 3, active }, 'x', 1);

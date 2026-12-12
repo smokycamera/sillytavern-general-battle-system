@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { generateUnit, SmallBattle, standardField, V35_OVERFLOW_D20, gridDistance } from '../src/index.js';
+import { generateUnit, SmallBattle, standardField, gridDistance } from '../src/index.js';
 
 function setup(start = 31, ranged = false, aerialTarget = false) {
   const unit = (id: string, flying: boolean, weaponClass: 'sword' | 'bow') => {
@@ -8,7 +8,7 @@ function setup(start = 31, ranged = false, aerialTarget = false) {
     u.id = id; return u;
   };
   const a = unit('a', true, ranged ? 'bow' : 'sword'), d = unit('d', aerialTarget, 'sword'), field = standardField(); field.tiles.fill('open');
-  const battle = new SmallBattle({ combatants: [a, d], battlefield: field, rules: V35_OVERFLOW_D20, seed: 'flight-unit-intent' }); battle.start();
+  const battle = new SmallBattle({ combatants: [a, d], battlefield: field,  seed: 'flight-unit-intent' }); battle.start();
   a.pos = start; d.pos = 17; battle.turnOrder = ['a', 'd']; battle.turnIndex = 0;
   return { a, d, battle };
 }

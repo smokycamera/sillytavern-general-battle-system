@@ -1,8 +1,8 @@
 /** Explicit four-scenario live audit. Credentials stay in memory; saved replies support free replay. */
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { applyDiplomacy, generateUnit, SmallBattle, standardField, V24_OVERFLOW_D20, type Combatant, type Side } from '../engine/src/index.js';
-import { LlmCommandController, type CommanderState } from '../panel/src/llm-command.js';
+import { applyDiplomacy, generateUnit, SmallBattle, standardField, SMALL_RULES, type Combatant, type Side } from '../engine/src/index.js';
+import { LlmCommandController } from '../panel/src/llm-command.js';
 import { LlmIntentPlanner } from '../panel/src/llm-intents.js';
 import { COMMAND_PROMPTS } from '../panel/src/llm-command-prompts.js';
 import type { LlmSettings } from '../panel/src/llm-settings.js';
@@ -50,7 +50,7 @@ function battleFor(s: typeof scenarios[number]) {
     for (let i = 0; i < 3; i++) add('哥布林队' + (i + 1), 'neutral', 'company', 4, 15);
   }
   const field = standardField(7, 13); field.tiles.fill('open');
-  const b = new SmallBattle({ combatants: roster, battlefield: field, rules: V24_OVERFLOW_D20, seed: s.id }); b.start();
+  const b = new SmallBattle({ combatants: roster, battlefield: field, rules: SMALL_RULES, seed: s.id }); b.start();
   const positions = { ally: [29, 36, 43], enemy: [31, 38, 45, 24, 52], neutral: [33, 40, 47] };
   for (const side of ['ally', 'enemy', 'neutral'] as const) roster.filter(u => u.side === side).forEach((u, i) => { if (u.status === 'ready') u.pos = positions[side][i]; });
   b.turnOrder = [...roster.filter(u => u.side === 'enemy' && u.status === 'ready'), ...roster.filter(u => u.side === 'neutral' && u.status === 'ready'), ...roster.filter(u => u.side === 'ally')].map(u => u.id);

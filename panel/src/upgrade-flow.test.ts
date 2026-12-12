@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { generateUnit, SmallBattle, MassBattle, standardField, V2_D20, V2_TW, traitRegistry } from '../../engine/src/index.js';
+import { generateUnit, SmallBattle, MassBattle, standardField, SMALL_RULES, traitRegistry } from '../../engine/src/index.js';
 import { unitRecordFromCombatant } from './unit-state.js';
 import { narrativeProjection, narrativeProjectionDetails } from './narrative-controller.js';
 import { beginNarrativeDelivery, finishNarrativeDelivery, makeNarrativeBatch, narrativeEvents, battleIdOf, battleEpilogue, completedBattleRounds, type BattleDeliveries, type BattleReport } from './battle-reports.js';
@@ -8,7 +8,7 @@ const reg=traitRegistry();
 function unit(id:string, side:'ally'|'enemy'='ally') {
   const u=generateUnit({rulesVersion:'v2',name:id,side,scale:'hero',level:4,weaponClass:'rifle',traits:[]},{seed:id,registry:reg,noVariance:true}).unit;u.id=id;return u;
 }
-function fixture(){const b=new SmallBattle({combatants:[unit('甲'),unit('乙','enemy')],battlefield:standardField(),rules:V2_D20,seed:'upgrade',traitRegistry:reg});b.start();return b;}
+function fixture(){const b=new SmallBattle({combatants:[unit('甲'),unit('乙','enemy')],battlefield:standardField(),rules:SMALL_RULES,seed:'upgrade',traitRegistry:reg});b.start();return b;}
 describe('发送与自动策略的关键边界',()=>{
   it('上一行动合并实际速射各段，和目标总损失一致',()=>{
     const b=fixture();b.turnOrder=['甲','乙'];b.turnIndex=0;b.byId('甲').pos=42;b.byId('乙').pos=21;
@@ -50,7 +50,7 @@ describe('发送与自动策略的关键边界',()=>{
   });
   it('会战固守建议不机动，查询不消耗随机源并可恢复策略',()=>{
     const combatants=[unit('甲'),unit('乙','enemy')].map(u=>({...u,scale:'company' as const}));
-    const b=new MassBattle({combatants,rules:V2_TW,seed:'upgrade-mass',traitRegistry:reg});b.start();b.allyTactic='defensive';
+    const b=new MassBattle({combatants,seed:'upgrade-mass',traitRegistry:reg});b.start();b.allyTactic='defensive';
     const before=b.toSnapshot().rngState,order=b.recommendedOrder('甲');expect(['rank-forward','rank-back','shift-left','shift-right','charge']).not.toContain(order?.type);expect(b.toSnapshot().rngState).toBe(before);
     expect(MassBattle.fromSnapshot(structuredClone(b.toSnapshot()),{traitRegistry:reg}).allyTactic).toBe('defensive');
     expect(battleEpilogue(b)).toContain('尚未结束');

@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { generateUnit, traitRegistry, standardConditionMap, prepareCombatModel, previewAttack,
-  V4_D20, V4_TW, V4_OVERFLOW_D20, V4_OVERFLOW_TW, weaponReloadTurns } from '../engine/src/index.js';
+  SMALL_RULES, MASS_RULES, weaponReloadTurns } from '../engine/src/index.js';
 import { WEAPON_CLASSES } from '../engine/src/data/weapons.js';
 import { compileArmor } from '../engine/src/gen/equipment.js';
 import { compileSkill } from '../engine/src/skill-catalog.js';
@@ -23,7 +23,7 @@ function attack(a: Combatant, d: Combatant, rules: RulePack, distance: number) {
   return previewAttack({attacker:a,defender:d,rules,distance,ranged:a.weapon?.tags?.includes('ranged'),conditionDefs,traitRegistry:registry});
 }
 const weapons: object[] = [], armor: object[] = [], skills: object[] = [];
-for (const rules of [V4_D20,V4_TW,V4_OVERFLOW_D20,V4_OVERFLOW_TW]) for (const scale of ['hero','company'] as const)
+for (const rules of [SMALL_RULES, MASS_RULES]) for (const scale of ['hero','company'] as const)
 for (let power=1;power<=10;power++) for (const tier of [0,1,2,3,4] as const) for (const mechanism of Object.keys(WEAPON_CLASSES)) {
   // 人形个体不能合法携带火炮/机炮；该限制本身是重武器代价。
   if (scale==='hero' && ['cannon','indirect-cannon','autocannon'].includes(mechanism)) continue;
@@ -43,7 +43,7 @@ const definitions=['generic:debuff:stun','generic:debuff:root','generic:debuff:s
   'generic:debuff:slow','generic:debuff:stun+root','generic:magic-single','generic:magic-single:stun',
   'generic:physical-single','generic:physical-single:shield','generic:buff:heal','generic:buff:heal+barrier',
   'generic:buff:heal+restore','generic:buff:barrier','generic:buff:restore'];
-for(const rules of [V4_D20,V4_TW])for(let power=1;power<=10;power++)for(const id of definitions){
+for(const rules of [SMALL_RULES,MASS_RULES])for(let power=1;power<=10;power++)for(const id of definitions){
   const a=make('ally','hero',power),d=make('enemy','hero',power);
   a.shield={id:'shield',load:2,recipe:{version:'mechanism-v2.3',mechanism:'shield',power,quality:3,size:'human',seed:'shield'}};
   d.armor=compileArmor({tier:3,power},{id:'armor',seed:'armor',noVariance:true});

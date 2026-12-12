@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { SmallBattle, MassBattle, traitRegistry, standardField, V7_OVERFLOW_D20, V7_OVERFLOW_TW, type Combatant } from '../../engine/src/index.js';
+import { SmallBattle, MassBattle, traitRegistry, standardField, type Combatant } from '../../engine/src/index.js';
 import { buildUnit, newUnitDraft } from './unit-builder.js';
 import { commitBattleOutcome, unitRecordFromCombatant } from './unit-state.js';
 import { battleAbilities, battleSkillChangeReason, setBattlePreparedSkills } from './battle-skills.js';
@@ -21,7 +21,7 @@ function unit(id: string, company = false) {
 }
 function small() {
   const field = standardField(7, 13); field.tiles.fill('open');
-  const b = new SmallBattle({ rules: V7_OVERFLOW_D20, combatants: [unit('a'), unit('b'), unit('enemy')], battlefield: field, seed: 'switch-skills' });
+  const b = new SmallBattle({  combatants: [unit('a'), unit('b'), unit('enemy')], battlefield: field, seed: 'switch-skills' });
   b.start(); b.turnOrder = ['a', 'b', 'enemy']; b.turnIndex = 0;
   b.byId('a').pos = 73; b.byId('b').pos = 79; b.byId('enemy').pos = 52;
   return b;
@@ -65,7 +65,7 @@ it('rejects illegal skill lists, other turns, spent main actions and enemies wit
 
 it('changing an attached hero cancels only orders using their removed skill and preserves the company and other orders', () => {
   const host = unit('host', true), other = unit('other', true), hero = unit('hero'), foe = unit('enemy', true);
-  const b = new MassBattle({ rules: V7_OVERFLOW_TW, combatants: [host, other, hero, foe], seed: 'mass-switch' }); b.start();
+  const b = new MassBattle({  combatants: [host, other, hero, foe], seed: 'mass-switch' }); b.start();
   expect(b.isAttached(hero.id)).toBe(true);
   const hostId = [...b.attached].find(([, id]) => id === hero.id)![0];
   const otherId = [host.id, other.id].find(id => id !== hostId)!;

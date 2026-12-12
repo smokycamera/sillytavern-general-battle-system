@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { generateUnit, SmallBattle, MassBattle, standardField, traitRegistry, V12_OVERFLOW_D20, V2_TW, gridDistance, type Combatant } from '../src/index.js';
+import { generateUnit, SmallBattle, MassBattle, standardField, traitRegistry, gridDistance, type Combatant } from '../src/index.js';
 import { noteSightings, restoreIntel, type IntelBook } from '../src/intel.js';
 const registry = traitRegistry();
 function unit(id: string, side: Combatant['side'], extra: Record<string, unknown> = {}): Combatant {
@@ -10,7 +10,7 @@ function unit(id: string, side: Combatant['side'], extra: Record<string, unknown
 /** 7×9 空旷夜战；位置在开战后指定，行动顺序按传入顺序。 */
 function night(units: Combatant[], positions: Record<string, number>) {
   const field = standardField(); field.tiles.fill('open');
-  const battle = new SmallBattle({ rules: V12_OVERFLOW_D20, combatants: units, battlefield: field, field: { tags: ['night'] }, seed: 'intel', traitRegistry: registry });
+  const battle = new SmallBattle({  combatants: units, battlefield: field, field: { tags: ['night'] }, seed: 'intel', traitRegistry: registry });
   battle.start();
   for (const u of battle.combatants) u.pos = positions[u.id];
   battle.turnOrder = units.map((u) => u.id); battle.turnIndex = 0;
@@ -122,7 +122,7 @@ describe('阵营共享敌情记忆', () => {
   });
   it('看不见的来袭留下线索：队友转向受击处附近搜索，而不是照常向前扫视', () => {
     function shot(fired: boolean) {
-      const shooter = unit('shooter', 'enemy', { weaponClass: 'bow', traits: ['night-fighter'] }), runner = unit('runner', 'ally'), victim = unit('victim', 'ally');
+      const shooter = unit('shooter', 'enemy', { weaponClass: 'bow', traits: ['night-fighter'], traitLevels: { 'night-fighter': 10 } }), runner = unit('runner', 'ally'), victim = unit('victim', 'ally');
       shooter.weapon!.range = 8;
       const battle = night([shooter, runner, victim], { shooter: at(6, 3), runner: at(0, 4), victim: at(6, 8) });
       if (fired) battle.attack(shooter.id, victim.id);
@@ -140,7 +140,7 @@ describe('阵营共享敌情记忆', () => {
     // 旧做法按“谁离得近谁负责”分片搜索，后排单位会被分到己方身后与两侧的角落。
     const units = [unit('a', 'ally', { weaponClass: 'rifle' }), unit('b', 'ally'), unit('c', 'ally'), unit('d', 'ally', { weaponClass: 'bow' }), unit('e1', 'enemy'), unit('e2', 'enemy')];
     const field = standardField(7, 13); field.tiles.fill('open');
-    const battle = new SmallBattle({ rules: V12_OVERFLOW_D20, combatants: units, battlefield: field, field: { tags: ['night'] }, seed: 'sweep', traitRegistry: registry });
+    const battle = new SmallBattle({  combatants: units, battlefield: field, field: { tags: ['night'] }, seed: 'sweep', traitRegistry: registry });
     battle.start();
     const start: Record<string, number> = { a: at(3, 12), b: at(3, 10), c: at(0, 10), d: at(1, 12), e1: at(2, 0), e2: at(4, 1) };
     for (const u of battle.combatants) u.pos = start[u.id];
@@ -155,7 +155,7 @@ describe('阵营共享敌情记忆', () => {
   });
   it('藏在暗处时估算落点危险按“走过去会不会被看见”，不会走进火力网再退回来', () => {
     // 夜视哨兵替全队看见两支火枪队；重伤的主角在它们视野外，走近三格内就会被集火。
-    const scout = unit('scout', 'ally', { weaponClass: 'bow', traits: ['night-fighter'] }), hero = unit('hero', 'ally');
+    const scout = unit('scout', 'ally', { weaponClass: 'bow', traits: ['night-fighter'], traitLevels: { 'night-fighter': 10 } }), hero = unit('hero', 'ally');
     const rifles = [unit('r1', 'enemy', { scale: 'company', weaponClass: 'rifle', weaponLevel: 8 }), unit('r2', 'enemy', { scale: 'company', weaponClass: 'rifle', weaponLevel: 8 })];
     const battle = night([hero, scout, ...rifles], { hero: at(3, 8), scout: at(0, 6), r1: at(2, 3), r2: at(4, 3) });
     hero.hp = 120;
@@ -188,7 +188,7 @@ describe('阵营共享敌情记忆', () => {
       const scout = unit('a', 'ally'), guard = unit('e', 'enemy');
       scout.scale = guard.scale = 'company';
       scout.tags.push('zone:右翼', seen ? 'rank:front' : 'rank:reserve'); guard.tags.push('zone:中军', 'rank:front');
-      const battle = new MassBattle({ rules: V2_TW, combatants: [scout, guard], field: { tags: ['night'] }, seed: 'mass-intel', traitRegistry: registry });
+      const battle = new MassBattle({  combatants: [scout, guard], field: { tags: ['night'] }, seed: 'mass-intel', traitRegistry: registry });
       battle.start();
       // 开战时右翼前排在夜视两阵距内；随后退到预备队，离开敌方视野。
       const live = battle.byId('a'); live.tags = live.tags.map((t) => t === 'rank:front' ? 'rank:reserve' : t);

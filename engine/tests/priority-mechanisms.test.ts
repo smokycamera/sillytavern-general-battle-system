@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { generateUnit, SmallBattle, MassBattle, standardField, V4_OVERFLOW_D20, V4_OVERFLOW_TW, V2_D20, V2_TW, compileGenericSkill, compileItem, attachCarriedItems, activeTraitIds, abilityUsabilityReason, grantBarrier, areaTargets, settleZones, smokeBlocks, resolveWeaponClass, gridWeaponRange, anchoredWeapon, parseSkillMechanism, type Combatant, type Ability } from '../src/index.js';
+import { generateUnit, SmallBattle, MassBattle, standardField, MASS_RULES, compileGenericSkill, compileItem, attachCarriedItems, activeTraitIds, abilityUsabilityReason, grantBarrier, areaTargets, settleZones, smokeBlocks, resolveWeaponClass, gridWeaponRange, anchoredWeapon, parseSkillMechanism, type Combatant, type Ability } from '../src/index.js';
 import { applyCombatDamage, applyDamagePlan } from '../src/recovery.js';
 import { resolveAttack, previewAttack } from '../src/damage.js';
 import { standardConditionMap } from '../src/conditions.js';
@@ -16,7 +16,7 @@ function unit(id: string, side: 'ally'|'enemy' = 'ally', company = false) {
 }
 function grid(units: Combatant[]) {
   const field=standardField(7,13);field.tiles.fill('open');
-  const b=new SmallBattle({combatants:units,battlefield:field,rules:V4_OVERFLOW_D20,seed:'priority'});b.start();
+  const b=new SmallBattle({combatants:units,battlefield:field,seed:'priority'});b.start();
   b.turnOrder=units.map(u=>u.id);b.turnIndex=0;units.forEach((u,i)=>u.pos=40+i);return b;
 }
 function learn(u: Combatant, id: string): Ability { const a=compileGenericSkill(id,3,u.id);u.abilities.push(a);(u.preparedAbilityIds??=[]).push(a.id);return a; }
@@ -69,12 +69,12 @@ it('casts ground zones through both battle modes and preserves their remaining s
   for(const mode of ['small','mass']) {
     const a=unit('a','ally',mode==='mass'),e=unit('e','enemy',mode==='mass');
     const ability=learn(a,'generic:buff:zone-smoke');
-    const b=mode==='small'?grid([a,e]):new MassBattle({combatants:[a,e],rules:V4_OVERFLOW_TW,seed:'area-mass'});
+    const b=mode==='small'?grid([a,e]):new MassBattle({combatants:[a,e],seed:'area-mass'});
     if(b instanceof MassBattle)b.start();
     const target=b instanceof SmallBattle?'cell:31':'zone:enemy:中军:front';
     const before=a.resources.SP!;expect(b.useAbility(a.id,ability.id,target)).toMatchObject({ok:true});
     if(b instanceof MassBattle){b.issue({unitId:e.id,type:'hold'});b.resolveRound();}
-    expect(a.resources.SP).toBe(before-3);expect(a.battleZones).toHaveLength(1);
+    expect(a.resources.SP).toBeCloseTo(before - 3 + (b instanceof MassBattle ? .72 : 0));expect(a.battleZones).toHaveLength(1);
     const snapshot=JSON.parse(JSON.stringify(b.toSnapshot()));
     const restored=b instanceof SmallBattle?SmallBattle.fromSnapshot(snapshot):MassBattle.fromSnapshot(snapshot);
     expect(restored.byId(a.id).battleZones).toEqual(a.battleZones);expect(restored.byId(a.id).resources.SP).toBe(a.resources.SP);
@@ -94,7 +94,7 @@ it('line, cone, ring and chain select different targets with bounded, determinis
   const a=unit('a'),p=unit('p','enemy'),inline=unit('inline','enemy'),wide=unit('wide','enemy');const b=grid([a,p,inline,wide]);
   a.pos=52;p.pos=31;inline.pos=38;wide.pos=32;
   const select=(shape:NonNullable<Ability['area']>['shape'])=>areaTargets(b.observationContext(),a,p,{...compileGenericSkill('generic:magic-area',3,'a'),area:{shape,radius:2,maxTargets:3}},()=>true).map(u=>u.id);
-  expect(select('line')).toEqual(['p','inline']);expect(select('cone')).toContain('wide');expect(select('ring')).not.toContain('p');expect(select('chain')).toHaveLength(3);
+  expect(select('line')).toEqual(['p','inline']);expect(select('cone')).toContain('wide');expect(select('ring')).toContain('p');expect(select('chain')).toHaveLength(3);
 });
 it('keeps the existing weapon classes plus the three user-approved additions and accepts broad names without extra required fields',()=>{
   for(const [name,id] of [['狙击枪','heavy-rifle'],['机枪','rifle'],['冲锋枪','rifle'],['霰弹枪','shotgun'],['匕首','dagger'],['投掷武器','throwing'],['枪械','rifle'],['法器','magic']])expect(resolveWeaponClass(name!)).toBe(id);
@@ -117,7 +117,7 @@ it('stun, root, silence and disarm are real control effects, accept simple Chine
     for(const succeeds of [true,false]) {
       const a=unit('a'),e=unit('e','enemy'),spell=learn(a,'generic:debuff:'+id);
       const field=standardField();field.tiles.fill('open');
-      const b=new SmallBattle({combatants:[a,e],battlefield:field,rules:V2_D20,rng:{seed:'control',next:()=>.5,d:n=>n===20?(succeeds?1:20):n}});b.start();b.turnOrder=['a','e'];b.turnIndex=0;a.pos=38;e.pos=31;
+      const b=new SmallBattle({combatants:[a,e],battlefield:field,rng:{seed:'control',next:()=>.5,d:n=>n===20?(succeeds?1:20):n}});b.start();b.turnOrder=['a','e'];b.turnIndex=0;a.pos=38;e.pos=31;
       expect(b.useAbility(a.id,spell.id,e.id).ok).toBe(true);
       expect(e.conditions.some(c=>c.id===({stun:'stunned',root:'restrained',silence:'silenced',disarm:'disarmed'} as Record<string,string>)[id!])).toBe(succeeds);
       if(succeeds&&id==='root')expect(b.movementLeft(e.id)).toBe(0);
@@ -130,7 +130,7 @@ it('stun, root, silence and disarm are real control effects, accept simple Chine
 
 it('a heavy hit spends the barrier before the health cap, including a shield granted after an attack was planned',()=>{
   const a=unit('a'),e=unit('e','enemy');a.level=1;a.weapon={id:'test',name:'测试重击',customized:true,baseDice:'1d2+199',channel:'kinetic',penetration:100};
-  const rules={...V4_OVERFLOW_TW,tw:{...V4_OVERFLOW_TW.tw,min:1,max:1}};
+  const rules={...MASS_RULES,tw:{...MASS_RULES.tw,min:1,max:1}};
   const result=resolveAttack({attacker:a,defender:structuredClone(e),rules,conditionDefs:standardConditionMap(),rng:{seed:'fixed',next:()=>0,d:()=>1}});
   expect(result.finalDamage).toBe(100);expect(result.damagePlans![0]!.incomingDirect).toBe(200);
   grantBarrier(e,30,2);const loss=applyDamagePlan(e,JSON.parse(JSON.stringify(result.damagePlans![0])));
@@ -139,13 +139,13 @@ it('a heavy hit spends the barrier before the health cap, including a shield gra
 
 it('multi-shot previews spend one shared barrier, stay deterministic and leave the combatants untouched',()=>{
   const a=unit('a'),e=unit('e','enemy');a.level=1;a.weapon={id:'test',name:'测试连射',customized:true,baseDice:'1d2+9',channel:'kinetic',penetration:100,attacks:3};grantBarrier(e,15,3);
-  const before=JSON.stringify([a,e]),opts={attacker:a,defender:e,rules:{...V4_OVERFLOW_TW,tw:{...V4_OVERFLOW_TW.tw,min:1,max:1}},conditionDefs:standardConditionMap()};
+  const before=JSON.stringify([a,e]),opts={attacker:a,defender:e,rules:{...MASS_RULES,tw:{...MASS_RULES.tw,min:1,max:1}},conditionDefs:standardConditionMap()};
   expect(previewAttack(opts)).toMatchObject({damageChance:1,exact:false});expect(previewAttack(opts).expectedDamage).toBeGreaterThanOrEqual(15);expect(previewAttack(opts).expectedDamage).toBeLessThanOrEqual(18);
   expect(previewAttack(opts)).toEqual(previewAttack(opts));expect(JSON.stringify([a,e])).toBe(before);
 });
 
 it('mass combat refuses orders from stunned units and corrupted new effect state cannot pass save validation',()=>{
-  const a=unit('a','ally',true),e=unit('e','enemy',true);const b=new MassBattle({combatants:[a,e],rules:V4_OVERFLOW_TW,seed:'control-mass'});b.start();a.conditions.push({id:'stunned',dur:2});
+  const a=unit('a','ally',true),e=unit('e','enemy',true);const b=new MassBattle({combatants:[a,e],seed:'control-mass'});b.start();a.conditions.push({id:'stunned',dur:2});
   expect(b.orderPreview({unitId:a.id,type:'charge',targetId:e.id}).reason).toContain('无法行动');
   for(const patch of [{barrier:{remaining:'10',duration:2}},{battleZones:{}},{accessories:{extra:{}}},{abilities:[{id:'bad',name:'坏配件能力',equipmentSourceId:'missing',effects:[]}]}])expect(()=>combatantFromUnknown({...unit('valid'),...patch})).toThrow();
 });
@@ -155,7 +155,7 @@ it('equipped barrier abilities execute and keep spent uses after restoring eithe
     const a=unit('a','ally',mode==='mass'),e=unit('e','enemy',mode==='mass');
     const item=compileItem({kind:'item',form:'charged',power:3,active:'generic:buff:barrier'},{id:'charm',seed:'charm'});if(item.kind!=='item')throw Error('fixture');
     a.gear=[gearItem('charm','屏障护符',item.value)];syncGearAbilities(a);const ability=a.abilities.find(s=>s.equipmentSourceId==='charm')!;
-    const b=mode==='small'?grid([a,e]):new MassBattle({combatants:[a,e],rules:V4_OVERFLOW_TW,seed:'shield-mass'});if(b instanceof MassBattle)b.start();
+    const b=mode==='small'?grid([a,e]):new MassBattle({combatants:[a,e],seed:'shield-mass'});if(b instanceof MassBattle)b.start();
     const before=a.resources.SP!;expect(b.useAbility(a.id,ability.id,a.id).ok).toBe(true);
     if(b instanceof MassBattle){b.issue({unitId:e.id,type:'hold'});b.resolveRound();}
     expect(a.barrier?.remaining).toBe(26);expect(a.resources.SP).toBe(before);expect(a.abilityState.find(s=>s.abilityId==='uses:'+ability.id)?.used).toBe(1);
@@ -166,7 +166,7 @@ it('equipped barrier abilities execute and keep spent uses after restoring eithe
 
 it('mass fire damages units in its area and does not strike them again on a mid-round restore',()=>{
   const a=unit('a','ally',true),e=unit('e','enemy',true),spell=learn(a,'generic:magic-area:zone-fire');
-  const b=new MassBattle({combatants:[a,e],rules:V4_OVERFLOW_TW,seed:'fire-mass'});b.start();
+  const b=new MassBattle({combatants:[a,e],seed:'fire-mass'});b.start();
   expect(b.useAbility(a.id,spell.id,'zone:enemy:中军:front').ok).toBe(true);b.issue({unitId:e.id,type:'hold'});b.resolveRound();
   expect(b.log.some(entry=>entry.text.includes('燃烧区域'))).toBe(true);
   const saved=JSON.parse(JSON.stringify(b.toSnapshot()));const restored=MassBattle.fromSnapshot(saved);const before=JSON.stringify(restored.byId(e.id).formation);
@@ -175,7 +175,7 @@ it('mass fire damages units in its area and does not strike them again on a mid-
 
 it('enemy trap positions stay hidden and night vision limits the display of distant persistent areas',()=>{
   const a=unit('a','ally',true),e=unit('e','enemy',true);a.formationPosition='ally:中军:reserve';e.formationPosition='enemy:中军:reserve';
-  const b=new MassBattle({combatants:[a,e],rules:V4_OVERFLOW_TW,seed:'zone-visibility',field:{tags:['night']}});b.start();
+  const b=new MassBattle({combatants:[a,e],seed:'zone-visibility',field:{tags:['night']}});b.start();
   placeZone(b.observationContext(),e,e,{op:'zone',kind:'fire',power:3,dur:3,radius:1},1,'fire');
   expect(visibleBattleZones(b.observationContext(),'ally')).toHaveLength(0);
   const day={...b.observationContext(),fieldTags:[]};expect(visibleBattleZones(day,'ally')).toHaveLength(1);

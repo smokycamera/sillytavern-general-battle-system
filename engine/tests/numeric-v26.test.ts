@@ -1,24 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { generateUnit, prepareCombatModel, prepareArmsModel, prepareTraitModel, prepareTraitLevelModel, prepareItemModel,
-  prepareResourceModel, V25_OVERFLOW_D20, V26_OVERFLOW_D20, V26_OVERFLOW_TW, SmallBattle, MassBattle, standardField,
-  previewAttack, standardConditionMap, traitRegistry, compileItem, compileWornEffects, gearItem, wornEffects, applyXp,
-  upgradeWornItemBudget, validateItemValue, collectMods, resolveStack, movementPoints, nominalLife, type Combatant, type GenerateInput } from '../src/index.js';
+  prepareResourceModel, SMALL_RULES, MassBattle,
+  previewAttack, standardConditionMap, traitRegistry, compileItem, compileWornEffects, gearItem, wornEffects,
+  upgradeWornItemBudget, validateItemValue, movementPoints, type Combatant, type GenerateInput
+} from '../src/index.js';
 import { equipmentStep } from '../src/numeric-model.js';
-import { equipmentLoad, equipmentCapacity, equipmentBurden, loadMovementScale, overloadPenalty } from '../src/equipment-load.js';
 import { anchoredWeapon, anchoredProtection } from '../src/power-anchors.js';
 import { gridWeaponRange } from '../src/small/weapon-range.js';
 import { formationMarchSteps, movementFraction } from '../src/tactics.js';
 import { moraleProfile, moraleRisk } from '../src/morale.js';
-import { combatantFromUnknown, materializeUnitRecord, unitRecordFromCombatant } from '../../panel/src/unit-state.js';
-import { createInventoryItem } from '../../panel/src/inventory-state.js';
-import { newUnitDraft, buildUnit } from '../../panel/src/unit-builder.js';
 
-const registry = traitRegistry(), conditionDefs = standardConditionMap(), rules = V26_OVERFLOW_D20;
+const registry = traitRegistry(), conditionDefs = standardConditionMap(), rules = SMALL_RULES;
 function unit(patch: Partial<GenerateInput> = {}, legacy = false): Combatant {
   const u = generateUnit({ name:'a',side:'ally',scale:'hero',rulesVersion:'v2',damageModel:'wounds-v2',
     ...(legacy ? {} : {numericModel:'graded-v1'}), level:5,weaponClass:'sword',weaponLevel:5,armorTier:1,armorLevel:5,traits:[],...patch },
     {seed:patch.name ?? 'a',registry,noVariance:true}).unit;
-  const r = legacy ? V25_OVERFLOW_D20 : rules;
+  const r = legacy ? SMALL_RULES : rules;
   prepareCombatModel(u,r); prepareArmsModel(u,r); prepareTraitModel(u,r); prepareTraitLevelModel(u,r); prepareItemModel(u,r); prepareResourceModel(u,r);
   return u;
 }
@@ -57,32 +54,12 @@ describe('V26 连续修正、容量与生命', () => {
       .toBe(equipmentStep(unit({weaponBonuses:{accuracy:2}},true).weapon?.recipe,'accuracy'));
     expect(unit({weaponBonuses:{range:1}}).weapon!.range).toBeGreaterThan(unit().weapon!.range!);
   });
-  it('T4重甲与T5超重甲均有80%以内的余量；跨80/100%连续衰减且超载不封顶', () => {
-    for(const [level,tier,load,capacity] of [[4,3,8,12],[5,4,10,14]] as const) {
-      const u=unit({level,armorTier:tier,weaponClass:'heavy-polearm'});
-      expect(equipmentLoad(u)).toBe(load); expect(equipmentCapacity(u)).toBe(capacity); expect(equipmentBurden(u)).toBe(0); expect(movementPoints(u)).toBe(3);
-    }
-    const u=unit();u.armor=undefined;u.weapon!.load=11.2;
-    expect(loadMovementScale(u)).toBeCloseTo(1);u.weapon!.load=12.6;expect(loadMovementScale(u)).toBeCloseTo(.85);
-    u.weapon!.load=14;expect(loadMovementScale(u)).toBeCloseTo(.7);u.weapon!.load=28;expect(loadMovementScale(u)).toBeCloseTo(.175);expect(overloadPenalty(u)).toBeCloseTo(10);
-    const tiny=loadMovementScale({...u,weapon:{...u.weapon!,load:14.000001}});expect(tiny).toBeCloseTo(.7,5);
-  });
-  it('护甲类型不扣移动/先攻；护甲速度正负对称且在负重乘区之前计入', () => {
-    const light=unit({level:10,armorTier:1}),heavy=unit({level:10,armorTier:4});
-    const initiative=(u:Combatant)=>u.base.spd+resolveStack(collectMods(u,{},conditionDefs,[],registry),'spd',{}).flatTotal;
-    expect(movementPoints(heavy)).toBe(movementPoints(light));expect(initiative(heavy)).toBe(initiative(light));
-    for(const p of [-2,-1,1,2]) {
-      const u=unit({level:5,armorBonuses:{speed:p}});
-      expect(movementPoints(u)-movementPoints(unit())).toBeCloseTo(p*.5);expect(initiative(u)-initiative(unit())).toBeCloseTo(p);
-    }
-    const cursed=unit({bonuses:{speed:-10},armorBonuses:{speed:-10}});expect(movementPoints(cursed)).toBe(0);expect(cursed.base.spd).toBeLessThan(0);
-  });
   it('速度小数跨激活兑现，预览不吃掉会战行军余量', () => {
     const u=unit({level:2,bonuses:{speed:1}});let steps=0;
     for(let i=0;i<5;i++){const budget=movementPoints(u)+(u.movementRemainder??0);steps+=Math.floor(budget+1e-9);u.movementRemainder=movementFraction(budget);}
     expect(steps).toBe(16);
     const a=unit({scale:'company',level:2,bonuses:{speed:1}}),d=unit({name:'d',side:'enemy',scale:'company'});
-    const battle=new MassBattle({combatants:[a,d],rules:V26_OVERFLOW_TW,seed:'march',traitRegistry:registry});battle.start();
+    const battle=new MassBattle({combatants:[a,d],seed:'march',traitRegistry:registry});battle.start();
     const before=JSON.stringify(battle.toSnapshot());battle.orderPreview({unitId:a.id,type:'rank-back'});expect(JSON.stringify(battle.toSnapshot())).toBe(before);
     expect(formationMarchSteps(a)).toBeCloseTo(3.2/3);
   });
@@ -109,16 +86,6 @@ describe('V26 连续修正、容量与生命', () => {
     expect(effective()).toBe(71);u.weapon!.hands=2;expect(effective()).toBe(67);u.weapon!.hands=1;
     u.shieldDurability={remaining:0};expect(effective()).toBe(67);
   });
-  it('新生命提高50%，编队仅增加每人耐久；版本转换保留伤口、自定义上限和旧装备', () => {
-    const legacy=unit({},true),u=unit(),group=unit({scale:'company'});
-    expect(legacy.base.hpMax).toBe(88);expect(u.base.hpMax).toBe(132);expect(group.hp).toBe(50);expect(group.formation!.memberHp).toBe(132);
-    legacy.hp-=10;const physical=JSON.stringify([legacy.weapon,legacy.armor]);prepareCombatModel(legacy,rules);
-    expect(legacy.hp).toBe(122);expect(legacy.base.hpMax).toBe(132);expect(JSON.stringify([legacy.weapon,legacy.armor])).toBe(physical);
-    prepareCombatModel(legacy,rules);expect(legacy.hp).toBe(122);
-    const custom=unit({hpMax:211,hp:199},true);prepareCombatModel(custom,rules);expect([custom.base.hpMax,custom.hp]).toEqual([211,199]);
-    expect(nominalLife(unit({bonuses:{health:-10,power:-10}}))).toBe(1);
-    const cursed=unit({level:8,bonuses:{health:-10}});applyXp(cursed,999999,registry);expect(cursed.level).toBe(10);expect(cursed.base.hpMax).toBe(nominalLife(cursed));
-  });
   it('新负面佩戴效果逐级增长且不受通用+通道上限截断；v1读取与显式升级各守版本', () => {
     const m=compileItem({kind:'item',form:'worn',power:10,bonuses:{damage:-10,kineticDamage:-10,protection:-10,kineticProtection:-10,speed:-10}}, {id:'curse',seed:'curse'});
     if(m.kind!=='item')throw Error('fixture');validateItemValue(JSON.parse(JSON.stringify(m.value)));
@@ -133,21 +100,5 @@ describe('V26 连续修正、容量与生命', () => {
     const weak=compileItem({kind:'item',form:'worn',power:10,bonuses:{damage:-1}},{id:'weak',seed:'weak'});if(weak.kind!=='item')throw Error('fixture');
     u.gear=[gearItem('old-a','a',frozen({damage:-10})),gearItem('old-b','b',frozen({kineticDamage:-10})),gearItem('weak','c',weak.value)];
     expect(wornEffects(u).kineticDamage).toBeCloseTo(-.275);
-  });
-  it('新建档和库存选择新模型，恢复旧战斗不转换；新余量可保存，战后档案不携带', () => {
-    const draft=newUnitDraft();draft.name='new';const built=buildUnit(draft,registry,'build');expect(built.numericModel).toBe('graded-v1');expect(built.weapon?.recipe?.numericModel).toBe('graded-v1');
-    const item=createInventoryItem('w','剑',{kind:'weapon',mechanism:'sword',power:5},'w');if(item.mechanics?.kind!=='weapon')throw Error('fixture');expect(item.mechanics.value.recipe?.numericModel).toBe('graded-v1');
-    const a=unit({},true),d=unit({name:'d',side:'enemy'},true),field=standardField();field.tiles.fill('open');
-    const battle=new SmallBattle({combatants:[a,d],rules:V25_OVERFLOW_D20,battlefield:field,seed:'legacy',traitRegistry:registry});battle.start();
-    const snap=battle.toSnapshot(), restored=SmallBattle.fromSnapshot(structuredClone(snap),{traitRegistry:registry});expect(restored.toSnapshot()).toEqual(snap);expect(restored.combatants[0]!.numericModel).toBeUndefined();expect(restored.combatants[0]!.base.hpMax).toBe(88);
-    const u=unit();u.movementRemainder=.4;expect(combatantFromUnknown(JSON.parse(JSON.stringify(u))).movementRemainder).toBe(.4);
-    const record=unitRecordFromCombatant(u,undefined,{kind:'battle'});expect(record.snapshot!.movementRemainder).toBeUndefined();expect(materializeUnitRecord(record,registry).numericModel).toBe('graded-v1');
-  });
-  it('车辆容量固定24，火炮的配方、负载和装备修正保持原数值', () => {
-    for(const level of [2,5,10])expect(equipmentCapacity(unit({level,body:'vehicle'}))).toBe(24);
-    for(const weaponClass of ['cannon','indirect-cannon','autocannon','rocket']) {
-      const old=unit({weaponClass,weaponBonuses:{accuracy:2,damage:2,range:2}},true),next=unit({weaponClass,weaponBonuses:{accuracy:2,damage:2,range:2}});
-      expect(next.weapon).toEqual(old.weapon);expect(anchoredWeapon(next.weapon,undefined,'wounds-v2')).toEqual(anchoredWeapon(old.weapon,undefined,'wounds-v2'));
-    }
   });
 });

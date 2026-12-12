@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { generatedField } from '../src/small/field-generator.js';
 import { deployOnGrid, neighbors, validateField, terrainName, type BattlefieldSpec } from '../src/small/spatial.js';
-import { generateUnit, SmallBattle, V7_OVERFLOW_D20, type Combatant } from '../src/index.js';
+import { generateUnit, SmallBattle, type Combatant } from '../src/index.js';
 
 const sizes = [[7, 13], [7, 11], [7, 9], [5, 7]] as const;
 const environments = ['plains', 'forest', 'mountain', 'urban', 'siege'];
@@ -106,7 +106,7 @@ describe('非对称环境地图生成', () => {
       const before = structuredClone(roster);
       for (let n = 0; n < 8; n++) {
         const field = generatedField('roster-' + n, 5, 7, ['urban'], { roster });
-        const battle = new SmallBattle({ rules: V7_OVERFLOW_D20, combatants: structuredClone(roster), battlefield: field, seed: 'deploy' });
+        const battle = new SmallBattle({  combatants: structuredClone(roster), battlefield: field, seed: 'deploy' });
         expect(() => battle.start()).not.toThrow();
         expect(battle.combatants.find(u => u.id === 'enemy0')!.pos).toBe(7);
         const restored = SmallBattle.fromSnapshot(structuredClone(battle.toSnapshot()));

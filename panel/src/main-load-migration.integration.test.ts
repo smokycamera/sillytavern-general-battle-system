@@ -1,17 +1,17 @@
 // @vitest-environment happy-dom
 import { afterEach, expect, it, vi } from 'vitest';
 import { nativeFixture } from '../../runtime/tests/native-fixture.js';
-import { generateUnit, SmallBattle, V25_OVERFLOW_D20 } from '../../engine/src/index.js';
+import { generateUnit, SmallBattle, SMALL_RULES } from '../../engine/src/index.js';
 import { unitRecordFromCombatant } from './unit-state.js';
 import { prepareInventoryState } from './inventory-state.js';
 vi.mock('./panel-runtime.js', async () => import('../../extension/src/panel-runtime.js'));
 afterEach(() => { window.dispatchEvent(new Event('pagehide')); vi.unstubAllGlobals(); });
 
-it('旧战斗在界面结算后更新负载，连续保存和收兵不写回旧投影', async () => {
+it('当前战斗在界面结算后保留负载，连续保存和收兵不写回旧投影', async () => {
   const f = nativeFixture();
   try {
     const units = (['ally', 'enemy'] as const).map(side => generateUnit({ name: side, side, scale: 'company', level: 4, rulesVersion: 'v2', damageModel: 'wounds-v2', traits: [], weaponClass: 'cannon', armorTier: 3 }, { seed: 'ui-load-' + side }).unit);
-    const battle = new SmallBattle({ combatants: units, seed: 'ui-old-load', rules: V25_OVERFLOW_D20 }); battle.start();
+    const battle = new SmallBattle({ combatants: units, seed: 'ui-old-load', rules: SMALL_RULES }); battle.start();
     await f.store.load();
     await f.store.commit(0, () => prepareInventoryState({ schemaVersion: 2, factRevision: 1, storage: units.map(u => unitRecordFromCombatant(u)), rosterIds: units.map(u => u.id), battle: { kind: 'small', snap: battle.toSnapshot() }, autoTurn: false, autoSettleXp: true }));
     await f.service.start(); localStorage.clear();
@@ -23,7 +23,7 @@ it('旧战斗在界面结算后更新负载，连续保存和收兵不写回旧�
     expect(f.service.snapshot().storage![0]!.snapshot!.weapon!.load).toBe(6);
     document.querySelector<HTMLButtonElement>('[data-action="workspace-tab"][data-tab="battle"]')!.click();
     await vi.waitFor(() => expect(document.body.getAttribute('aria-busy')).not.toBe('true'));
-    expect(document.body.textContent).toContain('旧版战斗模式已停用');
+    expect(document.body.textContent).not.toContain('旧版战斗模式已停用');
     expect(document.querySelector('[data-action="small-attack"]')).toBeNull();
     expect(f.service.snapshot().battle!.snap.rulesId).toBe(battle.rules.id);
     const writes = vi.spyOn(f.service, 'persistPanel');

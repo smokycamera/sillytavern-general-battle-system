@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { SmallBattle, MassBattle, V11_OVERFLOW_D20, V2_TW, generateUnit, standardField, createStructure, damageStructure, grantBarrier, placeZone, grantTraitSource,
-  type Ability, type BattleLogEntry, type Combatant } from '../src/index.js';
+import { SmallBattle, MassBattle, SMALL_RULES, generateUnit, standardField, createStructure, damageStructure, grantBarrier, placeZone, grantTraitSource,
+  type Ability, type BattleLogEntry, type Combatant
+} from '../src/index.js';
 import { compactEvents, fieldFacts, roundDigest, smallStateSummary } from '../src/inject/format.js';
 import { prepareCondition } from '../src/skill-effects.js';
 import { STRUCTURE_NAMES } from '../src/small/layers.js';
@@ -14,7 +15,7 @@ function scene(thirdParty = false) {
   };
   const a = make('甲', 'ally'), e = make('乙', 'enemy');
   const field = standardField(); field.tiles.fill('open'); field.layerVersion = 1; field.structures = field.tiles.map(() => null); field.overlays = {}; field.landmarks = [];
-  const b = new SmallBattle({ combatants: [a, e, ...(thirdParty ? [make('丙', 'neutral')] : [])], battlefield: field, rules: V11_OVERFLOW_D20, seed: 'report-completeness' });
+  const b = new SmallBattle({ combatants: [a, e, ...(thirdParty ? [make('丙', 'neutral')] : [])], battlefield: field, rules: SMALL_RULES, seed: 'report-completeness' });
   b.start(); b.turnOrder = b.combatants.map(u => u.id); b.turnIndex = 0; a.pos = 31; e.pos = 24;
   return { b, a, e, field: b.battlefield! };
 }
@@ -102,7 +103,7 @@ describe('逐轮战报保留已结算的关键事实', () => {
 
   it.each(['small', 'mass'] as const)('%s状态、临时能力、屏障和区域消失时记录一次，状态摘要不列时长', mode => {
     const { b: small, a, e } = scene();
-    const b = mode === 'small' ? small : new MassBattle({ combatants: [a, e], rules: V2_TW, formationSlots: 3, seed: 'report-expiry' });
+    const b = mode === 'small' ? small : new MassBattle({ combatants: [a, e],  formationSlots: 3, seed: 'report-expiry' });
     if (b instanceof MassBattle) b.start();
     a.conditions.push({ id: 'empowered', dur: 1 }); grantBarrier(a, 30, 1);
     grantTraitSource(a, { id: 'temporary', name: '临时再生', kind: 'blessing', traitIds: ['regen'], duration: { kind: 'rounds', count: 1 } });

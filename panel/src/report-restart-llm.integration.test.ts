@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, expect, it, vi } from 'vitest';
 import { nativeFixture } from '../../runtime/tests/native-fixture.js';
-import { generateUnit, SmallBattle, standardField, V29_OVERFLOW_D20 } from '../../engine/src/index.js';
+import { generateUnit, SmallBattle, standardField } from '../../engine/src/index.js';
 import { unitRecordFromCombatant } from './unit-state.js';
 import { captureBattleArchive, captureBattleStart, stampNewBattleReports } from './report-history.js';
 import { LLM_SETTINGS_KEY } from './llm-settings.js';
@@ -17,7 +17,7 @@ it('restarts archived LLM battles through the UI, resumes command, and prepares 
     unit.id='u'+i;return unit;
   });
   const field=standardField(7,13);field.tiles.fill('open');
-  const battle=new SmallBattle({combatants:units,battlefield:field,rules:V29_OVERFLOW_D20,seed:'original'});
+  const battle=new SmallBattle({combatants:units,battlefield:field,seed:'original'});
   battle.start();battle.turnOrder=['u0','u1'];battle.turnIndex=0;battle.combatants.forEach((u,i)=>u.pos=35+i*4);
   const context={mode:'small',field:'plains',lighting:'day',mapLayout:'standard',enemy:{ability:'normal',source:'manual',style:{}},messageKey:'',detail:'',
     llmCommanders:{enemy:{battleSeed:battle.seed,side:'enemy',brief:{name:'原指挥官',persona:'谨慎',mission:'守住阵地',known:[]},memory:{plan:'开局计划',notes:['开局笔记'],terrain:[]}}}} as unknown as LlmEncounterContext;

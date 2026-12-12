@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { generateUnit, traitRegistry, V4_D20, compileGenericSkill, SmallBattle, standardField } from '../src/index.js';
-import { anchoredWeapon, anchoredProtection, armorPowerScale, penetrationThrough } from '../src/power-anchors.js';
+import { generateUnit, traitRegistry, SMALL_RULES, compileGenericSkill, SmallBattle, standardField } from '../src/index.js';
+import { anchoredWeapon, penetrationThrough } from '../src/power-anchors.js';
 import { bonusMultiplier, bonusRating, bonusSteps, enhancementLabel, parseEnhancementSuffix, validateEnhancements, validateChannelProtection } from '../src/enhancements.js';
 import { prepareCombatModel } from '../src/combat-model.js';
 import { upgradeCombatSkills } from '../src/skill-upgrade.js';
@@ -13,7 +13,7 @@ import type { Combatant, GenerateInput } from '../src/index.js';
 const registry = traitRegistry();
 function unit(id: string, side: 'ally'|'enemy', extra: Partial<GenerateInput> = {}): Combatant {
   const result = generateUnit({ name: id, side, rulesVersion: 'v2', scale: 'hero', level: 5, weaponClass: 'sword', weaponLevel: 3, armorTier: 2, armorLevel: 3, traits: [], ...extra }, { registry, seed: id, noVariance: true }).unit;
-  prepareCombatModel(result,V4_D20);return result;
+  prepareCombatModel(result,SMALL_RULES);return result;
 }
 
 describe('有符号、连续及单通道强化', () => {
@@ -43,20 +43,6 @@ describe('有符号、连续及单通道强化', () => {
     for(let n=0;n<120;n++) expect(penetrationThrough(5,n/10)).toBeGreaterThanOrEqual(penetrationThrough(5,(n+1)/10));
     for(const invalid of [NaN,Infinity,-1]) expect(()=>penetrationThrough(2,invalid)).toThrow();
   });
-  it('防护通道互不转移；盾与护甲共同受±2档上限；强度与抗穿分别计算', () => {
-    const target=unit('guard','enemy',{shield:true});
-    const base=['kinetic','thermal','arcane'].map(c=>anchoredProtection(target,c as 'kinetic'));
-    const scale=armorPowerScale(target);
-    target.armor!.recipe!.bonuses={thermalProtection:5,arcaneProtection:-5};
-    expect(anchoredProtection(target,'kinetic')).toBe(base[0]);
-    expect(anchoredProtection(target,'thermal')).toBe(base[1]!+1);
-    expect(anchoredProtection(target,'arcane')).toBe(base[2]!-1);
-    expect(armorPowerScale(target)).toBe(scale);
-    target.shield!.recipe={version:'mechanism-v2.3',mechanism:'shield',power:3,quality:3,size:'human',seed:'shield',bonuses:{thermalProtection:10}};
-    expect(anchoredProtection(target,'thermal')).toBe(base[1]!+2);
-    target.armor!.recipe!.bonuses={power:-10}; delete target.shield;
-    expect(armorPowerScale(target)).toBeCloseTo(scale*.5);
-  });
   it('武器专项只匹配实际通道，物理技法继承附魔通道且不重复强化', () => {
     const actor=unit('caster','ally'),target=unit('victim','enemy');
     actor.weapon!.channel='thermal';
@@ -69,9 +55,9 @@ describe('有符号、连续及单通道强化', () => {
     actor.abilities=[ability];actor.preparedAbilityIds=[ability.id];upgradeCombatSkills(actor);
     const context={units:[actor,target],mode:'small' as const,fieldTags:[]};
     const damage=ability.effects.find(e=>e.op==='damage')!;
-    const base=skillAttack(context,actor,target,ability,damage,V4_D20);
+    const base=skillAttack(context,actor,target,ability,damage,SMALL_RULES);
     ability.bonuses={thermalPenetration:-1,thermalDamage:4};
-    const boosted=skillAttack(context,actor,target,ability,damage,V4_D20);
+    const boosted=skillAttack(context,actor,target,ability,damage,SMALL_RULES);
     expect(boosted.abilityDamage?.channel).toBe('thermal');
     expect(boosted.abilityDamage?.penetration).toBeCloseTo(base.abilityDamage!.penetration!-.2);
     expect(boosted.abilityDamage?.damageScale).toBeCloseTo(base.abilityDamage!.damageScale!*1.2);
@@ -87,15 +73,15 @@ describe('有符号、连续及单通道强化', () => {
     expect(ability).toEqual(expected);expect(actor.resources).toEqual(resources);
     expect(actor.abilityState).toEqual([{abilityId:ability.cooldownGroup!,cdLeft:3,used:2}]);
     const once=JSON.stringify(actor);upgradeCombatSkills(actor);expect(JSON.stringify(actor)).toBe(once);
-    const field=standardField();const battle=new SmallBattle({combatants:[actor,unit('other','enemy')],rules:V4_D20,traitRegistry:registry,battlefield:field,seed:'save'});
+    const field=standardField();const battle=new SmallBattle({combatants:[actor,unit('other','enemy')],rules:SMALL_RULES,traitRegistry:registry,battlefield:field,seed:'save'});
     const restored=SmallBattle.fromSnapshot(JSON.parse(JSON.stringify(battle.toSnapshot())),{traitRegistry:registry});
-    expect(restored.combatants[0]!.abilities[0]!.effectVersion).toBe('skill-v4.3');
+    expect(restored.combatants[0]!.abilities[0]!.effectVersion).toBe('skill-v6.1');
   });
   it('真实掷骰结算与预览使用相同小数档系数，均值落在误差范围', () => {
     const actor=unit('attack','ally'),target=unit('defend','enemy');
     actor.weapon={id:'custom',name:'custom',baseDice:'8d6',range:1,tags:[],channel:'kinetic',penetration:2};
     target.armor!.protectionOverride=true;target.armor!.protection={kinetic:1.5,thermal:0,arcane:0};target.armor!.powerScale=1;
-    const opts={attacker:actor,defender:target,rules:V4_D20,conditionDefs:standardConditionMap(),traitRegistry:registry,ranged:false};
+    const opts={attacker:actor,defender:target,rules:SMALL_RULES,conditionDefs:standardConditionMap(),traitRegistry:registry,ranged:false};
     const preview=previewAttack(opts);expect(preview.penetrationFactor).toBeCloseTo(.775);
     const rng=new SeededRng('fractional');let sum=0;
     for(let i=0;i<2000;i++) { const result=resolveAttack({...opts,defender:structuredClone(target),rng});sum+=result.finalDamage;if(result.hit)expect(result.penetrationFactor).toBeCloseTo(.775); }

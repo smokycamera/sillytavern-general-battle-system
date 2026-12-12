@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { SmallBattle, MassBattle, V2_D20, V2_TW, generateUnit, standardField, traitRegistry } from '../../engine/src/index.js';
+import { SmallBattle, MassBattle, SMALL_RULES, MASS_RULES, generateUnit, standardField, traitRegistry } from '../../engine/src/index.js';
 import { applySettlementPrompt } from './prompt-settings.js';
 import { renderTacticalBattle } from './tactical-view.js';
 const registry = traitRegistry();
@@ -11,7 +11,7 @@ function units() {
 }
 function small() {
   const field = standardField(); field.tiles.fill('open');
-  const b = new SmallBattle({ combatants: units(), battlefield: field, rules: V2_D20, seed: 'priority', traitRegistry: registry });
+  const b = new SmallBattle({ combatants: units(), battlefield: field, rules: SMALL_RULES, seed: 'priority', traitRegistry: registry });
   b.start(); b.turnOrder = ['ally', 'enemy']; b.turnIndex = 0;
   b.byId('ally').pos = 31; b.byId('enemy').pos = 17; return b;
 }
@@ -33,13 +33,13 @@ it('停战和投降保存真实伤亡与结束结果，两种战场重开后保�
   const b = small(), hp = b.byId('enemy').hp;
   b.finishBattle('ceasefire'); expect(b.winner()).toBe('draw'); expect(b.byId('enemy').hp).toBe(hp);
   expect(SmallBattle.fromSnapshot(b.toSnapshot(), { traitRegistry: registry }).winner()).toBe('draw');
-  const m = new MassBattle({ combatants: units(), rules: V2_TW, seed: 'surrender', traitRegistry: registry });
+  const m = new MassBattle({ combatants: units(), rules: MASS_RULES, seed: 'surrender', traitRegistry: registry });
   m.start(); m.finishBattle('surrender'); expect(m.winner()).toBe('enemy');
   expect(MassBattle.fromSnapshot(m.toSnapshot(), { traitRegistry: registry }).winner()).toBe('enemy');
   expect(m.combatants.every((u) => u.hp > 0 && u.status !== 'dead')).toBe(true);
 });
 it('军团允许射击溃退目标', () => {
-  const m = new MassBattle({ combatants: units(), rules: V2_TW, seed: 'pursuit', traitRegistry: registry });
+  const m = new MassBattle({ combatants: units(), rules: MASS_RULES, seed: 'pursuit', traitRegistry: registry });
   m.start(); m.byId('enemy').status = 'routing';
   expect(m.orderPreview({ unitId: 'ally', type: 'volley', targetId: 'enemy' }).reason).toBeUndefined();
   m.issue({ unitId: 'ally', type: 'volley', targetId: 'enemy' }); m.resolveRound();

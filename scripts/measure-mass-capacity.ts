@@ -1,5 +1,5 @@
 import { writeFileSync } from 'node:fs';
-import { generateUnit, MassBattle, traitRegistry, V2_TW } from '../engine/src/index.js';
+import { generateUnit, MassBattle, traitRegistry, MASS_RULES } from '../engine/src/index.js';
 const registry = traitRegistry();
 const roster = Array.from({ length: 18 }, (_, n) => {
   const u = generateUnit({ name: '编队' + n, side: n < 9 ? 'ally' : 'enemy', rulesVersion: 'v2',
@@ -9,7 +9,7 @@ const roster = Array.from({ length: 18 }, (_, n) => {
   u.tags.push('zone:' + ['左翼', '中军', '右翼'][Math.floor(n % 9 / 3)], 'rank:front'); return u;
 });
 function run(reverse: boolean) {
-  const b = new MassBattle({ combatants: structuredClone(reverse ? [...roster].reverse() : roster), rules: V2_TW, traitRegistry: registry, seed: 'mass-capacity' });
+  const b = new MassBattle({ combatants: structuredClone(reverse ? [...roster].reverse() : roster), rules: MASS_RULES, traitRegistry: registry, seed: 'mass-capacity' });
   b.start(); const times: number[] = [];
   while (!b.isOver() && times.length < 60) {
     const start = performance.now(); b.autoOrders('ally'); b.autoOrders('enemy'); b.resolveRound(); times.push(performance.now() - start);

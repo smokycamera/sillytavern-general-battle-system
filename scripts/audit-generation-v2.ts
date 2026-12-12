@@ -6,9 +6,9 @@
  * suite requiring defects to remain present. No saves or product files change.
  */
 import {
-  generateUnit, applyXp, armorDR, LITE_D20, traitRegistry,
-  abilitiesFromBlueprints, curveAt, resolveAttack, SeededRng,
-  type GenerateInput,
+  generateUnit, applyXp, armorDR, SMALL_RULES, traitRegistry,
+  abilitiesFromBlueprints, curveAt,
+  type GenerateInput
 } from '../engine/src/index.js';
 import { weaponClassKey } from '../panel/src/tags.js';
 
@@ -24,7 +24,7 @@ const report = (probe: string, observed: unknown) =>
 
 const explicitArmor = make({ archetype: 'ranged', armorId: 'arm-terminator' });
 report('G01 explicit armor identity', {
-  armor: explicitArmor.armor, actualBaseDR: armorDR(explicitArmor, LITE_D20, registry),
+  armor: explicitArmor.armor, actualBaseDR: armorDR(explicitArmor, SMALL_RULES, registry),
 });
 
 report('G02 weapon level with/without class', [
@@ -36,17 +36,6 @@ const upgrade = make({ weaponClass: 'axe', weaponLevel: 8 });
 const before = structuredClone(upgrade.weapon);
 const progression = applyXp(upgrade, 6500, registry);
 report('G03 training rewrites weapon', { before, progression, after: upgrade.weapon });
-
-const veteran = make({ traits: ['veteran'] });
-const plain = make();
-const attackValue = (attacker: typeof plain) => resolveAttack({
-  attacker, defender: make({ side: 'enemy' }), rng: new SeededRng('audit-attack'),
-  rules: LITE_D20, conditionDefs: new Map(), traitRegistry: registry,
-}).netAtk;
-report('G04 static trait applied again at runtime', {
-  baseAtkDelta: veteran.base.atk - plain.base.atk,
-  resolvedAtkDelta: attackValue(veteran) - attackValue(plain),
-});
 
 const blueprints = abilitiesFromBlueprints(
   ['bp-crushing-blow', 'bp-mending', 'bp-iron-guard'],

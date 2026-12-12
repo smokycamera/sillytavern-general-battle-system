@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { generateUnit, traitRegistry, abilityUsabilityReason, collectMods, resolveStack, standardConditionMap,
-  resolveAttack, previewAttack, V2_D20, SYSTEM_PACKS, type GenerateInput } from '../src/index.js';
-import { SmallBattle, LITE_D20 } from '../src/index.js';
+import { generateUnit, traitRegistry, abilityUsabilityReason, standardConditionMap,
+  resolveAttack, previewAttack, SMALL_RULES, type GenerateInput
+} from '../src/index.js';
+import { SmallBattle} from '../src/index.js';
 const registry = traitRegistry();
 function make(overrides: Partial<GenerateInput> = {}, seed = 'same-alpha') {
   const input = { name: '自定义单位', side: 'ally' as const, scale: 'hero' as const, level: 4, traits: [], rulesVersion: 'v2' as const,
@@ -9,31 +10,16 @@ function make(overrides: Partial<GenerateInput> = {}, seed = 'same-alpha') {
   return generateUnit(input, { registry, seed, noVariance: true }).unit;
 }
 describe('V2 机制生成回归', () => {
-  it('V2 无显式种子开战仍可恢复 RNG，预览不改实战随机；legacy 快照规则保留', () => {
+  it('V2 无显式种子开战仍可恢复 RNG，预览不改实战随机；旧快照不能继续', () => {
     const a = make(); const b = make({ side: 'enemy' }, 'target');
-    const battle = new SmallBattle({ combatants: [a, b], rules: V2_D20, traitRegistry: registry });
+    const battle = new SmallBattle({ combatants: [a, b],  traitRegistry: registry });
     battle.start();
     const before = JSON.stringify(battle.toSnapshot());
     battle.getActionOptions(battle.active!.id);
     expect(JSON.stringify(battle.toSnapshot())).toBe(before);
     const restored = SmallBattle.fromSnapshot(JSON.parse(before), { traitRegistry: registry });
-    expect(restored.rules.id).toBe('v2-d20'); expect(restored.rng.next()).toBe(battle.rng.next());
-    const legacy = new SmallBattle({ combatants: [], rules: LITE_D20, seed: 'legacy' });
-    expect(SmallBattle.fromSnapshot(legacy.toSnapshot()).rules.id).toBe('lite-d20');
-  });
-  it('静态特质只计算一次，attackStyle 同时保留命中和伤害来源', () => {
-    const a = make(); const b = make({ traits: ['veteran'] });
-    const opts = { rules: V2_D20, conditionDefs: standardConditionMap(), traitRegistry: registry, rng: { seed: 'max', next: () => 0.99, d: (n: number) => n } };
-    const target = make({ side: 'enemy' });
-    const plain = resolveAttack({ ...opts, attacker: a, defender: structuredClone(target) });
-    const veteran = resolveAttack({ ...opts, attacker: b, defender: structuredClone(target) });
-    expect(veteran.netAtk - plain.netAtk).toBe(1);
-    const custom = new Map(registry); custom.set('test-style', { id: 'test-style', name: '双效果', desc: '测试来源', effects: [{ kind: 'attackStyle', style: 'ranged', atk: 2, dmgMult: 1.2 }] });
-    // 此处只检验新增attackStyle的双效果；永久特质删除的净修正在trait-state回归中单独覆盖。
-    b.traits.push('test-style');
-    const mods = collectMods(b, { ranged: true }, standardConditionMap(), [], custom);
-    expect(resolveStack(mods, 'atk', { ranged: true }).flatTotal).toBe(2);
-    expect(resolveStack(mods, 'dmg', { ranged: true }).multTotal).toBe(1.2);
+    expect(restored.rules.id).toBe(SMALL_RULES.id); expect(restored.rng.next()).toBe(battle.rng.next());
+    expect(() => SmallBattle.fromSnapshot({ ...battle.toSnapshot(), rulesId: 'lite-d20' })).toThrow(/旧版/);
   });
   it('五技能槽允许三项全部准备；无盾/无召唤来源不可用，共享冷却不受改名影响', () => {
     const unit = make({ weaponClass: 'sword', abilityBlueprints: ['bp-iron-guard', 'bp-mending', 'bp-call-reinforce'] });
@@ -49,7 +35,7 @@ describe('V2 机制生成回归', () => {
   it('未穿透可为零，即使暴击也不绕过，专门反制有作用且不读题材护甲表', () => {
     const target = make({ side: 'enemy', armorTier: 4, armorLevel: 10 });
     const weak = make({ weaponClass: 'sword', weaponLevel: 1 });
-    const opts = { attacker: weak, defender: target, rules: V2_D20, conditionDefs: standardConditionMap(), traitRegistry: registry };
+    const opts = { attacker: weak, defender: target, rules: SMALL_RULES, conditionDefs: standardConditionMap(), traitRegistry: registry };
     const preview = previewAttack(opts);
     expect(preview.expectedDamage).toBe(0);
     const hit = resolveAttack({ ...opts, rng: { seed: 'max', next: () => 0.99, d: (n) => n } });
@@ -57,8 +43,7 @@ describe('V2 机制生成回归', () => {
     expect(target.hp).toBe(target.base.hpMax);
     const counter = make({ weaponClass: 'cannon', weaponLevel: 10, body: 'vehicle' });
     expect(previewAttack({ ...opts, attacker: counter }).expectedDamage).toBeGreaterThan(0);
-    expect(previewAttack({ ...opts, attacker: counter, rules: { ...SYSTEM_PACKS.modern!.small, resolutionVersion: 'v2' } }).expectedDamage)
-      .toBe(previewAttack({ ...opts, attacker: counter, rules: { ...SYSTEM_PACKS.w40k!.small, resolutionVersion: 'v2' } }).expectedDamage);
+
   });
   it('同配方不受 era 影响，默认装备也独立于训练', () => {
     const a = make({ era: 'medieval', weaponClass: undefined, weaponLevel: undefined, armorLevel: undefined });
@@ -88,7 +73,7 @@ describe('V2 机制生成回归', () => {
   });
   it('护甲品质仅作有界可靠性修正，品质不绕过穿透档或改变人数', () => {
     const low = make({ quality: 1 }); const high = make({ quality: 5 }); const attacker = make();
-    const opts = { attacker, rules: V2_D20, conditionDefs: new Map(), traitRegistry: registry };
+    const opts = { attacker, rules: SMALL_RULES, conditionDefs: new Map(), traitRegistry: registry };
     expect(low.armor?.protection).toEqual(high.armor?.protection);
     expect(high.base.hpMax).toBe(low.base.hpMax);
     const a = previewAttack({ ...opts, defender: low }), b = previewAttack({ ...opts, defender: high });

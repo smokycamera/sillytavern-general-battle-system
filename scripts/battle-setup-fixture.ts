@@ -1,4 +1,4 @@
-import { generateUnit, generatedField, SmallBattle, traitRegistry, V2_D20 } from '../engine/src/index.js';
+import { generateUnit, generatedField, SmallBattle, traitRegistry, SMALL_RULES } from '../engine/src/index.js';
 import { unitRecordFromCombatant } from '../panel/src/unit-state.js';
 const registry = traitRegistry(), capacity = process.argv.includes('--capacity'), count = capacity ? 16 : 2;
 const units = Array.from({ length: count }, (_, n) => {
@@ -10,7 +10,7 @@ const units = Array.from({ length: count }, (_, n) => {
   u.id = capacity ? 'unit-' + n : side; return u;
 });
 const storage = units.map((u) => unitRecordFromCombatant(u));
-const b = capacity ? new SmallBattle({ combatants: units, rules: V2_D20, traitRegistry: registry, seed: 'capacity',
+const b = capacity ? new SmallBattle({ combatants: units, rules: SMALL_RULES, traitRegistry: registry, seed: 'capacity',
   battlefield: generatedField('capacity', 7, 9, ['forest']) }) : undefined;
 if (b) {
   b.start();

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SmallBattle, prepareTraitLevelModel, V17_OVERFLOW_D20 } from '../../engine/src/index.js';
+import { SmallBattle, prepareTraitLevelModel, SMALL_RULES } from '../../engine/src/index.js';
 import { tacticalFixture } from '../../scripts/p4-tactical-fixture.js';
 import { aiActsFor, aiControlledAllyIds, resetAllyAi, setUnitAi } from './ally-control.js';
 import { renderTacticalBattle } from './tactical-view.js';
@@ -9,7 +9,7 @@ describe('AI托管', () => {
   const manual = { allAllies: false, protagonistId: 'a' }, allAllies = { allAllies: true, protagonistId: 'a' };
 
   it('魅惑与混乱在本次激活强制使用受约束AI，到期恢复原托管设置',()=>{
-    const {b}=tacticalFixture(),a=b.byId('a');prepareTraitLevelModel(a,V17_OVERFLOW_D20);
+    const {b}=tacticalFixture(),a=b.byId('a');prepareTraitLevelModel(a,SMALL_RULES);
     b.allyAiControl.set(a.id,false);
     for(const id of ['charmed','confused']) {
       a.conditions=[{id,dur:1,sourceId:'b',controlPending:true}];expect(aiActsFor(b,a,manual)).toBe(false);

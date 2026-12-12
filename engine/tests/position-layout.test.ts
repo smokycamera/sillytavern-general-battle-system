@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { generatedLayeredField, generateUnit, prepareGridDeployment, SmallBattle, V11_OVERFLOW_D20 } from '../src/index.js';
+import { generatedLayeredField, generateUnit, prepareGridDeployment, SmallBattle } from '../src/index.js';
 import { groundBlocked } from '../src/small/layers.js';
 import { neighbors, type BattlefieldSpec } from '../src/small/spatial.js';
 import { COMPOUND_PATTERNS, TRENCH_PATTERNS } from '../src/small/position-plan.js';
@@ -68,7 +68,7 @@ describe('compound and trench organizations', () => {
     const units = roster(32, true);
     const f = generatedLayeredField('position-capacity', 7, 13, [], { roster: units, plan: { scene } });
     expect(prepareGridDeployment(f, units, 'position-capacity')).toHaveLength(32);
-    const battle = new SmallBattle({ battlefield: f, combatants: units, rules: V11_OVERFLOW_D20, seed: 'position-capacity' }); battle.start();
+    const battle = new SmallBattle({ battlefield: f, combatants: units,  seed: 'position-capacity' }); battle.start();
     expect(SmallBattle.fromSnapshot(structuredClone(battle.toSnapshot())).toSnapshot()).toEqual(battle.toSnapshot());
   });
   it('binds an explicitly named inner gate without adding another external entrance', () => {

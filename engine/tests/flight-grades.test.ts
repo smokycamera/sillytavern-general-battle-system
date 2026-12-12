@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { generateUnit, SmallBattle, MassBattle, standardField, V34_OVERFLOW_D20, V35_OVERFLOW_D20, V35_OVERFLOW_TW, V44_OVERFLOW_D20, V45_OVERFLOW_D20, V45_OVERFLOW_TW,
+import { generateUnit, SmallBattle, MassBattle, standardField, SMALL_RULES, MASS_RULES,
   flightDefense, traitLevel, grantTraitSource, revokeTraitSource, compileSkill, skillMechanismId, parseSkillMechanism, type Combatant, type RulePack } from '../src/index.js';
 
 function unit(id: string, flying = 0, company = false): Combatant {
@@ -8,7 +8,7 @@ function unit(id: string, flying = 0, company = false): Combatant {
     traits: flying ? ['flying'] : [], traitLevels: flying ? { flying } : {} }, { seed: id, noVariance: true }).unit;
   result.id = id; return result;
 }
-function small(rules: RulePack = V35_OVERFLOW_D20, grade = 5) {
+function small(rules: RulePack = SMALL_RULES, grade = 5) {
   const a = unit('a'), d = unit('d', grade), field = standardField(); field.tiles.fill('open');
   const battle = new SmallBattle({ combatants: [a, d], battlefield: field, rules, seed: 'flight-grades' });
   battle.start(); battle.turnOrder = ['a', 'd']; battle.turnIndex = 0; a.pos = 31; d.pos = 17;
@@ -62,7 +62,7 @@ describe('V35 flight maneuver and anti-air grades', () => {
   });
 
   it('casts buff flight with its explicit grade, permits takeoff and preserves it through save/reload', () => {
-    const { a, d, battle } = small(V35_OVERFLOW_D20, 0);
+    const { a, d, battle } = small(SMALL_RULES, 0);
     const skill = compileSkill({ id: skillMechanismId(parseSkillMechanism('buff+飞行L7')!), name: '飞行术' }, 3, a.id, 'skills-v4');
     skill.target = 'self'; a.abilities = [skill]; a.preparedAbilityIds = [skill.id]; a.resources.SP = 100;
     expect(battle.useAbility(a.id, skill.id, a.id).ok).toBe(true);
@@ -74,17 +74,9 @@ describe('V35 flight maneuver and anti-air grades', () => {
     expect(traitLevel(saved.byId(a.id), 'flying')).toBe(7); expect(flightDefense(saved.byId(d.id), saved.byId(a.id))).toBe(9);
   });
 
-  it('preserves old flight rules and removes a new unit marker when entering an old battle', () => {
-    const { a, d, battle, preview } = small(V34_OVERFLOW_D20, 10);
-    expect(d.flightModel).toBeUndefined(); expect(flightDefense(a, d)).toBe(0);
-    const air = preview(); d.airborne = false; expect(preview().defenseScore).toBe(air.defenseScore); d.airborne = true;
-    const restored = SmallBattle.fromSnapshot(structuredClone(battle.toSnapshot()));
-    expect(restored.rules.id).toBe(V34_OVERFLOW_D20.id); expect(restored.byId(d.id).flightModel).toBeUndefined();
-  });
-
   it('uses the same flight defense in mass-battle previews and executed volleys', () => {
     const a = unit('a', 0, true), d = unit('d', 10, true);
-    const battle = new MassBattle({ combatants: [a,d], rules: V35_OVERFLOW_TW, seed: 'flight-mass-grades' }); battle.start();
+    const battle = new MassBattle({ combatants: [a,d],  seed: 'flight-mass-grades' }); battle.start();
     a.formationPosition = 'ally:中军:front'; d.formationPosition = 'enemy:中军:front';
     const order = { unitId: a.id, type: 'volley' as const, targetId: d.id };
     delete d.flightModel; const ground = battle.orderPreview(order); d.flightModel = 'maneuver-v1';
@@ -98,7 +90,7 @@ describe('V35 flight maneuver and anti-air grades', () => {
 
 it('太空机动在非太空按飞行 L1 部署、起降和防御，随环境与存档规则生效', () => {
   for (const [env, rules, flies] of [
-    ['sea', V45_OVERFLOW_D20, true], ['cosmos', V45_OVERFLOW_D20, false], ['plains', V44_OVERFLOW_D20, false],
+    ['sea', SMALL_RULES, true], ['cosmos', SMALL_RULES, false], ['plains', SMALL_RULES, true],
   ] as const) {
     const pilot = unit('a'), enemy = unit('d');
     pilot.traits.push('space-adapted');
@@ -127,7 +119,7 @@ it('太空机动在非太空按飞行 L1 部署、起降和防御，随环境与
   for (const env of ['plains', 'cosmos']) {
     const pilot = unit('a', 0, true), enemy = unit('d', 0, true);
     pilot.traits.push('space-adapted');
-    const battle = new MassBattle({ combatants: [pilot, enemy], field: { tags: [env] }, rules: V45_OVERFLOW_TW, seed: 'space-mass' });
+    const battle = new MassBattle({ combatants: [pilot, enemy], field: { tags: [env] }, rules: MASS_RULES, seed: 'space-mass' });
     battle.start();
     expect(!!pilot.airborne).toBe(env === 'plains');
   }

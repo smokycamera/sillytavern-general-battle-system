@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, expect, it, vi } from 'vitest';
 import { nativeFixture } from '../../runtime/tests/native-fixture.js';
-import { generateUnit, SmallBattle, standardField, V4_OVERFLOW_D20 } from '../../engine/src/index.js';
+import { generateUnit, SmallBattle, standardField } from '../../engine/src/index.js';
 import { unitRecordFromCombatant } from './unit-state.js';
 import { saveLlmSettings } from './llm-settings.js';
 
@@ -15,7 +15,7 @@ function reactionBattle(options: { nonLethal?: boolean; roundEnd?: boolean; heal
     u.id = id; u.morale = u.base.moraleMax = 100; return u;
   });
   const field = standardField(7, 13); field.tiles.fill('open');
-  const b = new SmallBattle({ combatants: units, battlefield: field, rules: V4_OVERFLOW_D20, seed: 'reaction-turn', nonLethal: options.nonLethal });
+  const b = new SmallBattle({ combatants: units, battlefield: field,  seed: 'reaction-turn', nonLethal: options.nonLethal });
   b.start(); b.turnOrder = ['guard', 'victim', ...(options.lastAlly ? [] : ['survivor'])]; b.turnIndex = 0;
   b.byId('victim').pos = 79; b.byId('guard').pos = 58; b.byId('guard').base.atk = 100;
   if (!options.lastAlly) b.byId('survivor').pos = 87;

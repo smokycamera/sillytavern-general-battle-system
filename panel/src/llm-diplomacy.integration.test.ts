@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, expect, it, vi } from 'vitest';
 import { nativeFixture } from '../../runtime/tests/native-fixture.js';
-import { generateUnit, SmallBattle, standardField, V24_OVERFLOW_D20 } from '../../engine/src/index.js';
+import { generateUnit, SmallBattle, standardField } from '../../engine/src/index.js';
 import { unitRecordFromCombatant } from './unit-state.js';
 import { LLM_SETTINGS_KEY } from './llm-settings.js';
 import { encounterRequest, normalizeContextSettings } from './jev-context.js';
@@ -18,7 +18,7 @@ it('pauses for player reply, resumes after rejection with exact words, and resol
       u.id = 'u' + i; return u;
     });
     const field = standardField(7, 13); field.tiles.fill('open');
-    const b = new SmallBattle({ combatants: units, battlefield: field, rules: V24_OVERFLOW_D20, seed: 'ui-' + scenario }); b.start();
+    const b = new SmallBattle({ combatants: units, battlefield: field,  seed: 'ui-' + scenario }); b.start();
     b.turnOrder = units.map(u => u.id); b.turnIndex = 0; units.forEach((u, i) => { u.pos = [35, 39, 43][i]; });
     const command = (side: 'enemy' | 'neutral') => ({ battleSeed: b.seed, side, brief: { name: side, persona: '谨慎', known: [], mission: '保存兵力' }, memory: { plan: '', notes: [], terrain: [] } });
     const base = encounterRequest({ roster: units, setup: { mode: 'small', field: 'plains', lighting: 'day', mapLayout: 'standard', objectiveMode: 'annihilation', siegeAttacker: 'ally' }, settings: normalizeContextSettings(), messages: [], windowSize: 0, roles: [], phase: 'preparation' }).base;

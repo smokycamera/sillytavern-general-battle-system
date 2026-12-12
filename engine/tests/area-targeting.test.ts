@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { SmallBattle, MassBattle, V36_OVERFLOW_D20, V37_OVERFLOW_D20, V37_OVERFLOW_TW, generateUnit, standardField, skillDefinitionId, createStructure, type RulePack } from '../src/index.js';
+import { SmallBattle, MassBattle, SMALL_RULES, generateUnit, standardField, skillDefinitionId, createStructure, type RulePack } from '../src/index.js';
 import { roundDigest } from '../src/inject/format.js';
 import { narrativeEvents } from '../../panel/src/battle-reports.js';
 
-function scene(definition = '魔法范围', rules: RulePack = V37_OVERFLOW_D20) {
+function scene(definition = '魔法范围', rules: RulePack = SMALL_RULES) {
   const units = ['a', 'e', 'e2'].map(id => {
     const unit = generateUnit({ name: id, side: id === 'a' ? 'ally' : 'enemy', rulesVersion: 'v2', damageModel: 'wounds-v2',
       numericModel: 'graded-v1', scale: 'hero', level: 5, weaponClass: 'sword', armorTier: 0, traits: [],
@@ -115,7 +115,7 @@ describe('范围技能目标、结算和战报一致', () => {
   it('会战的范围魔法在射程边缘使用同一组预览和执行目标', () => {
     const { a, e, other } = scene();
     for (const unit of [a, e, other]) { unit.body = 'large'; delete unit.pos; }
-    const b = new MassBattle({ combatants: [a, e, other], rules: V37_OVERFLOW_TW, seed: 'area-mass',
+    const b = new MassBattle({ combatants: [a, e, other],  seed: 'area-mass',
       rng: { seed: 'hit', next: () => 0, d: sides => sides === 20 ? 18 : sides } });
     b.start(); a.formationPosition = 'ally:中军:reserve'; e.formationPosition = 'enemy:中军:front'; other.formationPosition = 'enemy:中军:rear';
     const skill = a.abilities[0]!, order = { unitId: a.id, type: 'ability' as const, abilityId: skill.id, targetId: e.id };
@@ -126,15 +126,6 @@ describe('范围技能目标、结算和战报一致', () => {
     b.resolveRound();
     expect(other.hp).toBeLessThan(before);
     expect(b.log.flatMap(entry => entry.resolution ? [entry.resolution.defenderId] : [])).toEqual(preview.areaTargetIds);
-  });
-
-  it('V36旧战斗保存读回保留原范围规则与冻结技能', () => {
-    const { b, a, e, skill } = scene('魔法范围', V36_OVERFLOW_D20), snapshot = b.toSnapshot();
-    const loaded = SmallBattle.fromSnapshot(structuredClone(snapshot));
-    expect(loaded.toSnapshot()).toEqual(snapshot);
-    expect(loaded.rules.areaTargetingModel).toBeUndefined();
-    expect(loaded.byId(a.id).abilities[0]).toEqual(skill);
-    expect(loaded.getActionOptions(a.id).find(o => o.id === skill.id)!.targets!.find(t => t.targetId === e.id)!.preview!.areaTargetIds).toEqual(['e']);
   });
 
   it('逐轮和增量战报省略指令通行反馈，保留真实状态事件与原始指挥记录', () => {

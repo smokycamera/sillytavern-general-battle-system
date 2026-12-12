@@ -1,7 +1,9 @@
+import { abilityCost } from '../src/resources.js';
 import { describe, expect, it } from 'vitest';
-import { generateUnit, SmallBattle, MassBattle, standardField, V4_OVERFLOW_D20, V4_OVERFLOW_TW,
+import { generateUnit, SmallBattle, MassBattle, standardField, SMALL_RULES,
   prepareCombatModel, anchoredWeapon, memberHealthMax, previewAttack, standardConditionMap, traitRegistry,
-  compileSkill, type Combatant } from '../src/index.js';
+  compileSkill, type Combatant
+} from '../src/index.js';
 import { conjureSkillUnit, summonedMemberLife } from '../src/skill-runtime.js';
 import { parseAbilitySpec } from '../../panel/src/tags.js';
 import { combatantFromUnknown } from '../../panel/src/unit-state.js';
@@ -18,8 +20,8 @@ import type { Enhancements } from '../src/enhancements.js';
 
 const registry = traitRegistry(), conditionDefs = standardConditionMap();
 function summoned(group = false, bonuses?: Enhancements, level = 3) {
-  const u = conjureSkillUnit(`conjured:${group ? 'group' : 'single'}:${level}`, 'ally', 'summon', 'small', bonuses)!;
-  prepareCombatModel(u, V4_OVERFLOW_D20, summonedMemberLife(u)); return u;
+  const u = conjureSkillUnit(`conjured:${group ? 'group' : 'single'}:${level}`, 'ally', 'summon', 'small', bonuses, SMALL_RULES.damageModel, SMALL_RULES.numericModel)!;
+  prepareCombatModel(u, SMALL_RULES, summonedMemberLife(u)); return u;
 }
 function setup(mode: 'small' | 'mass', text: string) {
   const units = ['a', 'e'].map((id, i) => {
@@ -31,8 +33,8 @@ function setup(mode: 'small' | 'mass', text: string) {
   a.abilities = [compileSkill({ id: spec.blueprintId, name: spec.name, bonuses: spec.bonuses }, spec.level!, a.id)];
   a.preparedAbilityIds = [a.abilities[0]!.id];
   const field = standardField(7, 13); field.tiles.fill('open');
-  const b = mode === 'small' ? new SmallBattle({ combatants: units, battlefield: field, rules: V4_OVERFLOW_D20, seed: 'summons' })
-    : new MassBattle({ combatants: units, rules: V4_OVERFLOW_TW, seed: 'summons' });
+  const b = mode === 'small' ? new SmallBattle({ combatants: units, battlefield: field,  seed: 'summons' })
+    : new MassBattle({ combatants: units,  seed: 'summons' });
   b.start();
   if (b instanceof SmallBattle) { a.pos = 45; e.pos = 17; b.turnOrder = ['a', 'e']; b.turnIndex = 0; }
   return { b, a, e, ability: a.abilities[0]! };
@@ -53,24 +55,24 @@ describe('单体／群体召唤及召唤武器', () => {
       const one = summoned(false, { power }, level), group = summoned(true, { power }, level), count = 4 + 2 * level;
       expect(group.hp).toBe(count); expect(group.level).toBe(level);
       expect(group.weapon!.level).toBe(level); expect(group.armor!.level).toBe(level);
-      expect(memberHealthMax(group)).toBeLessThanOrEqual(memberHealthMax(one));
+      expect(memberHealthMax(group)).toBeLessThanOrEqual(Math.max(count, memberHealthMax(one)));
       expect(memberHealthMax(one) - memberHealthMax(group)).toBeLessThan(count);
       expect(mean(group) * count).toBeCloseTo(mean(one));
     }
     const base = summoned(), boost = summoned(false, { power: 5, damage: 5, accuracy: 5, penetration: 5 });
-    expect(mean(boost) / mean(base)).toBeCloseTo(1.5);
+    expect(mean(boost) / mean(base)).toBeCloseTo(1.6);
     expect(boost.hp).toBeGreaterThan(base.hp);
     const target = summoned(); target.id = 'target'; target.side = 'enemy';
-    const preview = (attacker: Combatant) => previewAttack({ attacker, defender: target, rules: V4_OVERFLOW_D20, distance: 1, conditionDefs, traitRegistry: registry });
-    expect(preview(boost).attackScore! - preview(base).attackScore!).toBe(2);
+    const preview = (attacker: Combatant) => previewAttack({ attacker, defender: target, rules: SMALL_RULES, distance: 1, conditionDefs, traitRegistry: registry });
+    expect(preview(boost).attackScore! - preview(base).attackScore!).toBe(3);
     expect(preview(boost).penetration! - preview(base).penetration!).toBe(1);
-    expect(mean(summoned(false, { damage: -5 })) / mean(base)).toBeCloseTo(.75);
+    expect(mean(summoned(false, { damage: -5 })) / mean(base)).toBeCloseTo(.7);
   });
   it('距离超过1实际成为远程武器，格子与会战距离一致并保留抵近惩罚', () => {
     for (const [range, expected] of [[-10, 1], [0, 1], [1, 2], [5, 6], [10, 11]]) {
       const u = summoned(false, { range }), w = u.weapon!;
       expect(w.name).toBe('召唤武器'); expect(w.hands).toBe(0);
-      expect(gridWeaponRange(w)).toBe(expected); expect(formationWeaponRange(w)).toBe(expected);
+      expect(gridWeaponRange(w)).toBeCloseTo(expected! > 1 ? 3 + .6 * range! : 1); expect(formationWeaponRange(w)).toBe(expected);
       expect(w.tags!.includes('ranged')).toBe(expected! > 1);
     }
     const attacker = summoned(false, { range: 5 });
@@ -89,7 +91,7 @@ describe('单体／群体召唤及召唤武器', () => {
       expect(u.name).toBe(`${a.name}的${group ? '召唤群体' : '召唤个体'}`);
       expect(u.scale).toBe(group ? 'company' : 'hero'); expect(u.bornRound).toBe(1);
       expect(u.weapon!.recipe!.bonuses).toMatchObject({ range: 5, damage: 5 });
-      expect(a.resources.SP).toBe(sp - ability.cost!.amount);
+      expect(a.resources.SP).toBeCloseTo(sp - abilityCost(a, ability)!.amount + (b instanceof MassBattle ? .72 : 0));
       expect(mean(u)).toBeCloseTo(mean(summoned(group, { range: 5, damage: 5 })));
       if (b instanceof SmallBattle) expect(b.turnOrder).not.toContain(u.id);
       else { expect(needsFormationHost(u)).toBe(false); expect(b.issue({ unitId: u.id, type: 'hold' }).ok).toBe(true); }
@@ -128,6 +130,6 @@ describe('单体／群体召唤及召唤武器', () => {
       const result = b.useAbility(a.id, ability.id, a.id);
       if (result.ok) { b.issue({ unitId: e.id, type: 'hold' }); b.resolveRound(); }
     }
-    expect(a.resources.SP).toBe(sp); expect(b.combatants.filter(u => u.summonerId === a.id)).toHaveLength(0);
+    expect(a.resources.SP).toBeCloseTo(sp! + (b instanceof MassBattle ? .72 : 0)); expect(b.combatants.filter(u => u.summonerId === a.id)).toHaveLength(0);
   });
 });

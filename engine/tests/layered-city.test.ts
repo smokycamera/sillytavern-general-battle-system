@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { generatedLayeredField, groundBlocked, findGridPath, structureDefense, structureDurability, createStructure, damageStructure, canClimbFrom, canOccupy, unitLineOfSight, tileCost, standardField, validateField, SmallBattle, V11_OVERFLOW_D20, generateUnit, collectMods, traitRegistry, standardConditionMap, memberHealth, memberHealthMax, activeTraitIds, normalizeBattlefieldPlan, ROUTE_TOPOLOGIES, type Combatant, type BattlefieldSpec } from '../src/index.js';
+import { generatedLayeredField, groundBlocked, findGridPath, structureDefense, structureDurability, createStructure, damageStructure, canClimbFrom, canOccupy, unitLineOfSight, tileCost, standardField, validateField, SmallBattle, generateUnit, collectMods, traitRegistry, standardConditionMap, memberHealth, normalizeBattlefieldPlan, ROUTE_TOPOLOGIES, type Combatant, type BattlefieldSpec } from '../src/index.js';
 import { regionalOrder } from '../src/small/team-tactics.js';
-import { normalizeCommanderProfiles, commanderScores } from '../src/commander-profile.js';
+import { normalizeCommanderProfiles } from '../src/commander-profile.js';
 import { prepareBattleObjective } from '../../panel/src/battle-setup.js';
 import { GridQueue } from '../src/small/grid-queue.js';
 import { unitRecordFromCombatant, materializeUnitRecord } from '../../panel/src/unit-state.js';
@@ -12,7 +12,7 @@ function unit(id = 'a', side: Combatant['side'] = 'ally', traits: string[] = [],
 export function layeredFixture(scale: 'hero' | 'company' = 'hero') {
   const f = standardField(); f.tiles.fill('open'); f.layerVersion = 1; f.structures = f.tiles.map(() => null); f.overlays = {}; f.landmarks = [];
   const a = unit('a', 'ally', [], scale), b = unit('b', 'enemy', [], scale);
-  const battle = new SmallBattle({ combatants: [a, b], battlefield: f, rules: V11_OVERFLOW_D20, seed: 'layer-fixture' });
+  const battle = new SmallBattle({ combatants: [a, b], battlefield: f,  seed: 'layer-fixture' });
   battle.start(); battle.turnOrder = ['a', 'b']; battle.turnIndex = 0; a.pos = 31; b.pos = 10;
   return { a, b, battle, field: battle.battlefield! };
 }

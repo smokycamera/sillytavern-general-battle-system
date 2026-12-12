@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { deployOnGrid, generateUnit, generatedField, gridDeploymentCells, prepareCombatModel, SmallBattle,
-  standardField, V7_OVERFLOW_D20, type Combatant, type GenerateInput } from '../src/index.js';
+  standardField, SMALL_RULES, type Combatant, type GenerateInput } from '../src/index.js';
 import { rangedScreen } from '../src/guard-screen.js';
 
 function unit(id: string, side: 'ally' | 'enemy' = 'ally', extra: Partial<GenerateInput> = {}) {
   const u = generateUnit({ name: id, side, scale: 'hero', rulesVersion: 'v2', level: 3, weaponClass: 'sword', traits: [], ...extra }, { seed: id, noVariance: true }).unit;
-  u.id = id; prepareCombatModel(u, V7_OVERFLOW_D20); return u;
+  u.id = id; prepareCombatModel(u, SMALL_RULES); return u;
 }
 function openField() { const f = standardField(7, 13); f.tiles.fill('open'); return f; }
 function positions(roster: Combatant[], cells: number[]) { return Object.fromEntries(roster.map((u, i) => [u.id, cells[i]])); }
@@ -91,7 +91,7 @@ describe('带种子扰动的战术部署', () => {
     const before = structuredClone(roster);
     for (let n = 0; n < 16; n++) {
       const seed = 'indoor-' + n, field = generatedField(seed, 5, 7, ['urban'], { roster });
-      const b = new SmallBattle({ rules: V7_OVERFLOW_D20, combatants: structuredClone(roster), battlefield: field, seed });
+      const b = new SmallBattle({  combatants: structuredClone(roster), battlefield: field, seed });
       expect(() => b.start()).not.toThrow();
     }
     expect(roster).toEqual(before);
@@ -100,8 +100,8 @@ describe('带种子扰动的战术部署', () => {
   it('布阵不消费战斗骰子，读档和重复start不重新随机，敌方隐藏位置不影响己方选位', () => {
     const field = openField(), roster = [unit('a'), unit('b', 'enemy')], seed = 'replay';
     const cells = deployOnGrid(field, roster, seed);
-    const a = new SmallBattle({ rules: V7_OVERFLOW_D20, combatants: structuredClone(roster), battlefield: field, seed });
-    const b = new SmallBattle({ rules: V7_OVERFLOW_D20, combatants: roster.map((u, i) => ({ ...structuredClone(u), pos: cells[i] })), battlefield: field, seed });
+    const a = new SmallBattle({  combatants: structuredClone(roster), battlefield: field, seed });
+    const b = new SmallBattle({  combatants: roster.map((u, i) => ({ ...structuredClone(u), pos: cells[i] })), battlefield: field, seed });
     a.start(); b.start(); expect(a.toSnapshot()).toEqual(b.toSnapshot());
     const snapshot = structuredClone(a.toSnapshot()); a.start(); expect(a.toSnapshot()).toEqual(snapshot);
     const restored = SmallBattle.fromSnapshot(snapshot); restored.start(); expect(restored.toSnapshot()).toEqual(snapshot);

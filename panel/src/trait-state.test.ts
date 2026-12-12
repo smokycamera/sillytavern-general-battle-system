@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { generateUnit, grantTraitSource, activeTraitIds, traitRegistry, resolveAttack, V2_D20, V2_TW, SmallBattle, MassBattle, standardField, bracePose } from '../../engine/src/index.js';
+import { generateUnit, grantTraitSource, activeTraitIds, traitRegistry, resolveAttack, SMALL_RULES, SmallBattle, MassBattle, standardField, bracePose } from '../../engine/src/index.js';
 import { commitBattleOutcome, editUnitRecord, materializeUnitRecord, unitRecordFromCombatant } from './unit-state.js';
 import { assertTraitSourcePanelWrite, prepareBlessingRevocation } from './trait-state.js';
 import { narrativeProjection } from './narrative-controller.js';
@@ -11,7 +11,7 @@ describe('祝福档案与完整战果', () => {
     const record = unitRecordFromCombatant(u); const before = JSON.stringify(record);
     for (const mode of ['small', 'mass']) {
       const actor = materializeUnitRecord(record, registry), enemy = generateUnit({ name: '敌军', side: 'enemy', scale: 'company', level: 3, rulesVersion: 'v2', traits: [] }, { seed: 'flight-enemy', registry }).unit;
-      const battle = mode === 'small' ? new SmallBattle({ rules: V2_D20, combatants: [actor, enemy], battlefield: standardField(), seed: mode }) : new MassBattle({ rules: V2_TW, combatants: [actor, enemy], seed: mode }); battle.start();
+      const battle = mode === 'small' ? new SmallBattle({  combatants: [actor, enemy], battlefield: standardField(), seed: mode }) : new MassBattle({  combatants: [actor, enemy], seed: mode }); battle.start();
       expect(actor.airborne).toBe(true); expect(actor.traits).not.toContain('flying'); expect(actor.hp).toBe(70); expect(actor.base.hpMax).toBe(560);
     }
     expect(JSON.stringify(record)).toBe(before);
@@ -31,15 +31,15 @@ describe('祝福档案与完整战果', () => {
     const record = unitRecordFromCombatant(base);
     const learned = editUnitRecord(record, { ...record, traits: ['berserk'] }, registry);
     const actor = materializeUnitRecord(learned, registry);
-    const attack = (u: typeof actor) => resolveAttack({ attacker: u, defender: structuredClone(base), rules: V2_D20, rng: { seed: 'hit', next: () => 0, d: (n) => n }, conditionDefs: new Map(), traitRegistry: registry, ranged: false });
-    expect(attack(actor).netAtk).toBe(base.base.atk + 2);
+    const attack = (u: typeof actor) => resolveAttack({ attacker: u, defender: structuredClone(base), rules: SMALL_RULES, rng: { seed: 'hit', next: () => 0, d: (n) => n }, conditionDefs: new Map(), traitRegistry: registry, ranged: false });
+    expect(attack(actor).netAtk).toBe(attack(base).netAtk + 2);
     grantTraitSource(actor, { id: 'same-skill', name: '同源战意', kind: 'blessing', traitIds: ['berserk'], duration: { kind: 'permanent' } });
-    expect(attack(actor).netAtk).toBe(base.base.atk + 2);
+    expect(attack(actor).netAtk).toBe(attack(base).netAtk + 2);
     const removed = editUnitRecord(learned, { ...learned, traits: [] }, registry);
-    expect(attack(materializeUnitRecord(removed, registry)).netAtk).toBe(base.base.atk);
+    expect(attack(materializeUnitRecord(removed, registry)).netAtk).toBe(attack(base).netAtk);
     const born = generateUnit({ name: '初始狂暴', side: 'ally', scale: 'hero', level: 3, rulesVersion: 'v2', hpMax: 40, traits: ['berserk'] }, { seed: 'born-berserk', registry }).unit;
     const old = unitRecordFromCombatant(born); const stripped = editUnitRecord(old, { ...old, traits: [] }, registry);
-    expect(attack(materializeUnitRecord(stripped, registry)).netAtk).toBe(born.base.atk - 2);
+    expect(attack(materializeUnitRecord(stripped, registry)).netAtk).toBe(attack(born).netAtk - 2);
   });
   it.each(['blessing', 'effect'] as const)('按场%s来源只在整场提交时减少一次，编辑/重放/再次部署不洗来源', (kind) => {
     const u = generateUnit({ name: '军团', side: 'ally', scale: 'company', level: 3, rulesVersion: 'v2', hpMax: 560, hp: 70, traits: [] }, { seed: 'blessing-archive', registry }).unit;

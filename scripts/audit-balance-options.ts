@@ -1,7 +1,7 @@
 /** Candidate policies stay in this report: production penetration, damage and HP formulas are untouched. */
 import {mkdirSync,writeFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
-import {generateUnit,SmallBattle,standardField,traitRegistry,standardConditionMap,skillDefinitionId,skillAttack,previewAttack,resolveAttack,V39_OVERFLOW_D20,V40_OVERFLOW_D20,
+import {generateUnit,SmallBattle,standardField,traitRegistry,standardConditionMap,skillDefinitionId,skillAttack,previewAttack,resolveAttack,SMALL_RULES,
   compileItem,gearItem,SKILL_CATEGORIES,allowedSkillModifiers,skillMechanismId,abilityCost,type GenerateInput,type Combatant,type Ability,type AttackOpts} from '../engine/src/index.js';
 import {diceDistribution} from '../engine/src/probability.js';
 import {equipmentMultiplier,unitMultiplier,ratingPerPoint} from '../engine/src/numeric-model.js';
@@ -12,10 +12,10 @@ const registry=traitRegistry(),conditionDefs=standardConditionMap(),field=standa
 const save=(name:string,x:unknown)=>writeFileSync(`${out}/${name}.json`,JSON.stringify(x,null,2)+'\n');
 const csv=(name:string,rows:Record<string,unknown>[])=>{const keys=Object.keys(rows[0]!),q=(x:unknown)=>'"'+String(x??'').replaceAll('"','""')+'"';writeFileSync(`${out}/${name}.csv`,keys.map(q).join(',')+'\n'+rows.map(r=>keys.map(k=>q(r[k])).join(',')).join('\n')+'\n');};
 const base={rulesVersion:'v2',damageModel:'wounds-v2',numericModel:'graded-v1',loadModel:'capacity-v2',body:'human',scale:'hero',archetype:'infantry',level:4,weaponClass:'greatsword',weaponLevel:4,armorTier:2,armorLevel:4} as const;
-function make(extra:Partial<GenerateInput>,side:'ally'|'enemy') {return generateUnit({...base,...extra,name:side,side,traits:extra.traits??[]},{seed:side,noVariance:true,registry,skillModel:V39_OVERFLOW_D20.skillModel}).unit;}
+function make(extra:Partial<GenerateInput>,side:'ally'|'enemy') {return generateUnit({...base,...extra,name:side,side,traits:extra.traits??[]},{seed:side,noVariance:true,registry,skillModel:SMALL_RULES.skillModel}).unit;}
 function gear(u:Combatant,L:number,stat:'damage'|'health') {const m=compileItem({kind:'item',form:'worn',power:L,bonuses:{[stat]:10}},{id:`${u.id}:${stat}`,seed:stat});if(m.kind!=='item')throw Error('gear');u.gear=[gearItem(`${u.id}:${stat}`,stat,m.value)];}
 function fixed(){let n=0;return {seed:'mean',next:()=>.5,d:(s:number)=>s===20?18:s===6?3+n++%2:Math.ceil((s+1)/2)};}
-function attack(a:Combatant,d:Combatant,ability?:Ability):Omit<AttackOpts,'rng'>{a.pos=31;d.pos=24;const e=ability?.effects.find(e=>e.op==='damage');return {attacker:a,defender:d,rules:V39_OVERFLOW_D20,distance:1,conditionDefs,traitRegistry:registry,...(ability&&e?.op==='damage'?skillAttack({mode:'small',units:[a,d],battlefield:field,fieldTags:[]},a,d,ability,e,V39_OVERFLOW_D20):{})};}
+function attack(a:Combatant,d:Combatant,ability?:Ability):Omit<AttackOpts,'rng'>{a.pos=31;d.pos=24;const e=ability?.effects.find(e=>e.op==='damage');return {attacker:a,defender:d,rules:SMALL_RULES,distance:1,conditionDefs,traitRegistry:registry,...(ability&&e?.op==='damage'?skillAttack({mode:'small',units:[a,d],battlefield:field,fieldTags:[]},a,d,ability,e,SMALL_RULES):{})};}
 function dist(expr:string,times:number,coefficient:number,hp:number) {let mean=0,kill=0,loss=0;for(const [dice,p] of diceDistribution(expr,times)!){const raw=Math.max(0,dice*coefficient),lo=Math.floor(raw),f=raw-lo;mean+=p*raw;loss+=p*(Math.min(hp,lo)*(1-f)+Math.min(hp,lo+1)*f);kill+=p*((lo>=hp?1:0)*(1-f)+(lo+1>=hp?1:0)*f);}return {mean,kill,loss};}
 const policies=['current','additive','crit150','defenseResilience','additive+crit150','additive+defense','combined','life125','additive+crit150+life125','combined+life125'] as const;
 function measurements(a:Combatant,d:Combatant,ability?:Ability) {
@@ -42,20 +42,20 @@ for(let L=1;L<=10;L++)for(const weapon of ['sword','greatsword','axe','blunt','s
     weaponBonuses:f.maximum?{damage:10,penetration:10}:f.offense?{damage:4,penetration:3}:undefined,
     abilityBlueprints:[{id:skillDefinitionId('物理单体近战')!,level:Math.max(1,L-1),bonuses:f.maximum?{damage:10,penetration:10}:f.offense?{damage:3,penetration:2}:undefined}]},'ally');
   const d=make({level:L,weaponClass:'sword',weaponLevel:L,armorLevel:L,armorTier:tier,armorBonuses:f.defenseMaximum?{defense:10,protection:10}:f.defense?{defense:4,kineticProtection:3}:undefined,bonuses:f.health?{health:f.health}:undefined},'enemy');
-  if(f.damageGear)gear(a,L,'damage');if(f.healthGear)gear(d,L,'health');new SmallBattle({combatants:[a,d],rules:V39_OVERFLOW_D20,seed:'audit',traitRegistry:registry});
+  if(f.damageGear)gear(a,L,'damage');if(f.healthGear)gear(d,L,'health');new SmallBattle({combatants:[a,d],rules:SMALL_RULES,seed:'audit',traitRegistry:registry});
   const measured=measurements(a,d,a.abilities[0]);for(const m of measured)rows.push({level:L,weapon,tier,enchant,profile,...m});
   if(L===4&&weapon==='greatsword'&&tier===2)for(const m of measured)examples.push({profile,enchant,...m});
 }
 const cross=[];
 for(const armorLevel of [4,5,6])for(let p=0;p<=10;p++){
-  const a=make({weaponBonuses:{penetration:p}},'ally'),d=make({weaponClass:'sword',armorLevel},'enemy');new SmallBattle({combatants:[a,d],rules:V39_OVERFLOW_D20,seed:'cross',traitRegistry:registry});
+  const a=make({weaponBonuses:{penetration:p}},'ally'),d=make({weaponClass:'sword',armorLevel},'enemy');new SmallBattle({combatants:[a,d],rules:SMALL_RULES,seed:'cross',traitRegistry:registry});
   cross.push({armorLevel,points:p,...measurements(a,d)[0]});
 }
 const progression=[],flat=[];
 for(const category of SKILL_CATEGORIES)for(const modifier of allowedSkillModifiers(category.id))for(const area of [false,true]){
   let previous='';for(let L=1;L<=10;L++){
-    const id=skillMechanismId({category:category.id,modifiers:[modifier.id],area}),u=generateUnit({...base,name:'skill',side:'ally',traits:[],abilityBlueprints:[{id,level:L}]},{seed:'skill',noVariance:true,registry,skillModel:V40_OVERFLOW_D20.skillModel}).unit;
-    new SmallBattle({combatants:[u],rules:V40_OVERFLOW_D20,seed:'skill',traitRegistry:registry});const a=u.abilities[0]!,signature=JSON.stringify({effects:a.effects,range:a.range,area:a.area,cost:abilityCost(u,a),cooldown:a.cooldown,scale:a.damageScale,weaponDamageMult:a.weaponDamageMult});
+    const id=skillMechanismId({category:category.id,modifiers:[modifier.id],area}),u=generateUnit({...base,name:'skill',side:'ally',traits:[],abilityBlueprints:[{id,level:L}]},{seed:'skill',noVariance:true,registry,skillModel:SMALL_RULES.skillModel}).unit;
+    new SmallBattle({combatants:[u],rules:SMALL_RULES,seed:'skill',traitRegistry:registry});const a=u.abilities[0]!,signature=JSON.stringify({effects:a.effects,range:a.range,area:a.area,cost:abilityCost(u,a),cooldown:a.cooldown,scale:a.damageScale,weaponDamageMult:a.weaponDamageMult});
     if(signature===previous)flat.push({category:category.id,modifier:modifier.id,area,from:L-1,to:L});previous=signature;progression.push({category:category.id,modifier:modifier.id,area,L});
   }
 }

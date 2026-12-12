@@ -4,7 +4,7 @@
 import { readFileSync, mkdirSync, appendFileSync, existsSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
-import { generateUnit, SmallBattle, MassBattle, standardField, V4_OVERFLOW_D20, V4_OVERFLOW_TW, traitRegistry, applyCombatDamage } from '../engine/src/index.js';
+import { generateUnit, SmallBattle, MassBattle, standardField, SMALL_RULES, MASS_RULES, traitRegistry, applyCombatDamage } from '../engine/src/index.js';
 import { compileSkill, skillDefinitionId } from '../engine/src/skill-catalog.js';
 import { compileItem } from '../engine/src/items.js';
 import type { Combatant, GenerateInput } from '../engine/src/index.js';
@@ -40,7 +40,7 @@ for(const mode of ['small','mass'] as const)for(const [name,skillName] of cases)
   if(name==='restore-caster'){friend.weapon=make('A',9).weapon;teach(friend,'魔法单体',6);friend.resources.SP=0;}
  }
  const field=standardField();field.tiles.fill('open');
- const b=mode==='small'?new SmallBattle({combatants:units,battlefield:field,rules:V4_OVERFLOW_D20,traitRegistry:registry,seed:`support:${name}:${seed}`}):new MassBattle({combatants:units,rules:V4_OVERFLOW_TW,traitRegistry:registry,seed:`support:${name}:${seed}`,roundLimit:40});
+ const b=mode==='small'?new SmallBattle({combatants:units,battlefield:field,rules:SMALL_RULES,traitRegistry:registry,seed:`support:${name}:${seed}`}):new MassBattle({combatants:units,rules:MASS_RULES,traitRegistry:registry,seed:`support:${name}:${seed}`,roundLimit:40});
  b.start();
  if(b instanceof SmallBattle){for(const u of units)u.pos=u.side==='ally'?31:24;b.turnOrder=[actor.id,...units.filter(u=>u!==actor).map(u=>u.id)];b.turnIndex=0;if(name==='root-chase')foe.pos=actor.side==='ally'?10:45;}
  if(name==='heal-wound'&&friend)applyCombatDamage(friend,mode==='small'?200:400,mode==='small'?1:20);

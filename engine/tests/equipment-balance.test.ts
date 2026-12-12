@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { generateUnit, traitRegistry, standardConditionMap, prepareCombatModel, previewAttack, compileSkill,
-  SmallBattle, MassBattle, standardField, V4_D20, V4_TW, V4_OVERFLOW_D20, V4_OVERFLOW_TW, V3_D20,
+  SmallBattle, MassBattle, standardField, SMALL_RULES, MASS_RULES,
   weaponReloadTurns, type Combatant, type RulePack } from '../src/index.js';
 import { compileArmor, compileWeapon } from '../src/gen/equipment.js';
 import { upgradeCombatSkills } from '../src/skill-upgrade.js';
@@ -17,7 +17,7 @@ function unit(id='a',power=5,weapon='sword'): Combatant {
     hpMax:100,weaponClass:weapon,weaponLevel:power,armorTier:3,armorLevel:power,traits:[]}, {registry,seed:id,noVariance:true}).unit;
   u.id=id;return u;
 }
-function learned(id:string,power=5,rules=V4_D20) {
+function learned(id:string,power=5,rules=SMALL_RULES) {
   const a=unit('a',power);a.abilities=[compileSkill(id,power,a.id)];a.preparedAbilityIds=[a.abilities[0]!.id];
   prepareCombatModel(a,rules);upgradeCombatSkills(a);return a;
 }
@@ -27,7 +27,7 @@ function damage(a:Combatant,d:Combatant,rules:RulePack,ability=false) {
     ...(ability&&effect?.op==='damage'?skillAttack({mode:'small',units:[a,d],fieldTags:[]},a,d,skill!,effect,rules):{})});
 }
 describe('装备与技能的机会成本和差异',()=>{
-  it.each([V4_D20,V4_TW,V4_OVERFLOW_D20,V4_OVERFLOW_TW])('$id 轻型投射持续火力与投掷单发各有优势，旧投掷实物不重掷',rules=>{
+  it.each([SMALL_RULES,MASS_RULES])('$id 轻型投射持续火力与投掷单发各有优势，旧投掷实物不重掷',rules=>{
     for(const power of [2,3,5,8,10]) {
       const light=unit('a',power,'light-ranged'),throwing=unit('a',power,'throwing'),d=unit('d',power);
       for(const u of [light,throwing,d])prepareCombatModel(u,rules);
@@ -40,7 +40,7 @@ describe('装备与技能的机会成本和差异',()=>{
       expect(weaponReloadTurns({...old,reload:0,customized:true})).toBe(0);
     }
   });
-  it.each([V4_D20,V4_TW])('$id L1–10 专用控制比眩晕便宜、更易生效，多控制不免费附送',rules=>{
+  it.each([SMALL_RULES,MASS_RULES])('$id L1–10 专用控制比眩晕便宜、更易生效，多控制不免费附送',rules=>{
     for(let power=1;power<=10;power++) {
       const stun=learned('generic:debuff:stun',power,rules).abilities[0]!,d=unit('d',power);
       const stunEffect=stun.effects.find(e=>e.op==='condition')!;
@@ -68,7 +68,7 @@ describe('装备与技能的机会成本和差异',()=>{
     for(let power=1;power<=10;power++)for(const bonuses of [undefined,{resource:10,healing:10}]){
       const heal=learned('generic:buff:heal',power).abilities[0]!;
       for(const suffix of ['barrier','restore']) {
-        const a=unit('a',power);a.abilities=[compileSkill({id:'generic:buff:heal+'+suffix,bonuses},power,a.id)];prepareCombatModel(a,V4_D20);upgradeCombatSkills(a);
+        const a=unit('a',power);a.abilities=[compileSkill({id:'generic:buff:heal+'+suffix,bonuses},power,a.id)];prepareCombatModel(a,SMALL_RULES);upgradeCombatSkills(a);
         const s=a.abilities[0]!,h=s.effects.find(e=>e.op==='heal')!,pure=heal.effects[0]!;
         if(h.op!=='heal'||pure.op!=='heal')throw Error('fixture');
         if(!bonuses)expect(h.amount!).toBeLessThan(pure.amount!);
@@ -81,7 +81,7 @@ describe('装备与技能的机会成本和差异',()=>{
       }
     }
   });
-  it.each([V4_D20,V4_TW,V4_OVERFLOW_D20,V4_OVERFLOW_TW])('$id 同级盾击保持规格缩放，低级盾不能借高级技能穿高级甲',rules=>{
+  it.each([SMALL_RULES,MASS_RULES])('$id 同级盾击保持规格缩放，低级盾不能借高级技能穿高级甲',rules=>{
     for(const power of [3,5,8,10]){
       const a=learned('generic:physical-single:shield',power,rules),d=unit('d',power);prepareCombatModel(d,rules);
       const shield=(p:number)=>({id:'shield',load:2,recipe:{version:'mechanism-v2.3' as const,mechanism:'shield',power:p,quality:3,size:'human' as const,seed:'shield'}});
@@ -91,7 +91,7 @@ describe('装备与技能的机会成本和差异',()=>{
   });
   it('升级旧公式保留技能身份、强化和冷却次数，重复入场及读档不倍增',()=>{
     const a=unit();a.abilities=[compileSkill({id:'generic:magic-single:stun',bonuses:{accuracy:5,damage:4,range:5}},5,a.id)];
-    prepareCombatModel(a,V4_D20);upgradeCombatSkills(a);const skill=a.abilities[0]!;
+    prepareCombatModel(a,SMALL_RULES);upgradeCombatSkills(a);const skill=a.abilities[0]!;
     const expected=structuredClone(skill);
     skill.effectVersion='skill-v4.1';skill.recipe!.version='skill-formula-v1';skill.cost!.amount=3;skill.cooldown=1;
     a.abilityState=[{abilityId:skill.cooldownGroup!,cdLeft:2,used:1}];
@@ -102,14 +102,14 @@ describe('装备与技能的机会成本和差异',()=>{
     const after=structuredClone(a);upgradeCombatSkills(a);expect(a).toEqual(after);
     const custom=structuredClone(after);custom.abilities[0]!.customized=true;custom.abilities[0]!.effectVersion='skill-v4.1';
     const frozen=structuredClone(custom);upgradeCombatSkills(custom);expect(custom).toEqual(frozen);
-    const legacy=learned('generic:magic-single:stun',5,V3_D20),snapshot=structuredClone(legacy);upgradeCombatSkills(legacy);expect(legacy).toEqual(snapshot);
+    const legacy=learned('generic:magic-single:stun',5,SMALL_RULES),snapshot=structuredClone(legacy);upgradeCombatSkills(legacy);expect(legacy).toEqual(snapshot);
   });
   it.each(['small','mass'])('%s 实际混合治疗扣净费用，投掷进入独立装填，存档保留支付记录',mode=>{
     const a=learned('generic:buff:heal+restore',3),d=unit('d',3);
     if(mode==='mass'){a.body='large';d.body='large';}
     a.weapon=compileWeapon({mechanism:'throwing',power:3},{id:'throw',seed:'throw',noVariance:true});a.hp=10;
     const field=standardField();field.tiles.fill('open');
-    const b=mode==='small'?new SmallBattle({combatants:[a,d],battlefield:field,rules:V4_D20,seed:'balance-cast'}):new MassBattle({combatants:[a,d],rules:V4_TW,seed:'balance-cast'});
+    const b=mode==='small'?new SmallBattle({combatants:[a,d],battlefield:field,seed:'balance-cast'}):new MassBattle({combatants:[a,d],seed:'balance-cast'});
     b.start();if(b instanceof SmallBattle){b.turnOrder=['a','d'];b.turnIndex=0;a.pos=38;d.pos=31;}
     const before=a.resources.SP!,hp=a.hp,s=a.abilities[0]!;expect(b.useAbility(a.id,s.id,a.id).ok).toBe(true);
     if(b instanceof MassBattle){b.issue({unitId:d.id,type:'hold'});b.resolveRound();}

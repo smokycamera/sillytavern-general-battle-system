@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, expect, it, vi } from 'vitest';
 import { nativeFixture } from '../../runtime/tests/native-fixture.js';
-import { generateUnit, SmallBattle, standardField, V24_OVERFLOW_D20 } from '../../engine/src/index.js';
+import { generateUnit, SmallBattle, standardField } from '../../engine/src/index.js';
 import { unitRecordFromCombatant } from './unit-state.js';
 import { LLM_SETTINGS_KEY, COMMAND_THINKING_OFF_PARAMS } from './llm-settings.js';
 import { encounterRequest, normalizeContextSettings } from './jev-context.js';
@@ -16,7 +16,7 @@ it('saves and resets generic parameters through the settings UI and lets local A
     unit.id = 'u' + i; return unit;
   });
   const field = standardField(7, 13); field.tiles.fill('open');
-  const battle = new SmallBattle({ combatants: units, battlefield: field, rules: V24_OVERFLOW_D20, seed: 'cancel-ui' });
+  const battle = new SmallBattle({ combatants: units, battlefield: field,  seed: 'cancel-ui' });
   battle.start(); battle.turnOrder = ['u0', 'u1', 'u2']; battle.turnIndex = 0;
   units.forEach((u, i) => { u.pos = 35 + i * 2; });
   const brief = (side: 'enemy' | 'neutral') => ({ battleSeed: battle.seed, side, brief: { name: side, persona: '谨慎', known: [], mission: '守住' }, memory: { plan: '', notes: [], terrain: [] } });

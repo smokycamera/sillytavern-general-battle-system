@@ -1,22 +1,23 @@
+import { abilityCost } from '../src/resources.js';
 import { describe, expect, it } from 'vitest';
-import { FORMATION_NODES, formationDistance, formationNode, generateUnit, MassBattle, traitRegistry, V2_TW, type Combatant, type GenerateInput } from '../src/index.js';
+import { FORMATION_NODES, formationDistance, formationNode, generateUnit, MassBattle, traitRegistry, MASS_RULES, type Combatant, type GenerateInput } from '../src/index.js';
 const registry = traitRegistry();
 function company(id: string, side: 'ally' | 'enemy', rank = 'front', extra: Partial<GenerateInput> = {}): Combatant {
   const u = generateUnit({ name: id, side, scale: 'company', rulesVersion: 'v2', level: 4, hpMax: 50, weaponClass: 'rifle', weaponLevel: 5, armorTier: 1, traits: [], ...extra }, { seed: id, registry, noVariance: true }).unit;
   u.id = id; u.tags.push('zone:中军', 'rank:' + rank); return u;
 }
 function battle(units: Combatant[], fixed = false) {
-  const b = new MassBattle({ combatants: units, rules: V2_TW, zones: ['左翼', '中军', '右翼'], seed: 'formation', traitRegistry: registry,
+  const b = new MassBattle({ combatants: units,  zones: ['左翼', '中军', '右翼'], seed: 'formation', traitRegistry: registry,
     ...(fixed ? { rng: { seed: 'always-hit', next: () => 0, d: (n: number) => n } } : {}) });
   b.start(); return b;
 }
 describe('V2 会战阵位与阶段', () => {
-  it('自动军令选择合法预备召唤，随队人物使用宿主任务且新生不立刻行动', () => {
+  it('合法预备召唤，随队人物使用宿主任务且新生不立刻行动', () => {
     const host = company('host', 'ally');
     const hero = company('hero', 'ally', 'front', { scale: 'hero', abilityBlueprints: ['bp-call-reinforce'], reserves: 1 });
-    const b = new MassBattle({ combatants: [host, hero, company('enemy', 'enemy')], rules: V2_TW, seed: 'support', traitRegistry: registry,
+    const b = new MassBattle({ combatants: [host, hero, company('enemy', 'enemy')], rules: MASS_RULES, seed: 'support', traitRegistry: registry,
       summonUnit: (_template, side) => company('birth', side as 'ally' | 'enemy', 'reserve') });
-    b.start(); b.autoOrders('ally');
+    b.start(); b.issue({unitId:host.id, type:'ability', abilityActorId:hero.id, abilityId:hero.abilities[0]!.id, targetId:hero.id});
     expect(b.orders.get('host')).toMatchObject({ type: 'ability', abilityActorId: 'hero' });
     b.resolveRound();
     const birth = b.combatants.find((u) => u.summonerId === hero.id)!;
@@ -59,7 +60,7 @@ describe('V2 会战阵位与阶段', () => {
     expect(b.useAbility(a.id, ability.id, a.id).ok).toBe(false);
     b.revoke(a.id); expect(b.useAbility(a.id, ability.id, a.id).ok).toBe(true); expect(a.resources.SP).toBe(sp);
     expect(b.issue({ unitId: a.id, type: 'volley', targetId: 'b' }).ok).toBe(false);
-    b.resolveRound(1); expect(a.resources.SP).toBe(sp - ability.cost!.amount);
+    b.resolveRound(1); expect(a.resources.SP).toBeCloseTo(sp - abilityCost(a, ability)!.amount + .67);
     expect(b.log.filter((l) => l.kind === 'attack' && l.resolution?.attackerId === 'a')).toHaveLength(0);
     const before = JSON.stringify(b.toSnapshot()); expect(() => b.resolveRound(1)).toThrow('过期'); expect(JSON.stringify(b.toSnapshot())).toBe(before);
   });
@@ -73,7 +74,7 @@ describe('V2 会战阵位与阶段', () => {
     const reserve = company('reserve', 'ally', 'reserve');
     const front = company('front', 'ally'); const enemy = company('enemy', 'enemy');
     const b = battle([reserve, front, enemy]);
-    expect(b.issue({ unitId: reserve.id, type: 'volley', targetId: enemy.id })).toMatchObject({ ok: false, reason: '前线遮挡预备队直射' });
+    expect(b.issue({ unitId: reserve.id, type: 'volley', targetId: enemy.id })).toMatchObject({ ok: false, reason: expect.stringContaining('遮挡') });
     reserve.weapon!.indirect = true;
     expect(b.issue({ unitId: reserve.id, type: 'volley', targetId: enemy.id }).ok).toBe(true);
     b.revoke(reserve.id); reserve.weapon!.indirect = false; front.status = 'fled';

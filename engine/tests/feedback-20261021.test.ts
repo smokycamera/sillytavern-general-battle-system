@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { generateUnit, SmallBattle, MassBattle, standardField, moraleProfile, commandAuraRange, grantTraitSource,
-  V23_OVERFLOW_D20, V24_OVERFLOW_D20, V24_OVERFLOW_TW, type Combatant, type GenerateInput } from '../src/index.js';
+  SMALL_RULES, type Combatant, type GenerateInput
+} from '../src/index.js';
 import { playerTraitLevelDescription } from '../../panel/src/player-trait-description.js';
 
 function unit(id: string, side: 'ally' | 'enemy', extra: Partial<GenerateInput> = {}): Combatant {
@@ -8,7 +9,7 @@ function unit(id: string, side: 'ally' | 'enemy', extra: Partial<GenerateInput> 
     weaponClass: 'spear', weaponLevel: 5, armorTier: 1, traits: [], ...extra }, { seed: 'feedback' + id, noVariance: true }).unit;
   u.id = id; u.moraleLocked = true; return u;
 }
-function grid(units: Combatant[], rules = V24_OVERFLOW_D20) {
+function grid(units: Combatant[], rules = SMALL_RULES) {
   const f = standardField(7, 9); f.tiles.fill('open'); f.layerVersion = 1; f.structures = f.tiles.map(() => null);
   f.spatialRulesVersion = 2; f.groundHeight = f.tiles.map(() => 0);
   const b = new SmallBattle({ combatants: units, rules, battlefield: f, seed: 'feedback' });
@@ -48,27 +49,27 @@ describe('反馈：警戒和长矛对峙', () => {
 });
 
 describe('反馈：统率范围按特质等级成长', () => {
-  it('小战实际范围、最高外部来源、视线、失能和旧规则一致', () => {
-    for (const rules of [V23_OVERFLOW_D20, V24_OVERFLOW_D20]) {
+  it('小战实际范围、最高外部来源、视线、失能和读档结果一致', () => {
+    { const rules = SMALL_RULES;
       const a = unit('a', 'ally'), c = unit('c', 'ally', { traits: ['commander'], traitLevels: { commander: 1 } }), e = unit('e', 'enemy');
       const actual = grid([a, c, e], rules); a.pos = 57; c.pos = 22; e.pos = 6;
       expect(moraleProfile(actual.observationContext(), a).command).toBe(0);
       grantTraitSource(c, { id: 'standard', name: '军旗', kind: 'blessing', traitIds: ['commander'], traitLevels: { commander: 5 }, duration: { kind: 'permanent' } });
-      expect(commandAuraRange(c, 'small')).toBe(rules === V24_OVERFLOW_D20 ? 5 : 3);
-      expect(moraleProfile(actual.observationContext(), a).command > 0).toBe(rules === V24_OVERFLOW_D20);
-      if (rules === V24_OVERFLOW_D20) {
+      expect(commandAuraRange(c, 'small')).toBe(5);
+      expect(moraleProfile(actual.observationContext(), a).command > 0).toBe(true);
+      {
         expect(playerTraitLevelDescription('commander', 5, c.traitLevelModel, c.commandRangeModel)).toContain('5格');
         actual.battlefield!.tiles[36] = 'wall'; expect(moraleProfile(actual.observationContext(), a).command).toBe(0);
         actual.battlefield!.tiles[36] = 'open'; c.conditions.push({ id: 'stunned', dur: 1 });
         expect(moraleProfile(actual.observationContext(), a).command).toBe(0);
       }
       const restored = SmallBattle.fromSnapshot(structuredClone(actual.toSnapshot()));
-      expect(commandAuraRange(restored.byId(c.id), 'small')).toBe(rules === V24_OVERFLOW_D20 ? 5 : 3);
+      expect(commandAuraRange(restored.byId(c.id), 'small')).toBe(5);
     }
   });
   it('会战范围从1阵位成长为2、3阵位，恐惧仍按原范围', () => {
     const a = unit('a', 'ally', { scale: 'company', hpMax: 10 }), c = unit('c', 'ally', { scale: 'company', hpMax: 10, traits: ['commander'], traitLevels: { commander: 1 } }), e = unit('e', 'enemy', { scale: 'company', hpMax: 10, traits: ['fear'] });
-    const b = new MassBattle({ combatants: [a, c, e], rules: V24_OVERFLOW_TW, seed: 'command-range' }); b.start();
+    const b = new MassBattle({ combatants: [a, c, e],  seed: 'command-range' }); b.start();
     a.formationPosition = 'ally:中军:front'; c.formationPosition = 'ally:中军:reserve'; e.formationPosition = 'enemy:中军:reserve';
     expect(moraleProfile(b.observationContext(), a).command).toBe(0);
     c.traitLevels = { commander: 5 }; expect(commandAuraRange(c, 'mass')).toBe(2);

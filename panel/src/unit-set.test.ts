@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { generateUnit, traitRegistry, xpProgress, SmallBattle, MassBattle, standardField, V42_OVERFLOW_D20, V5_D20, activeConditionIds, activeTraitIds, traitLevel, traitSourceActive, grantTraitSource } from '../../engine/src/index.js';
+import { generateUnit, traitRegistry, xpProgress, SmallBattle, MassBattle, standardField, SMALL_RULES, activeConditionIds, activeTraitIds, traitLevel, traitSourceActive, grantTraitSource } from '../../engine/src/index.js';
 import { applyCombatDamage } from '../../engine/src/recovery.js';
 import { memberHealth } from '../../engine/src/member-health.js';
 import { reuniteTransportGroups } from '../../engine/src/small/transport-groups.js';
@@ -118,7 +118,7 @@ describe('小战坐骑与运输载具', () => {
   const infantry = '<spawn name="步兵班" side="ally" scale="company" hpMax="8" level="2" weapon="步枪L5" aboard="APC渡鸦"/>';
   const apc = '<spawn name="APC渡鸦" side="ally" scale="hero" body="vehicle" level="3" platform="运输载具L5+4防御" seats="8" armor="重甲L5" skills="烟幕:烟幕L3"/>';
   const foe = '<spawn name="对手" side="enemy" scale="hero" level="3"/>';
-  function battleFrom(events: string, grid = false, rules?: typeof V42_OVERFLOW_D20) {
+  function battleFrom(events: string, grid = false, rules?: typeof SMALL_RULES) {
     const next = transactText(setup(), '<tb>'+events+foe+'</tb>').next();
     const combatants = next.rosterIds!.map(id => materializeUnitRecord(next.storage!.find(r => r.id === id)!,reg));
     const battle = new SmallBattle({combatants, rules, battlefield:grid ? standardField(7,9) : undefined, seed:'platforms'});
@@ -138,7 +138,7 @@ describe('小战坐骑与运输载具', () => {
     expect(b.active?.id).toBe(passenger.id);
     b.platforms.act(passenger,'leave',passenger.id);
     expect(passenger.ride).toBeUndefined();
-    expect(b.getTurnEconomy(passenger.id)).toMatchObject({moveAvailable:false,actionAvailable:true});
+    expect(b.getTurnEconomy(passenger.id)).toMatchObject({moveAvailable:true,actionAvailable:true});
     expect(() => battleFrom(apc+apc+infantry)).toThrow(/重名/);
   });
   it('unit_set 改平台和规模后可超员绑定，入场按席位分组并保留伤势', () => {
@@ -149,7 +149,7 @@ describe('小战坐骑与运输载具', () => {
     expect(units.find(u => u.id === carrier.id)).toMatchObject({scale:'company',hp:2,platform:{kind:'open',power:4,bonuses:{defense:2}}});
     const rider = units.find(u => u.id === squad.id)!;
     expect(rider.ride).toMatchObject({platformId:carrier.id,mode:'mount'});
-    const b = new SmallBattle({combatants:units,rules:V42_OVERFLOW_D20,battlefield:standardField(7,9),seed:'entry'});
+    const b = new SmallBattle({combatants:units,battlefield:standardField(7,9),seed:'entry'});
     applyCombatDamage(rider,1,1);
     const hp = memberHealth(rider);
     b.start();
@@ -161,7 +161,7 @@ describe('小战坐骑与运输载具', () => {
     expect(saved.turnOrder).toContain(foot.id);
   });
   it('先部署乘员再建五辆八座车，受损只波及失去座位的八人，分队读档和归队守恒', () => {
-    const battle = battleFrom(infantry.replace('hpMax="8"','hpMax="40"') + apc.replace('scale="hero"','scale="company" hpMax="5"'),false,V42_OVERFLOW_D20);
+    const battle = battleFrom(infantry.replace('hpMax="8"','hpMax="40"') + apc.replace('scale="hero"','scale="company" hpMax="5"'),false,SMALL_RULES);
     const passenger = battle.combatants[0]!, carrier = battle.combatants[1]!;
     expect(carrier.weapon).toBeUndefined();
     expect(passenger.ride?.seats).toEqual([[0,40]]);
@@ -187,7 +187,7 @@ describe('小战坐骑与运输载具', () => {
     expect(settled.records.find(r => r.id === passenger.id)?.hp).toBe(40);
   });
   it('部分骑乘、部分下马保留原人数，魅惑或嘲讽时无法借坐骑切换行动', () => {
-    const battle = battleFrom(infantry.replace(' aboard="APC渡鸦"','') + '<spawn name="马群" side="ally" scale="company" hpMax="8" body="large" platform="坐骑L2" level="2"/>',false,V42_OVERFLOW_D20);
+    const battle = battleFrom(infantry.replace(' aboard="APC渡鸦"','') + '<spawn name="马群" side="ally" scale="company" hpMax="8" body="large" platform="坐骑L2" level="2"/>',false,SMALL_RULES);
     const rider = battle.combatants[0]!, horse = battle.combatants[1]!;
     while (battle.active?.id !== rider.id) battle.endTurn();
     horse.pos = rider.pos;
@@ -208,7 +208,7 @@ describe('小战坐骑与运输载具', () => {
   });
   it('装载、离开和摔落后战中合并，保留实际伤势且减员只计一次经验', () => {
     const b = battleFrom(infantry.replace('aboard="APC渡鸦"','mount="马群"')
-      + '<spawn name="马群" side="ally" scale="company" hpMax="8" body="large" platform="坐骑L2" level="2"/>',false,V42_OVERFLOW_D20);
+      + '<spawn name="马群" side="ally" scale="company" hpMax="8" body="large" platform="坐骑L2" level="2"/>',false,SMALL_RULES);
     const rider = b.combatants[0]!, horses = b.combatants[1]!, foe = b.combatants[2]!;
     while (b.active?.id !== rider.id) b.endTurn();
     const perMember = rider.formation!.memberHp;
@@ -453,7 +453,7 @@ describe('正文战外全字段事务（定向验证）',()=>{
     expect(anchoredWeapon(unit.weapon)).toMatchObject({baseDice:'2d6',damageScale:2,penetration:25,range:2});
     expect(anchoredProtection(unit,'kinetic')).toBe(3);expect(unit.armor!.powerScale).toBe(2);expect(armorPowerScale(unit)).toBe(1);
     const skill=structuredClone(unit.abilities[0]);
-    new SmallBattle({combatants:[unit],rules:V5_D20,seed:'open-unit-battle',traitRegistry:reg});
+    new SmallBattle({combatants:[unit],seed:'open-unit-battle',traitRegistry:reg});
     expect(unit.abilities[0]).toEqual(skill);expect(unit.preparedAbilityIds).toEqual([skill!.id]);expect(unit.weapon!.range).toBe(2);
   });
   it('编队人数、成员伤势、资源和清除字段可以精确保存',()=>{

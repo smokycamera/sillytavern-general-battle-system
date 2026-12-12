@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { generateUnit, SmallBattle, MassBattle, standardField, traitRegistry, V2_D20, V2_TW, type Combatant } from '../src/index.js';
+import { generateUnit, SmallBattle, MassBattle, standardField, traitRegistry, type Combatant } from '../src/index.js';
 const registry = traitRegistry();
 function unit(id: string, side: Combatant['side'], traits: string[] = []) {
   const u = generateUnit({ name: id, side, scale: 'hero', rulesVersion: 'v2', level: 3, hpMax: 500, weaponClass: 'bow', weaponLevel: 5, armorTier: 1, traits }, { registry, seed: id, noVariance: true }).unit;
@@ -8,7 +8,7 @@ function unit(id: string, side: Combatant['side'], traits: string[] = []) {
 function small(traits: string[] = []) {
   const a = unit('a', 'ally', traits), b = unit('hiddenEnemy', 'enemy');
   const field = standardField(); field.tiles.fill('open');
-  const battle = new SmallBattle({ rules: V2_D20, combatants: [a, b], battlefield: field, field: { tags: ['night'] }, seed: 'observation' });
+  const battle = new SmallBattle({  combatants: [a, b], battlefield: field, field: { tags: ['night'] }, seed: 'observation' });
   battle.start(); battle.turnOrder = [a.id, b.id]; battle.turnIndex = 0; a.pos = 45; b.pos = 17;
   return { a, b, battle };
 }
@@ -20,7 +20,7 @@ describe('按阵营观测事实', () => {
     });
     expect(moves[0]).toEqual(moves[1]);
     const a = unit('a', 'ally'), b = unit('b', 'enemy'); a.scale = b.scale = 'company'; a.tags.push('zone:左翼'); b.tags.push('zone:右翼');
-    const battle = new MassBattle({ rules: V2_TW, combatants: [a, b], field: { tags: ['night'] }, seed: 'scout-mass' }); battle.start();
+    const battle = new MassBattle({  combatants: [a, b], field: { tags: ['night'] }, seed: 'scout-mass' }); battle.start();
     expect(battle.visibleCombatants('ally')).not.toContain(b); battle.autoOrders('ally');
     expect(battle.orders.get(a.id)?.targetId).toBeUndefined();
     battle.issue({ unitId: b.id, type: 'hold' }); battle.resolveRound(); battle.autoOrders('ally');
@@ -66,7 +66,7 @@ describe('按阵营观测事实', () => {
   it('会战夜间目标过滤与实际下令共用观测，随队夜视只按宿主位置侦察', () => {
     const a = unit('a', 'ally'), b = unit('hiddenEnemy', 'enemy'); a.scale = b.scale = 'company';
     a.tags.push('rank:rear'); b.tags.push('rank:rear');
-    const battle = new MassBattle({ rules: V2_TW, combatants: [a, b], field: { tags: ['night'] }, seed: 'mass-observation' }); battle.start();
+    const battle = new MassBattle({  combatants: [a, b], field: { tags: ['night'] }, seed: 'mass-observation' }); battle.start();
     expect(battle.visibleCombatants('ally')).not.toContain(b);
     expect(battle.issue({ unitId: a.id, type: 'volley', targetId: b.id })).toEqual({ ok: false, reason: '尚未观测到目标' });
     const scout = unit('scout', 'ally', ['night-fighter']); scout.tags.push('rank:reserve', 'zone:左翼');

@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { generateUnit, generatedField, SmallBattle, MassBattle, standardField, traitRegistry, V2_D20, V2_TW, type GenerateInput, type Combatant } from '../engine/src/index.js';
+import { generateUnit, generatedField, SmallBattle, MassBattle, standardField, traitRegistry, SMALL_RULES, MASS_RULES, type GenerateInput, type Combatant } from '../engine/src/index.js';
 const registry = traitRegistry();
 const probe = process.argv.includes('--probe'), currentFields = process.argv.includes('--p6');
 const pairs = probe ? 3 : 500;
@@ -64,7 +64,7 @@ function grid(seed: number, reverse: boolean, scenario: 'rifle' | 'objective' | 
     : [unit('reference', side, scenario === 'rifle' ? {} : { weaponClass: 'bow', weaponLevel: 2, armorTier: 4, armorLevel: 10 }), unit('opponent', foe, scenario === 'rifle' ? {} : { weaponClass: 'bow', weaponLevel: 2, armorTier: 4, armorLevel: 10 })];
   const field = currentFields ? generatedField('paired:' + seed, 7, 9, [(['plains', 'forest', 'mountain', 'urban'] as const)[seed % 4]!]) : standardField();
   if (scenario === 'objective' || scenario === 'greedy') { field.objective = { kind: 'control', cell: reverse ? 28 : 34, rounds: 2, limit: 12 }; }
-  const b = new SmallBattle({ combatants: units, seed: 'paired:' + seed, rules: V2_D20, battlefield: field, traitRegistry: registry });
+  const b = new SmallBattle({ combatants: units, seed: 'paired:' + seed, rules: SMALL_RULES, battlefield: field, traitRegistry: registry });
   b.start();
   units.forEach((u) => { u.pos = u.side === 'ally' ? 52 : 10; });
   if (close) { units[0]!.pos = 31; units[1]!.pos = reverse ? 38 : 24; }
@@ -93,7 +93,7 @@ function mass(seed: number, reverse: boolean, summon: boolean, offsetMelee = fal
     units[1] = unit('opponent', foe, { scale: 'company', hpMax: 50, weaponClass: 'sword' });
     units[0]!.tags.push('zone:左翼'); units[1]!.tags.push('zone:中军');
   }
-  const b = new MassBattle({ combatants: units, seed: 'paired:' + seed, rules: V2_TW, traitRegistry: registry, zones: ['左翼', '中军', '右翼'],
+  const b = new MassBattle({ combatants: units, seed: 'paired:' + seed, rules: MASS_RULES, traitRegistry: registry, zones: ['左翼', '中军', '右翼'],
     summonUnit: (_template, side, seed) => unit(seed!, side as 'ally' | 'enemy', { scale: 'company', hpMax: 10 }) });
   b.start(); const originals = structuredClone(units); let steps = 0;
   while (!b.isOver() && steps++ < 80) { b.autoOrders('ally'); b.autoOrders('enemy'); b.resolveRound(); }
@@ -101,7 +101,7 @@ function mass(seed: number, reverse: boolean, summon: boolean, offsetMelee = fal
 }
 function advancedMass(seed: number, reverse: boolean, scenario: 'stealth' | 'air-control' | 'riding' | 'vehicle'): Result {
   const side = reverse ? 'enemy' : 'ally', foe = reverse ? 'ally' : 'enemy';
-  const reference: Partial<GenerateInput> = scenario === 'stealth' ? { weaponClass: 'sword', traits: ['stalk', 'fast'] }
+  const reference: Partial<GenerateInput> = scenario === 'stealth' ? { weaponClass: 'sword', traits: ['stalk', ] }
     : scenario === 'air-control' ? { abilityBlueprints: [{ id: 'bp-binding', level: 7 }, { id: 'bp-firestorm', level: 6 }] }
     : scenario === 'riding' ? { weaponClass: 'bow', mount: true, traits: ['mounted-archer'] }
     : { body: 'vehicle', weaponClass: 'cannon', weaponLevel: 7, stabilized: true, armorTier: 3 };
@@ -109,7 +109,7 @@ function advancedMass(seed: number, reverse: boolean, scenario: 'stealth' | 'air
     : { weaponClass: 'sword', traits: ['charge-strong'] };
   const units = [unit('reference', side, { scale: 'company', hpMax: 50, ...reference }), unit('opponent', foe, { scale: 'company', hpMax: 50, ...opponent })];
   units[0]!.tags.push('zone:左翼', 'rank:rear'); units[1]!.tags.push('zone:中军', 'rank:front');
-  const b = new MassBattle({ combatants: units, rules: V2_TW, traitRegistry: registry, seed: 'paired:' + seed,
+  const b = new MassBattle({ combatants: units, rules: MASS_RULES, traitRegistry: registry, seed: 'paired:' + seed,
     field: { tags: scenario === 'stealth' ? ['night', 'forest'] : [] } });
   b.start(); const originals = structuredClone(units); let steps = 0;
   while (!b.isOver() && steps++ < 80) {

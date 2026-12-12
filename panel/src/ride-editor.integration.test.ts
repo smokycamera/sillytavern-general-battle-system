@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { expect, it, vi } from 'vitest';
-import { generateUnit, SmallBattle, standardField, V42_OVERFLOW_D20 } from '../../engine/src/index.js';
+import { generateUnit, SmallBattle, standardField, SMALL_RULES } from '../../engine/src/index.js';
 import { nativeFixture } from '../../runtime/tests/native-fixture.js';
 import { knownBattleUnits } from './battle-reports.js';
 import { unitRecordFromCombatant } from './unit-state.js';
@@ -52,7 +52,7 @@ it('从队伍载具卡装载，在配装乘员卡离开，再绑定并从载具�
     opponent!.side = hidden!.side = 'enemy';
     opponent!.body = 'vehicle'; opponent!.platform = {kind:'transport',power:4}; opponent!.seats = 4;
     hidden!.ride = {platformId:'opponent',mode:'aboard'};
-    const battle = new SmallBattle({combatants:[rider!,carrier!,opponent!,hidden!],battlefield:standardField(),rules:V42_OVERFLOW_D20,seed:'live-team'});
+    const battle = new SmallBattle({combatants:[rider!,carrier!,opponent!,hidden!],battlefield:standardField(),rules:SMALL_RULES,seed:'live-team'});
     battle.start();
     const known = knownBattleUnits(battle).map(u => u.id);
     expect(known).toContain('rider'); expect(known).not.toContain('hidden');

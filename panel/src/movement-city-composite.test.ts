@@ -1,5 +1,5 @@
 import {describe,it,expect,vi} from 'vitest';
-import {generateUnit,traitRegistry,SmallBattle,MassBattle,V32_OVERFLOW_D20,V33_OVERFLOW_D20,V33_OVERFLOW_TW,V35_OVERFLOW_D20,
+import {generateUnit,traitRegistry,SmallBattle,MassBattle,SMALL_RULES,MASS_RULES,
   prepareCombatModel,prepareSkillModel,movementPoints,compileSkill,upgradeCombatSkills,applySkillTrait,activeTraitIds,expireTraitSources,standardField,type Combatant} from '../../engine/src/index.js';
 import {areaTargets} from '../../engine/src/area-effects.js';
 import {loadRatio} from '../../engine/src/equipment-load.js';
@@ -21,13 +21,12 @@ describe('移动、开放城墙与组合技能的实际行为',()=>{
  it('基础移动2的重甲单位不超负载时，每次激活均能进入相邻崎岖地，旧规则冻结',()=>{
   const a=unit('a'),d=unit('d','enemy');a.speedTier=2;
   const field=standardField();field.tiles.fill('rough');field.layerVersion=1;field.structures=field.tiles.map(()=>null);field.movementCostModel='minimum-step-v1';
-  let b=new SmallBattle({combatants:[a,d],battlefield:field,rules:V33_OVERFLOW_D20,seed:'wear-rough'});b.start();b.turnOrder=['a','d'];b.turnIndex=0;a.pos=31;d.pos=3;
+  let b=new SmallBattle({combatants:[a,d],battlefield:field,seed:'wear-rough'});b.start();b.turnOrder=['a','d'];b.turnIndex=0;a.pos=31;d.pos=3;
   expect(loadRatio(a)).toBeLessThan(.8);expect(movementPoints(a)).toBeCloseTo(1.9);
   for(const p of [30,29,28]) {
    expect(b.pathPreview('a',p).path).toBeDefined();b.moveTo('a',p);expect(b.byId('a').pos).toBe(p);
    b.endTurn();b.endTurn();b=SmallBattle.fromSnapshot(structuredClone(b.toSnapshot()));
   }
-  const old=unit('old');old.speedTier=2;prepareCombatModel(old,V32_OVERFLOW_D20);expect(movementPoints(old)).toBeCloseTo(1.7);
  });
  it('括号共享等级和类别后的共享等级都保留单项L，重新解析与保存恢复一致',()=>{
   const specs=['震慑旋斩:（物理范围+近战+环形+惊惧）L4','震慑旋斩:（物理范围+近战+环形+惊惧L3）L4','震慑旋斩:物理范围L4+近战+环形+惊惧L2'];
@@ -42,7 +41,7 @@ describe('移动、开放城墙与组合技能的实际行为',()=>{
    const ns=namespaceOf(source),binding=captureGeneration({},ns,String(i));binding.complete=true;
    const saved=prepareNarrativeTransaction({},proposalFromMessage(source,binding)!,ns,true);
    const loaded=materializeUnitRecord(JSON.parse(JSON.stringify(saved.storage![0]!)),registry);
-   prepareCombatModel(loaded,V33_OVERFLOW_D20);upgradeCombatSkills(loaded);
+   prepareCombatModel(loaded,SMALL_RULES);upgradeCombatSkills(loaded);
    expect(loaded.abilities[0]!.effects.find(e=>e.op==='condition'&&e.conditionId==='fearful')).toMatchObject(fear!);
   }
  });
@@ -67,23 +66,24 @@ describe('移动、开放城墙与组合技能的实际行为',()=>{
    const plain=`（buff+${word}+治疗L2）L4`,written=`（buff+${word}L9+治疗L2）L4`;
    const spec=parseAbilitySpec(written)[0]!;expect(spec,word).toEqual(parseAbilitySpec(plain)[0]);
    const a=unit('fixed-'+word);a.abilities=[compileSkill({id:spec.blueprintId},spec.level!,a.id,'skills-v4')];
-   prepareSkillModel(a,V33_OVERFLOW_D20);prepareCombatModel(a,V33_OVERFLOW_D20);upgradeCombatSkills(a);
+   prepareSkillModel(a,SMALL_RULES);prepareCombatModel(a,SMALL_RULES);upgradeCombatSkills(a);
    expect(a.abilities[0]!.recipe?.modifierPowers).toEqual({heal:2});
    const trait=a.abilities[0]!.effects.find(e=>e.op==='trait')!;
-   expect(trait).toMatchObject({op:'trait',dur:1});expect(trait).not.toHaveProperty('level');
+   expect(trait).toMatchObject({op:'trait',dur:4});expect(trait).not.toHaveProperty('level');
    if(trait.op!=='trait')throw Error('fixture');
    applySkillTrait(a,a,a.abilities[0]!,trait,'fixed');
    expect(activeTraitIds(a)).toContain(trait.traitId);
    expect(a.traitSources?.at(-1)).not.toHaveProperty('traitLevels');
    expect(a.abilities[0]!.effects.find(e=>e.op==='heal')).toMatchObject({power:2});
    expect(combatantFromUnknown(JSON.parse(JSON.stringify(a))).abilities).toEqual(a.abilities);
-   expireTraitSources(a,'rounds');expect(activeTraitIds(a)).not.toContain(trait.traitId);
+   for (let i = 0; i < trait.dur; i++) expireTraitSources(a,'rounds');
+   expect(activeTraitIds(a)).not.toContain(trait.traitId);
   }
  });
  it('飞行与治疗各保留单项等级，共享L只作为技能等级',()=>{
   const spec=parseAbilitySpec('（buff+飞行L9+治疗L2）L4')[0]!;expect(spec.level).toBe(4);
   const a=unit('graded-flight');a.abilities=[compileSkill({id:spec.blueprintId},spec.level!,a.id,'skills-v4')];
-  const b=new SmallBattle({combatants:[a,unit('d','enemy')],battlefield:standardField(),rules:V35_OVERFLOW_D20,seed:'graded-flight'});b.start();
+  const b=new SmallBattle({combatants:[a,unit('d','enemy')],battlefield:standardField(),rules:SMALL_RULES,seed:'graded-flight'});b.start();
   expect(a.abilities[0]!.recipe?.modifierPowers).toEqual({heal:2,'trait-flying':9});
   const trait=a.abilities[0]!.effects.find(e=>e.op==='trait')!;
   expect(trait).toMatchObject({op:'trait',traitId:'flying',level:9,dur:3});
@@ -99,9 +99,8 @@ describe('移动、开放城墙与组合技能的实际行为',()=>{
   const a=unit('a'),d=unit('d','enemy'),f=standardField();f.tiles.fill('open');
   const spec=parseAbilitySpec('物理范围L4+近战+环形+惊惧L2')[0]!;
   a.abilities=[compileSkill({id:spec.blueprintId},4,'a','skills-v4')];a.preparedAbilityIds=[a.abilities[0]!.id];
-  const b=new SmallBattle({combatants:[a,d],battlefield:f,rules:V33_OVERFLOW_D20,seed:'ring-actual'});b.start();b.turnOrder=['a','d'];b.turnIndex=0;a.pos=31;d.pos=30;
-  expect(areaTargets({units:[a,d],mode:'small',fieldTags:[],battlefield:f,rules:V33_OVERFLOW_D20},a,d,a.abilities[0]!,u=>u.side==='enemy')).toEqual([d]);
-  expect(areaTargets({units:[a,d],mode:'small',fieldTags:[],battlefield:f,rules:V32_OVERFLOW_D20},a,d,a.abilities[0]!,u=>u.side==='enemy')).toEqual([]);
+  const b=new SmallBattle({combatants:[a,d],battlefield:f,seed:'ring-actual'});b.start();b.turnOrder=['a','d'];b.turnIndex=0;a.pos=31;d.pos=30;
+  expect(areaTargets({units:[a,d],mode:'small',fieldTags:[],battlefield:f,rules:SMALL_RULES },a,d,a.abilities[0]!,u=>u.side==='enemy')).toEqual([d]);
   let rolls=0;const dice=vi.spyOn(b.rng,'d').mockImplementation(sides=>sides===20&&rolls++===0?20:1);
   const result=b.useAbility('a',a.abilities[0]!.id,'d');expect(result.ok,result.reason).toBe(true);dice.mockRestore();
   expect(d.conditions.some(c=>c.id==='fearful')).toBe(true);
@@ -111,7 +110,7 @@ describe('移动、开放城墙与组合技能的实际行为',()=>{
  it('混合治疗、防护与高于共享等级的授予特质，入场后仍各用自己的L',()=>{
   const a=unit('a'),d=unit('d','enemy'),spec=parseAbilitySpec('（buff+治疗L2+屏障L3+防御L4+守护L6）L5')[0]!;
   a.abilities=[compileSkill({id:spec.blueprintId},spec.level!,'a','skills-v4')];
-  const b=new SmallBattle({combatants:[a,d],battlefield:standardField(),rules:V33_OVERFLOW_D20,seed:'mixed-support'});b.start();
+  const b=new SmallBattle({combatants:[a,d],battlefield:standardField(),rules:SMALL_RULES,seed:'mixed-support'});b.start();
   const effects=a.abilities[0]!.effects;
   expect(effects).toEqual(expect.arrayContaining([
    expect.objectContaining({op:'heal',power:2}),expect.objectContaining({op:'barrier',defensePower:3}),
@@ -123,8 +122,8 @@ describe('移动、开放城墙与组合技能的实际行为',()=>{
   const a=unit('a'),d=unit('d','enemy');a.scale='company';d.scale='company';
   a.tags.push('zone:中军','rank:front');d.tags.push('zone:中军','rank:front');
   const spec=parseAbilitySpec('物理范围L4+近战+环形+惊惧L2')[0]!,skill=compileSkill({id:spec.blueprintId},4,'a','skills-v4');
-  const b=new MassBattle({combatants:[a,d],rules:V33_OVERFLOW_TW,seed:'ring-mass'});b.start();
-  expect(areaTargets({units:[a,d],mode:'mass',fieldTags:[],rules:V33_OVERFLOW_TW},a,d,skill,u=>u.side==='enemy')).toEqual([d]);
+  const b=new MassBattle({combatants:[a,d],seed:'ring-mass'});b.start();
+  expect(areaTargets({units:[a,d],mode:'mass',fieldTags:[],rules:MASS_RULES },a,d,skill,u=>u.side==='enemy')).toEqual([d]);
   const snap=b.toSnapshot();expect(MassBattle.fromSnapshot(structuredClone(snap)).toSnapshot()).toEqual(snap);
  });
  it('中央城区的正面城墙连成开放防线，后方可通行且不强制围成方框',()=>{

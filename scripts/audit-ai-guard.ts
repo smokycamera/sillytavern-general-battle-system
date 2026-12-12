@@ -1,4 +1,4 @@
-import { generateUnit, SmallBattle as CurrentSmallBattle, MassBattle as CurrentMassBattle, standardField, traitRegistry, V4_D20, V4_TW, memberHealth, type Combatant, type GenerateInput } from '../engine/src/index.js';
+import { generateUnit, SmallBattle as CurrentSmallBattle, MassBattle as CurrentMassBattle, standardField, traitRegistry, SMALL_RULES, MASS_RULES, memberHealth, type Combatant, type GenerateInput } from '../engine/src/index.js';
 import { bracePose } from '../engine/src/tactics.js';
 import { writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -7,7 +7,7 @@ const registry = traitRegistry();
 const baseline = process.argv.find(arg => arg.startsWith('--baseline='))?.slice('--baseline='.length);
 const { SmallBattle, MassBattle } = baseline ? await import(pathToFileURL(resolve(baseline, 'engine/src/index.ts')).href) : { SmallBattle: CurrentSmallBattle, MassBattle: CurrentMassBattle };
 const make = (id:string, side:'ally'|'enemy', extra:Partial<GenerateInput> = {}) => { const u = generateUnit({ rulesVersion:'v2', name:id, side, scale:'hero', level:4, hpMax:500, armorTier:0, weaponClass:'sword', weaponLevel:1, traits:[], ...extra }, {registry, seed:id, noVariance:true}).unit; u.id=id; return u; };
-const grid = (units:Combatant[], night=false, field=standardField()) => { field.tiles.fill('open'); const b=new SmallBattle({combatants:units,rules:V4_D20,traitRegistry:registry,seed:'ai-audit',battlefield:field,field:{tags:night?['night']:[]}});b.start();b.turnOrder=units.map(u=>u.id);b.turnIndex=0;return b; };
+const grid = (units:Combatant[], night=false, field=standardField()) => { field.tiles.fill('open'); const b=new SmallBattle({combatants:units,rules:SMALL_RULES,traitRegistry:registry,seed:'ai-audit',battlefield:field,field:{tags:night?['night']:[]}});b.start();b.turnOrder=units.map(u=>u.id);b.turnIndex=0;return b; };
 const out:Record<string,unknown>={};
 {
  const a=make('a','ally'),e=make('e','enemy'); const b=grid([a,e]); a.pos=30;e.pos=6;
@@ -31,12 +31,12 @@ const out:Record<string,unknown>={};
 }
 {
  const a=make('guard','ally',{scale:'company',hpMax:20,shield:true,traits:['shield-wall'],armorTier:3}),r=make('rear','ally',{scale:'company',hpMax:20,weaponClass:'bow'}),e=make('shooter','enemy',{scale:'company',hpMax:20,weaponClass:'rifle'});r.tags.push('rank:rear');
- const b=new MassBattle({combatants:[a,r,e],rules:V4_TW,seed:'mass-shield',traitRegistry:registry});b.start();a.tacticalPose=bracePose(a,undefined,'mass');
+ const b=new MassBattle({combatants:[a,r,e],rules:MASS_RULES,seed:'mass-shield',traitRegistry:registry});b.start();a.tacticalPose=bracePose(a,undefined,'mass');
  out.shieldMass=b.orderPreview({unitId:e.id,type:'volley',targetId:r.id});
 }
 {
  const a=make('a','ally',{scale:'company',hpMax:10}),e=make('e','enemy',{scale:'company',hpMax:10});a.tags.push('zone:左翼');e.tags.push('zone:中军');
- const b=new MassBattle({combatants:[a,e],rules:V4_TW,seed:'mass-meeting',traitRegistry:registry});b.start();a.formationPosition='ally:左翼:front';e.formationPosition='enemy:中军:front';
+ const b=new MassBattle({combatants:[a,e],rules:MASS_RULES,seed:'mass-meeting',traitRegistry:registry});b.start();a.formationPosition='ally:左翼:front';e.formationPosition='enemy:中军:front';
  const turns=[];for(let n=0;n<4&&!b.isOver();n++){b.autoOrders('ally');b.autoOrders('enemy');turns.push([...b.orders.values()]);b.resolveRound();}
  out.massMeeting={turns,attacks:b.log.filter(l=>l.kind==='attack').length};
 }
@@ -44,12 +44,12 @@ const out:Record<string,unknown>={};
  const movers=['a1','a2'].map(id=>make(id,'ally',{body:'vehicle',scale:'company',hpMax:2,weaponClass:'rifle'}));
  const guards=['g1','g2'].map(id=>make(id,'ally',{scale:'company',hpMax:10})),enemy=make('enemy','enemy',{scale:'company',hpMax:10});
  movers.forEach(u=>u.tags.push('zone:左翼','rank:rear'));guards.forEach(u=>u.tags.push('zone:左翼','rank:front'));enemy.tags.push('zone:右翼','rank:rear');
- const b=new MassBattle({combatants:[...movers,...guards,enemy],rules:V4_TW,seed:'reservations',traitRegistry:registry});b.start();guards.forEach(u=>b.issue({unitId:u.id,type:'hold'}));b.issue({unitId:enemy.id,type:'hold'});b.autoOrders('ally');
+ const b=new MassBattle({combatants:[...movers,...guards,enemy],rules:MASS_RULES,seed:'reservations',traitRegistry:registry});b.start();guards.forEach(u=>b.issue({unitId:u.id,type:'hold'}));b.issue({unitId:enemy.id,type:'hold'});b.autoOrders('ally');
  const destinations=movers.map(u=>b.orderPreview(b.orders.get(u.id)!).destination?.id);b.resolveRound();out.reservations={destinations,collisions:b.log.filter(l=>l.text.includes('同层冲突')).length};
 }
 {
  const a=make('a','ally',{body:'vehicle',scale:'company',hpMax:2,weaponClass:'bow',weaponLevel:1,sidearmClass:'cannon',sidearmLevel:6}),e=make('e','enemy',{scale:'company',hpMax:100});a.tags.push('rank:rear');e.tags.push('rank:rear');
- const b=new MassBattle({combatants:[a,e],rules:V4_TW,seed:'choose-weapon',traitRegistry:registry});b.start();const order=b.recommendedOrder(a.id)!;out.weaponChoice={order,weapon:b.orderPreview(order).weaponName};
+ const b=new MassBattle({combatants:[a,e],rules:MASS_RULES,seed:'choose-weapon',traitRegistry:registry});b.start();const order=b.recommendedOrder(a.id)!;out.weaponChoice={order,weapon:b.orderPreview(order).weaponName};
 }
 const file='engine/sim/out/ai-guard-'+(baseline?'before':'after')+'.json';writeFileSync(file,JSON.stringify(out,null,2));
 console.log(JSON.stringify(out,null,2));

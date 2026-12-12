@@ -1,6 +1,6 @@
 import { compileItem, carriedItemAbility } from '../../engine/src/items.js';
 import { describe, expect, it } from 'vitest';
-import { generateUnit, prepareCombatModel, upgradeCombatSkills, V5_D20, V6_D20, V6_OVERFLOW_D20,
+import { generateUnit, prepareCombatModel, upgradeCombatSkills, SMALL_RULES,
  SmallBattle, traitRegistry, ABILITY_BLUEPRINTS, type Combatant } from '../../engine/src/index.js';
 import { compileSkill, skillDefinitionId } from '../../engine/src/skill-catalog.js';
 import { SKILL_CATEGORIES, SKILL_MODIFIERS, skillMechanismId, skillMechanismFromId } from '../../engine/src/data/skill-mechanisms.js';
@@ -15,7 +15,7 @@ import { PHASE3_SKILL_MODEL, type SkillModel } from '../../engine/src/skill-mode
 const registry=traitRegistry();
 function unit(old=false):Combatant {
  const u=generateUnit({name:'known unit',side:'ally',scale:'hero',rulesVersion:'v2',damageModel:old?'wounds-v1':'wounds-v2',level:10,body:'giant',traits:[],weaponClass:'sword',weaponLevel:10}, {seed:'v6-save',registry,noVariance:true}).unit;
- prepareCombatModel(u,old?V5_D20:V6_D20);return u;
+ if (!old) prepareCombatModel(u,SMALL_RULES);return u;
 }
 function skill(name:string,power=5,bonuses?:Enhancements,model?:SkillModel) {
  const u=unit();if(model)u.skillModel=model;u.abilities=[compileSkill({id:skillDefinitionId(name)!,bonuses},power,u.id,model)];u.preparedAbilityIds=[u.abilities[0]!.id];upgradeCombatSkills(u);return u;
@@ -82,9 +82,9 @@ describe('V6 archive, skill families and signed modifier round trips',()=>{
   const next=review.candidate.storage![0]!.snapshot!;expect(next.damageModel).toBe('wounds-v2');expect(next.base.hpMax-next.hp).toBe(7);
   expect(next.abilityState).toEqual(u.abilityState);expect(next.resources).toEqual(u.resources);expect(next.weapon).toEqual(u.weapon);
   expect(next.abilities[0]!.areaExposure).toBe(32);expect(next.abilities[0]!.id).toBe(u.abilities[0]!.id);expect(reviewMigration(review.candidate,true)).toBeUndefined();
-  const battle=new SmallBattle({combatants:[structuredClone(u)],rules:V5_D20,seed:'saved-v5',traitRegistry:registry});battle.start();
+  const battle=new SmallBattle({combatants:[structuredClone(u)],rules:SMALL_RULES,seed:'saved-v5',traitRegistry:registry});battle.start();
   const active={...old,battle:{kind:'small' as const,snap:battle.toSnapshot()}};expect(reviewMigration(active)).toBeUndefined();
-  expect(()=>reviewMigration(active,true)).toThrow('收兵');expect(SmallBattle.fromSnapshot(structuredClone(active.battle.snap)).rules.id).toBe(V5_D20.id);
+  expect(()=>reviewMigration(active,true)).toThrow('收兵');expect(SmallBattle.fromSnapshot(structuredClone(active.battle.snap)).rules.id).toBe(SMALL_RULES.id);
  });
  it('upgrade honors archive deployment and wounds over stale snapshot fields without resetting resources',()=>{
   const u=unit(true);u.tags.push('zone:中军','rank:reserve');u.resources.SP=1;u.fatigue=2;
@@ -103,7 +103,7 @@ describe('V6 archive, skill families and signed modifier round trips',()=>{
   const u=skill('魔法单体');u.storyState={resources:true,abilityState:true};u.resources.SP=1;u.abilityState=[{abilityId:u.abilities[0]!.cooldownGroup!,cdLeft:3,used:1}];
   let save=prepareInventoryState({storage:[unitRecordFromCombatant(u)],rosterIds:[u.id]});
   save=applyUnitSet(save,u.id,{bonuses:{power:10,health:10}},'max-bonus');const next=save.storage![0]!.snapshot!;
-  expect(next.base.hpMax).toBe(1976);expect(next.hp).toBe(988);expect(next.resources).toEqual(u.resources);expect(next.abilityState).toEqual(u.abilityState);
+  expect(next.base.hpMax).toBe(2964);expect(next.hp).toBe(1482);expect(next.resources).toEqual(u.resources);expect(next.abilityState).toEqual(u.abilityState);
   const explicit=applyUnitSet(save,u.id,{base:{hpMax:2000},hp:1999},'explicit');expect(explicit.storage![0]!.hp).toBe(1999);
   expect(()=>applyUnitSet(save,u.id,{bonuses:{health:11}},'invalid')).toThrow();
  });

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { SmallBattle, MassBattle, V7_OVERFLOW_D20, V7_OVERFLOW_TW, generateUnit, traitRegistry, standardField, compileGenericSkill, type Combatant } from '../src/index.js';
+import { SmallBattle, MassBattle, generateUnit, traitRegistry, standardField, compileGenericSkill, type Combatant } from '../src/index.js';
 import { compileItem, carriedItemAbility } from '../src/items.js';
 import { compileWeapon } from '../src/gen/equipment.js';
 import { applySkillCondition, skillEffectValue } from '../src/skill-effects.js';
@@ -9,8 +9,8 @@ const rng={seed:'haste',next:()=>0.5,d:(n:number)=>n===20?15:3};
 function make(id:string, side:'ally'|'enemy', scale:'hero'|'company'='hero'):Combatant {
  const u=generateUnit({rulesVersion:'v2',damageModel:'wounds-v2',name:id,side,scale,level:5,hpMax:scale==='hero'?100000:100,weaponClass:'sword',weaponLevel:3,armorTier:0,traits:[]},{registry,seed:id,noVariance:true}).unit;u.id=id;u.morale=u.base.moraleMax=100;u.base.atk=100;return u;
 }
-function small(){const a=make('a','ally'),d=make('d','enemy'),field=standardField();field.tiles.fill('open');const b=new SmallBattle({combatants:[a,d],rules:V7_OVERFLOW_D20,battlefield:field,rng,traitRegistry:registry});b.start();b.turnOrder=['a','d'];b.turnIndex=0;a.pos=31;d.pos=24;applySkillCondition(a,{id:'hasted',dur:5,magnitude:1});return{b,a,d};}
-function mass(){const a=make('a','ally','company'),d=make('d','enemy','company'),b=new MassBattle({combatants:[a,d],rules:V7_OVERFLOW_TW,rng,traitRegistry:registry});b.start();a.formationPosition='ally:中军:front';d.formationPosition='enemy:中军:front';applySkillCondition(a,{id:'hasted',dur:5,magnitude:1});return{b,a,d};}
+function small(){const a=make('a','ally'),d=make('d','enemy'),field=standardField();field.tiles.fill('open');const b=new SmallBattle({combatants:[a,d],battlefield:field,rng,traitRegistry:registry});b.start();b.turnOrder=['a','d'];b.turnIndex=0;a.pos=31;d.pos=24;applySkillCondition(a,{id:'hasted',dur:5,magnitude:1});return{b,a,d};}
+function mass(){const a=make('a','ally','company'),d=make('d','enemy','company'),b=new MassBattle({combatants:[a,d],rng,traitRegistry:registry});b.start();a.formationPosition='ally:中军:front';d.formationPosition='enemy:中军:front';applySkillCondition(a,{id:'hasted',dur:5,magnitude:1});return{b,a,d};}
 
 describe('每轮一次非技能加速动作',()=>{
  it('意图攻击用完加速；指定技能只放一次，剩余行动由原地 AI 使用',()=>{
@@ -66,7 +66,7 @@ describe('每轮一次非技能加速动作',()=>{
  it('会战加速支持机动、固守、起落；技能任务被拒绝，读档保留额外计划',()=>{
   const {b,a}=mass();expect(()=>b.setHasteOrder({unitId:a.id,type:'ability',abilityId:'x'},a.id)).toThrow();b.setHasteOrder({unitId:a.id,type:'rank-back'},a.id);
   const restored=MassBattle.fromSnapshot(JSON.parse(JSON.stringify(b.toSnapshot())),{traitRegistry:registry});expect(restored.hasteOrders.get(a.id)?.type).toBe('rank-back');
-  restored.issue({unitId:a.id,type:'hold'});restored.issue({unitId:'d',type:'hold'});restored.resolveRound();expect(restored.byId(a.id).formationPosition).toBe('ally:中军:reserve');
+  restored.issue({unitId:a.id,type:'hold'});restored.issue({unitId:'d',type:'hold'});restored.resolveRound();expect(restored.byId(a.id).formationPosition).toBe('ally:中军:rear');
  });
  it('自动行动实际花掉加速额度并推进，不会重新施法或循环',()=>{
   const {b,a}=small();b.autoAction(a.id);

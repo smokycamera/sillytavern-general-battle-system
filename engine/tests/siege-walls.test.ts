@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { generatedLayeredField, generateUnit, groundBlocked, intactStructure, damageStructure, SmallBattle, V11_OVERFLOW_D20,
-  type BattlefieldPlan, type BattlefieldSpec, type Combatant } from '../src/index.js';
+import { generatedLayeredField, generateUnit, groundBlocked, intactStructure, damageStructure, SmallBattle,
+  type BattlefieldPlan, type BattlefieldSpec, type Combatant
+} from '../src/index.js';
 import { regionalOrder } from '../src/small/team-tactics.js';
 import { neighbors } from '../src/small/spatial.js';
 
@@ -157,7 +158,7 @@ describe('an assault through two walls', () => {
   it('a gate is seized only from its own inner side: the passage opens the outer gate, not the inner one', () => {
     const { field, city, outerGate, innerGate, passage } = breached();
     const a = unit('a1', 'ally'), e = unit('e1', 'enemy');
-    const battle = new SmallBattle({ combatants: [a, e], battlefield: field, rules: V11_OVERFLOW_D20, seed: 'gates' });
+    const battle = new SmallBattle({ combatants: [a, e], battlefield: field,  seed: 'gates' });
     battle.start(); battle.turnOrder = ['a1', 'e1']; battle.turnIndex = 0;
     const live = battle.battlefield!, attacker = battle.byId('a1');
     battle.byId('e1').pos = city.core[0]; attacker.pos = passage; delete attacker.elevation;

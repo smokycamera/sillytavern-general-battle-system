@@ -2,26 +2,25 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import * as E from '../engine/src/index.js';
-import { compileWeapon, compileArmor } from '../engine/src/gen/equipment.js';
+import { compileWeapon } from '../engine/src/gen/equipment.js';
 import { skillAttack } from '../engine/src/skill-attack.js';
 import { ENHANCEMENT_STATS, bonusMultiplier, bonusRating, bonusSteps, type BonusKind, type BonusStat, type Enhancements } from '../engine/src/enhancements.js';
 import { equipmentMultiplier, equipmentRating, equipmentStep, unitMultiplier, unitStep } from '../engine/src/numeric-model.js';
-import { compileWornEffects, wornEffects, WORN_ANCHORED_MODEL } from '../engine/src/gear-bonuses.js';
+import { compileWornEffects, wornEffects } from '../engine/src/gear-bonuses.js';
 import { movementPoints } from '../engine/src/tactics.js';
-import { equipmentLoad, equipmentCapacity, loadRatio } from '../engine/src/equipment-load.js';
+import { equipmentLoad, equipmentCapacity } from '../engine/src/equipment-load.js';
 import { equipmentReason, compileItem, gearItem, itemAbilityTemplate } from '../engine/src/items.js';
 import { GRADED_TRAITS } from '../engine/src/data/traits.js';
 import { traitLadderSummary } from '../engine/src/trait-levels.js';
 import { TRAIT_PARAMETERS, traitParameter } from '../engine/src/trait-parameters.js';
 import { STACKING_PARAMETERS, STACKING_MODEL } from '../engine/src/progression.js';
-import { combatWeapon, anchoredProtection, gradeOvermatch, penetrationThrough, POWER_ANCHORS } from '../engine/src/power-anchors.js';
 import { diceAvg } from '../engine/src/data/weapons.js';
 import { diceDistribution } from '../engine/src/probability.js';
 import type { AttackOpts } from '../engine/src/damage.js';
-import type { Combatant, GenerateInput, RulePack, Ability } from '../engine/src/types.js';
+import type { Combatant, GenerateInput, Ability } from '../engine/src/types.js';
 
 const registry = E.traitRegistry(), conditionDefs = E.standardConditionMap();
-const rules = E.V39_OVERFLOW_D20, out = 'artifacts/loadout-balance-20261028';
+const rules = E.SMALL_RULES, out = 'artifacts/loadout-balance-20261028';
 mkdirSync(out, {recursive:true});
 const round = (v: number) => Number(v.toFixed(8));
 const save = (name: string, value: unknown) => writeFileSync(`${out}/${name}.json`, JSON.stringify(value, null, 2)+'\n');
@@ -140,7 +139,7 @@ if(enabled('catalog')) {
       defenders.set(`${tier}:${profile}:${shield}`,unit({level:L,weaponLevel:L,armorLevel:L,armorTier:tier,armorProfile:profile,shield:shield!=='none',...(shield!=='none'?{shieldClass:shield,shieldLevel:L}:{})},'enemy'));
     for(const weapon of Object.keys(E.WEAPON_CLASSES)) {
       const a=unit({level:L,weaponClass:weapon,weaponLevel:L,armorLevel:L});
-      for(const [key,d] of defenders)for(const pack of [rules,E.V39_OVERFLOW_TW]) {
+      for(const [key,d] of defenders)for(const pack of [rules,E.MASS_RULES]) {
         const [tier,profile,shield]=key.split(':');rows.push({level:L,weapon,tier:Number(tier),profile,shield,mode:pack.hitMode,...measure(a,d,undefined,pack),targetIllegal:equipmentReason(d)??null});
       }
     }
@@ -309,7 +308,7 @@ if(enabled('mass')) {
       const make=(p:Partial<GenerateInput>,side:'ally'|'enemy')=>{const u=unit({level:L,weaponLevel:L,armorLevel:L,scale:'company',hp:50,hpMax:50,...p,
         traitLevels:Object.fromEntries((p.traits??[]).map(id=>[id,L])),...(p.shield?{shieldLevel:L}:{})},side);u.tags.push('zone:中军','rank:front');return u;};
       const a=make(c.a,swap?'enemy':'ally'),b=make(c.b,swap?'ally':'enemy');delete a.pos;delete b.pos;
-      const battle=new E.MassBattle({combatants:swap?[b,a]:[a,b],rules:E.V39_OVERFLOW_TW,seed:`mass:${L}:${seed}`,traitRegistry:registry});battle.start();
+      const battle=new E.MassBattle({combatants:swap?[b,a]:[a,b],rules:E.MASS_RULES,seed:`mass:${L}:${seed}`,traitRegistry:registry});battle.start();
       while(!battle.isOver()&&battle.round<=30){battle.autoOrders('ally');battle.autoOrders('enemy');battle.resolveRound();}
       const w=battle.winner();rows.push({name:c.name,level:L,seed,swap,winA:w===a.side,winB:w===b.side,timeout:!battle.isOver(),rounds:battle.round,aMembers:a.hp,bMembers:b.hp,aFatigue:a.fatigue,bFatigue:b.fatigue});
     }

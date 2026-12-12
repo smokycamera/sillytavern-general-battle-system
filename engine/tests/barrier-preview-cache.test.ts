@@ -1,6 +1,7 @@
+import { CasualtyRolls } from '../src/small/casualty-rolls.js';
 import { describe, expect, it } from 'vitest';
 import { generateUnit, prepareCombatModel, previewAttack, resolveAttack, standardConditionMap, traitRegistry,
-  V8_OVERFLOW_D20, V8_OVERFLOW_TW, V29_OVERFLOW_D20, V32_OVERFLOW_D20, V34_OVERFLOW_D20, V34_OVERFLOW_TW, V39_OVERFLOW_D20, V39_OVERFLOW_TW, prepareArmsModel, compileItem, grantBarrier, SeededRng, sampledPreviewComputations, beginPreviewScope, endPreviewScope, previewScopeEpoch, type AttackOpts } from '../src/index.js';
+  SMALL_RULES, MASS_RULES, prepareArmsModel, compileItem, grantBarrier, SeededRng, sampledPreviewComputations, beginPreviewScope, endPreviewScope, previewScopeEpoch, type AttackOpts } from '../src/index.js';
 import { memberHealth } from '../src/member-health.js';
 import { bracePose } from '../src/tactics.js';
 let serial = 0;
@@ -10,17 +11,17 @@ function options(scale: 'hero' | 'company' = 'hero'): Omit<AttackOpts, 'rng'> {
     const u = generateUnit({ name: id + side, side: side === 'a' ? 'ally' : 'enemy', scale, level: 4,
       ...(scale === 'company' ? { hpMax: 20 } : {}), rulesVersion: 'v2', damageModel: 'wounds-v2',
       weaponClass: 'bow', weaponLevel: 4, armorTier: 0, traits: [] }, { seed: id + side, registry, noVariance: true }).unit;
-    u.id = id + side; prepareCombatModel(u, V8_OVERFLOW_D20); return u;
+    u.id = id + side; prepareCombatModel(u, SMALL_RULES); return u;
   });
   units[0]!.weapon!.attacks = 2; grantBarrier(units[1]!, 10, 4);
-  return { attacker: units[0]!, defender: units[1]!, rules: structuredClone(V8_OVERFLOW_D20),
+  return { attacker: units[0]!, defender: units[1]!, rules: { ...SMALL_RULES, attackPreviewModel: undefined },
     conditionDefs: standardConditionMap(), traitRegistry: registry, ranged: true, distance: 4 };
 }
 /** 统计一次查询实际执行的96种子抽样次数：命中缓存为0，重新计算为1。 */
 function computed(query: () => unknown): number { const before = sampledPreviewComputations(); query(); return sampledPreviewComputations() - before; }
 describe('屏障多段预览的有界值缓存', () => {
   const scenarios: [string, 'hero' | 'company', (o: Omit<AttackOpts, 'rng'>) => void][] = [
-    ...(['dagger', 'cannon', 'sprayer'] as const).flatMap(mechanism => [V34_OVERFLOW_D20, V34_OVERFLOW_TW, V39_OVERFLOW_D20, V39_OVERFLOW_TW].map<[string, 'company', (o: Omit<AttackOpts, 'rng'>) => void]>(rules => [
+    ...(['dagger', 'cannon', 'sprayer'] as const).flatMap(mechanism => [SMALL_RULES, MASS_RULES].map<[string, 'company', (o: Omit<AttackOpts, 'rng'>) => void]>(rules => [
       `${rules.id} ${mechanism} 分段抽样`, 'company', o => {
         o.rules = rules;
         const weapon = compileItem({ kind: 'weapon', mechanism, power: 4 }, { id: mechanism, seed: mechanism });
@@ -36,16 +37,16 @@ describe('屏障多段预览的有界值缓存', () => {
     ['编队连击', 'company', () => {}],
     ['优势与扩大暴击', 'company', o => { o.advantage = 'adv'; o.rules.critMin = 15; }],
     ['劣势与伤害保留骰', 'company', o => { o.advantage = 'dis'; o.attacker.weapon!.baseDice = '4d6kl3+2'; }],
-    ['概率命中与溅射', 'company', o => { o.rules = V8_OVERFLOW_TW; o.attacker.weapon!.splashTargets = 3; o.attacker.weapon!.splashFactor = .5; }],
+    ['概率命中与溅射', 'company', o => { o.rules = MASS_RULES; o.attacker.weapon!.splashTargets = 3; o.attacker.weapon!.splashFactor = .5; }],
     ['范围法术与屏障', 'company', o => { o.abilityDamage = { baseDice: '2d6kh1+5', apDice: '2d4-1', shape: 'burst', areaExposure: 4, channel: 'arcane', penetration: 10 }; }],
     ['目标耗尽', 'hero', o => { o.defender.hp = 1; o.defender.barrier = undefined; }],
     ['V29编队伤口与屏障', 'company', o => {
-      o.rules = V29_OVERFLOW_D20;
+      o.rules = SMALL_RULES;
       for (const u of [o.attacker, o.defender]) prepareArmsModel(u, o.rules);
       o.defender.formation!.health = [{ count: 10, hp: 3 }, { count: 10, hp: o.defender.formation!.memberHp }];
     }],
     ['V29实体盾耐久与编队减员', 'company', o => {
-      o.rules = V29_OVERFLOW_D20;
+      o.rules = SMALL_RULES;
       const shield = compileItem({ kind: 'shield', mechanism: 'shield', power: 4 }, { id: 'shield', seed: 'shield' });
       if (shield.kind !== 'shield') throw Error('shield fixture');
       o.defender.shield = shield.value;
@@ -54,7 +55,7 @@ describe('屏障多段预览的有界值缓存', () => {
     }],
     ...[false, true].map<[string, 'company', (o: Omit<AttackOpts, 'rng'>) => void]>(staleModel => [
       'V32能量盾耗尽及规则覆盖' + staleModel, 'company', o => {
-        o.rules = V32_OVERFLOW_D20;
+        o.rules = SMALL_RULES;
         const shield = compileItem({ kind: 'shield', mechanism: 'energy-shield', power: 4 }, { id: 'energy', seed: 'energy' });
         if (shield.kind !== 'shield') throw Error('energy shield fixture');
         o.defender.shield = shield.value;
@@ -65,14 +66,14 @@ describe('屏障多段预览的有界值缓存', () => {
       },
     ]),
     ['V32无盾、多种状态与伤口', 'company', o => {
-      o.rules = V32_OVERFLOW_D20; delete o.defender.barrier;
+      o.rules = SMALL_RULES; delete o.defender.barrier;
       for (const u of [o.attacker, o.defender]) prepareArmsModel(u, o.rules);
       o.defender.conditions = [{ id: 'blessed', dur: 2, defensePower: 3 }, { id: 'exposed', dur: 3, magnitude: .7 }];
       o.defender.formation!.health = [{ count: 10, hp: 3 }, { count: 10, hp: o.defender.formation!.memberHp }];
     }],
     ...(['hero', 'company'] as const).map<[string, 'hero' | 'company', (o: Omit<AttackOpts, 'rng'>) => void]>(scale => [
       `V39 ${scale} 分层屏障、能量盾与伤兵/不屈逐种子恢复`, scale, o => {
-        o.rules = V39_OVERFLOW_D20;
+        o.rules = SMALL_RULES;
         const shield = compileItem({ kind: 'shield', mechanism: 'energy-shield', power: 4 }, { id: 'energy-v39', seed: 'energy-v39' });
         if (shield.kind !== 'shield') throw Error('shield fixture');
         o.defender.shield = shield.value;
@@ -88,12 +89,14 @@ describe('屏障多段预览的有界值缓存', () => {
   ];
   it.each(scenarios)('%s 保持原96种子模拟的每项统计与战斗对象不变', (_name, scale, configure) => {
     const o = options(scale); configure(o);
+    // Exercise the sampled fallback explicitly, independently of the exact preview.
+    o.rules = { ...o.rules, attackPreviewModel: undefined };
     const before = JSON.stringify(o), preview = previewAttack(o);
     let sum = 0, squares = 0, positive = 0, casualties = 0, maximum = 0, hits = 0;
     for (let i = 0; i < 96; i++) {
       const attacker = structuredClone(o.attacker), defender = structuredClone(o.defender), hp = memberHealth(defender), count = defender.hp;
       const rng = new SeededRng('barrier-preview:' + i); let hit = false;
-      for (let j = 0; j < (o.abilityDamage ? 1 : o.attacker.weapon!.attacks!) && defender.hp > 0; j++) hit = resolveAttack({ ...o, attacker, defender, rng }).hit || hit;
+      for (let j = 0; j < (o.abilityDamage ? 1 : o.attacker.weapon!.attacks!) && defender.hp > 0; j++) hit = resolveAttack({ ...o, attacker, defender, rng, casualtyRolls: new CasualtyRolls('preview', true) }).hit || hit;
       const loss = hp - memberHealth(defender); sum += loss; squares += loss * loss; positive += Number(loss > 0);
       casualties += count - defender.hp; maximum = Math.max(maximum, loss); hits += Number(hit);
     }
@@ -107,7 +110,7 @@ describe('屏障多段预览的有界值缓存', () => {
     finally { endPreviewScope(); }
   });
   it('重复查询与无姿态的等价走位不再重新抽样，返回值修改不污染缓存', () => {
-    const o = options(); let first!: ReturnType<typeof previewAttack>;
+    const o = options(); o.attacker.pos = 0; o.defender.pos = 28; let first!: ReturnType<typeof previewAttack>;
     expect(computed(() => { first = previewAttack(o); })).toBe(1);
     o.attacker.pos = 7; o.defender.pos = 35;
     let again!: ReturnType<typeof previewAttack>;

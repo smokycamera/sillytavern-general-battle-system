@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { generateUnit, traitRegistry, SmallBattle, MassBattle, standardField, formationNode, V13_OVERFLOW_D20, V14_OVERFLOW_D20, V14_OVERFLOW_TW, V15_OVERFLOW_D20,
-  parseSkillMechanism, parseSkillMechanismParts, skillMechanismId, skillMechanismName, compileSkill, skillDefinitionId, upgradeCombatSkills, abilityCost, type Combatant, type GenerateInput } from '../src/index.js';
+import { generateUnit, traitRegistry, SmallBattle, MassBattle, standardField, formationNode,
+  parseSkillMechanism, parseSkillMechanismParts, skillMechanismId, skillMechanismName, compileSkill, skillDefinitionId, type Combatant, type GenerateInput
+} from '../src/index.js';
 import { parseProtocol } from '../../panel/src/protocol.js';
 import { parseAbilitySpec } from '../../panel/src/tags.js';
 import { compactEvents } from '../src/inject/format.js';
@@ -15,7 +16,7 @@ function unit(id: string, side: 'ally' | 'enemy', skills = '', input: Partial<Ge
 function grid(skills: string, input: Partial<GenerateInput> = {}, ePos = 10, enemy: Partial<GenerateInput> = {}) {
   const a = unit('a', 'ally', skills, input), f = unit('f', 'ally'), e = unit('e', 'enemy', '', enemy);
   const field = standardField(); field.tiles.fill('open');
-  const b = new SmallBattle({ combatants: [a, f, e], battlefield: field, rules: V14_OVERFLOW_D20, traitRegistry: registry, seed: 'skill-move',
+  const b = new SmallBattle({ combatants: [a, f, e], battlefield: field,  traitRegistry: registry, seed: 'skill-move',
     rng: { seed: 'fixed', next: () => 0.5, d: (sides: number) => sides === 20 ? 15 : sides } as never });
   b.start(); b.turnOrder = ['a', 'f', 'e']; b.turnIndex = 0; a.pos = 31; f.pos = 34; e.pos = ePos;
   return { b, a, f, e, ability: a.abilities[0]! };
@@ -24,7 +25,7 @@ function mass(skills: string, rank = 'rear', input: Partial<GenerateInput> = {})
   const make = (id: string, side: 'ally' | 'enemy', text = '', extra: Partial<GenerateInput> = {}) => unit(id, side, text, { scale: 'company', hpMax: 100, ...extra });
   const a = make('a', 'ally', skills, input), f = make('f', 'ally'), e = make('e', 'enemy');
   a.tags.push('zone:中军', 'rank:' + rank); f.tags.push('zone:左翼', 'rank:front'); e.tags.push('zone:中军', 'rank:front');
-  const b = new MassBattle({ combatants: [a, f, e], rules: V14_OVERFLOW_TW, traitRegistry: registry, seed: 'skill-move-mass' }); b.start();
+  const b = new MassBattle({ combatants: [a, f, e],  traitRegistry: registry, seed: 'skill-move-mass' }); b.start();
   for (const u of b.combatants) if (u.id !== 'a') b.issue({ unitId: u.id, type: 'hold' });
   return { b, a: b.byId('a'), e: b.byId('e'), ability: b.byId('a').abilities[0]! };
 }
@@ -166,7 +167,7 @@ describe('技能位移：突进（冲锋）、闪现、后撤', () => {
     const cavalry = company('a', 'ally', '冲锋:冲锋L5', { mount: true, archetype: 'mobile', speedTier: 4, weaponClass: 'spear' });
     const guard = company('g', 'enemy', '', { hpMax: 30, weaponClass: 'spear' }), target = company('t', 'enemy', '', {}), rifles = company('r', 'enemy', '', { weaponClass: 'rifle' });
     const field = standardField(); field.tiles.fill('open');
-    const b = new SmallBattle({ combatants: [cavalry, guard, target, rifles], battlefield: field, rules: V15_OVERFLOW_D20, traitRegistry: registry, seed: 'skill-move-company' });
+    const b = new SmallBattle({ combatants: [cavalry, guard, target, rifles], battlefield: field,  traitRegistry: registry, seed: 'skill-move-company' });
     b.start(); b.turnOrder = ['a', 'g', 't', 'r']; b.turnIndex = 0;
     b.byId('a').pos = 31; b.byId('g').pos = 38; b.byId('t').pos = 10; b.byId('r').pos = 14;
     expect(() => b.autoAction('a')).not.toThrow();
@@ -205,26 +206,4 @@ describe('技能位移：突进（冲锋）、闪现、后撤', () => {
     expect(batch.warnings.join('\n')).toMatch(/技能名「士气伤害」按减益范围惊惧\+士气理解/);
   });
 
-  it('V14：同时改两项属性的状态按两项计价，与分别写两个单项一致；V13 与旧战斗数值不变', () => {
-    const build = (text: string, model?: 'skills-v1') => {
-      const carrier = { abilities: [compileSkill({ id: skillDefinitionId(text)! }, 5, 'u')], abilityState: [], combatModel: 'cohort-v2', damageModel: 'wounds-v2', ...(model ? { skillModel: model } : {}) } as unknown as Combatant;
-      upgradeCombatSkills(carrier); return carrier.abilities[0]!;
-    };
-    const pair = build('debuff+攻击+防御', 'skills-v1'), curse = build('debuff+诅咒', 'skills-v1'), old = build('debuff+诅咒');
-    const condition = (a: ReturnType<typeof build>) => a.effects.find((e) => e.op === 'condition') as { magnitude: number; saveDC: number };
-    expect(curse.cost).toEqual(pair.cost); expect(condition(curse).magnitude).toBeCloseTo(condition(pair).magnitude); expect(condition(curse).saveDC).toBe(condition(pair).saveDC);
-    expect(old.cost!.amount).toBe(3); expect(condition(old).magnitude).toBe(1); expect(old.effectVersion).toBe('skill-v6.1');
-    expect(build('debuff+攻击', 'skills-v1').cost!.amount).toBe(3);
-    // 耐力模型的实际报价同样按两项计：V14 战斗里诅咒与“攻击+防御”同价，V13 诅咒仍少1点。
-    const both = grid('咒:debuff+诅咒L5,双:debuff+攻击+防御L5');
-    expect(abilityCost(both.a, both.a.abilities[0]!)!.amount).toBe(abilityCost(both.a, both.a.abilities[1]!)!.amount);
-    const legacy = { ...both.a, skillModel: undefined };
-    expect(abilityCost(legacy, both.a.abilities[0]!)!.amount).toBe(abilityCost(legacy, both.a.abilities[1]!)!.amount - 1);
-    // 规则投影：V13 战斗清除标记，V14 写入；重建只发生在新规则下。
-    const v13 = grid('诅咒:debuff+诅咒L5'); const snapshot = structuredClone(v13.b.toSnapshot());
-    snapshot.rulesId = V13_OVERFLOW_D20.id; for (const u of snapshot.combatants as Combatant[]) { delete u.skillModel; for (const a of u.abilities) if (a.effectVersion === 'skill-v7.0') { a.effectVersion = 'skill-v6.1'; } }
-    const restored = SmallBattle.fromSnapshot(snapshot, { traitRegistry: registry });
-    expect(restored.byId('a').skillModel).toBeUndefined();
-    expect(v13.a.skillModel).toBe('skills-v1'); expect(v13.ability.effectVersion).toBe('skill-v7.0');
-  });
 });

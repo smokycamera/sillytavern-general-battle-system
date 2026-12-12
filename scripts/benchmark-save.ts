@@ -8,7 +8,7 @@ import { NativeHost, type HostContext } from '../host/src/sillytavern.js';
 import { prepareMessageTag } from '../host/src/message-identity.js';
 import { NativeStore } from '../runtime/src/native-store.js';
 import { MemoryJournal } from '../runtime/src/recovery-journal.js';
-import { generateUnit, SmallBattle, standardField, traitRegistry, V39_OVERFLOW_D20 } from '../engine/src/index.js';
+import { generateUnit, SmallBattle, standardField, traitRegistry, SMALL_RULES } from '../engine/src/index.js';
 import { expandReportStart } from '../panel/src/report-start-archive.js';
 
 const registry = traitRegistry();
@@ -18,7 +18,7 @@ const units = Array.from({ length: 32 }, (_, i) => {
     { registry, seed: `save-benchmark:${i}`, noVariance: true }).unit;
   unit.id = `u${i}`; return unit;
 });
-const battle = new SmallBattle({ combatants: units, battlefield: standardField(13, 19), rules: V39_OVERFLOW_D20, traitRegistry: registry, seed: 'save-benchmark' });
+const battle = new SmallBattle({ combatants: units, battlefield: standardField(13, 19), rules: SMALL_RULES, traitRegistry: registry, seed: 'save-benchmark' });
 battle.start();
 const snapshot = battle.toSnapshot();
 // Match persisted JSON: snapshots/reports are independent objects after disk read.

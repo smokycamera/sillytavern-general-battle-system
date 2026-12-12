@@ -1,5 +1,6 @@
+import { abilityCost } from '../../engine/src/resources.js';
 import { describe, expect, it, vi } from 'vitest';
-import { formationNode, generateUnit, MassBattle, traitRegistry, V2_TW, type GenerateInput } from '../../engine/src/index.js';
+import { formationNode, generateUnit, MassBattle, traitRegistry, type GenerateInput } from '../../engine/src/index.js';
 import { formationSelection, selectFormationUnit, setFormationChoice, FormationQueryCache, type FormationView, type OrderDrafts } from './formation-orders.js';
 import { renderFormationBattle } from './formation-view.js';
 const registry = traitRegistry();
@@ -11,7 +12,7 @@ function fixture(hidden = false) {
       abilityBlueprints: id === 'hero' ? ['bp-mending'] : [] }, { registry, seed: id, noVariance: true }).unit;
     u.id = id; u.tags = [id === 'hidden' ? 'zone:左翼' : 'zone:中军', ['reserve', 'hidden'].includes(id) ? 'rank:reserve' : 'rank:front']; return u;
   });
-  const b = new MassBattle({ combatants: units, rules: V2_TW, seed: 'p5-commands', traitRegistry: registry, commanderId: 'hero' });
+  const b = new MassBattle({ combatants: units,  seed: 'p5-commands', traitRegistry: registry, commanderId: 'hero' });
   b.start(); return b;
 }
 describe('军团地图与任务闭环', () => {
@@ -38,10 +39,10 @@ describe('军团地图与任务闭环', () => {
       const units = ['scout', 'hidden'].map((id) => {
         const u = generateUnit({ rulesVersion: 'v2', name: id, side: id === 'scout' ? 'ally' : 'enemy',
           scale: 'company', level: 4, hpMax: 100, weaponClass: 'sword', armorTier: 0,
-          traits: [id === 'scout' ? 'fast' : 'stalk'] }, { registry, seed: id, noVariance: true }).unit;
-        u.id = id; u.tags = ['zone:中军', 'rank:reserve']; return u;
+          traits: id === 'scout' ? [] : ['stalk'] }, { registry, seed: id, noVariance: true }).unit;
+        u.id = id; if (id === 'scout') { u.speedTier = 5; u.marchRemainder = .75; } u.tags = ['zone:中军', 'rank:reserve']; return u;
       });
-      const b = new MassBattle({ combatants: units, rules: V2_TW, seed: 'hidden-route', traitRegistry: registry });
+      const b = new MassBattle({ combatants: units,  seed: 'hidden-route', traitRegistry: registry });
       b.start(); b.byId('hidden').formationPosition = near ? 'ally:中军:front' : 'enemy:左翼:reserve'; return b;
     }
     const near = ambush(true), far = ambush(false), order = { unitId: 'scout', type: 'rank-forward' as const };
@@ -75,7 +76,7 @@ describe('军团地图与任务闭环', () => {
     hidden.tags = ['zone:中军', 'rank:rear'];
     // 明确构造穿透差≥3的目标；高等级车甲本身仍可能只差2档（12%通过）。
     armored.armor!.protection = { kinetic: 9, thermal: 9, arcane: 9 };
-    const b = new MassBattle({ combatants: [a, armored, other, hidden], rules: V2_TW, seed: 'area', traitRegistry: registry });
+    const b = new MassBattle({ combatants: [a, armored, other, hidden],  seed: 'area', traitRegistry: registry });
     b.start();
     const ability = b.byId('a').abilities[0]!, order = { unitId: 'a', type: 'ability' as const, abilityActorId: 'a', abilityId: ability.id, targetId: 'b' };
     const preview = b.orderPreview(order), before = JSON.stringify(b.toSnapshot());
@@ -149,12 +150,12 @@ describe('军团地图与任务闭环', () => {
     setFormationChoice(b, view, drafts, choice.key);
     selectFormationUnit(b, view, drafts, 'hero', true);
     expect(drafts.a).toMatchObject({ type: 'ability', abilityActorId: 'hero', targetId: 'hero' });
-    const hp = b.byId('hero').hp, points = b.byId('hero').resources.SP!, cost = b.byId('hero').abilities[0]!.cost!.amount;
+    const hp = b.byId('hero').hp, points = b.byId('hero').resources.SP!, cost = abilityCost(b.byId('hero'), b.byId('hero').abilities[0]!)!.amount;
     expect(b.replaceOrders([{ unitId: 'a', ...drafts.a! }]).ok).toBe(true);
     expect(b.byId('hero').resources.SP).toBe(points);
     b.issue({ unitId: 'reserve', type: 'hold' }); b.issue({ unitId: 'enemy', type: 'hold' });
     b.resolveRound(1);
-    expect(b.byId('hero').hp).toBeGreaterThan(hp); expect(b.byId('hero').resources.SP).toBe(points - cost);
+    expect(b.byId('hero').hp).toBeGreaterThan(hp); expect(b.byId('hero').resources.SP).toBeCloseTo(points - cost + .67);
     expect(b.log.filter((e) => e.resolution?.attackerId === 'a')).toHaveLength(0);
     const report = b.roundReport()!;
     expect(report.phases.map((p) => p.phase)).toEqual(['计划锁定', '支援', '机动', '交战', '重整']);

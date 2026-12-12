@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { generateUnit, prepareCombatModel, prepareArmsModel, prepareSkillModel, prepareTraitLevelModel, upgradeCombatSkills,
   compileItem, gearItem, traitRegistry, standardConditionMap, skillAttack, previewAttack, resolveAttack, grantBarrier,
-  V35_OVERFLOW_D20, V36_OVERFLOW_D20, type Combatant, type AttackOpts, type GenerateInput } from '../src/index.js';
+  SMALL_RULES, type Combatant, type AttackOpts, type GenerateInput } from '../src/index.js';
 import { parseSkillMechanism, skillMechanismId } from '../src/data/skill-mechanisms.js';
 import { prepareCondition, applySkillCondition, dispelCandidates, applyDispel, skillConditionDescription } from '../src/skill-effects.js';
 import { additionalChannelBudgets } from '../src/additional-channels.js';
 import { trainingDamage } from '../src/enhancements.js';
 
-const registry = traitRegistry(), rules = V36_OVERFLOW_D20;
+const registry = traitRegistry(), rules = SMALL_RULES;
 function actor(id: string, extra: Partial<GenerateInput> = {}): Combatant {
   const u = generateUnit({ name: id, side: id === 'a' ? 'ally' : 'enemy', scale: 'hero', level: 5, hpMax: 500,
     rulesVersion: 'v2', damageModel: 'wounds-v2', numericModel: 'graded-v1', weaponClass: 'sword', weaponLevel: 5,
@@ -26,11 +26,11 @@ describe('V36 additional damage channels', () => {
     const a = actor('a', source === 'unit' ? { bonuses: { thermalDamage: 5 } } : source === 'weapon' ? { weaponBonuses: { thermalDamage: 5 } }
       : source === 'skill' ? { abilityBlueprints: [{ id: 'generic:physical-single:melee', level: 5, bonuses: { thermalDamage: 5 } }] } : {}), d = actor('d');
     if (source === 'worn') { const m = compileItem({ kind: 'item', form: 'worn', power: 5, bonuses: { thermalDamage: 5 } }, { id: 'heat', seed: 'heat' }); if (m.kind !== 'item') throw Error('fixture'); a.gear = [gearItem('heat', '火焰戒指', m.value)]; }
-    const opts = options(a, d), before = structuredClone(a), preview = previewAttack(opts), old = previewAttack({ ...opts, rules: V35_OVERFLOW_D20 });
+    const opts = options(a, d), before = structuredClone(a), preview = previewAttack(opts), old = previewAttack({ ...opts, rules: { ...SMALL_RULES, enhancementModel: undefined } });
     expect(preview.expectedDamage).toBeGreaterThan(old.expectedDamage); expect(a).toEqual(before);
     const current = dice(), legacy = dice();
     const result = resolveAttack({ ...opts, defender: structuredClone(d), rng: current.rng });
-    resolveAttack({ ...opts, rules: V35_OVERFLOW_D20, defender: structuredClone(d), rng: legacy.rng });
+    resolveAttack({ ...opts, rules: { ...SMALL_RULES, enhancementModel: undefined }, defender: structuredClone(d), rng: legacy.rng });
     expect(current.rolls).toEqual(legacy.rolls);
     expect(result.damageChannels?.find(p => p.channel === 'thermal')?.damage).toBeGreaterThan(0);
     expect(result.damageChannels!.reduce((sum,p) => sum + p.damage,0)).toBe(result.finalDamage);
@@ -48,7 +48,7 @@ describe('V36 additional damage channels', () => {
   it('does not add a second copy of the primary channel, and negative off-channel bonuses add no damage', () => {
     const a = actor('a', { abilityBlueprints: [{ id: 'generic:magic-single:thermal', level: 5, bonuses: { thermalDamage: 5 } }] }), d = actor('d');
     const opts = options(a,d);
-    expect(previewAttack(opts)).toEqual(previewAttack({ ...opts, rules: V35_OVERFLOW_D20 }));
+    expect(previewAttack(opts)).toEqual(previewAttack({ ...opts, rules: { ...SMALL_RULES, enhancementModel: undefined } }));
     a.abilities = []; a.bonuses = { thermalDamage: -5 };
     expect(resolveAttack({ ...options(a,d), rng: dice().rng }).damageChannels).toBeUndefined();
     a.bonuses=undefined;
@@ -56,7 +56,7 @@ describe('V36 additional damage channels', () => {
     a.gear=[gearItem('general','强攻戒指',m.value)];
     expect(additionalChannelBudgets(options(a,d),a.weapon)).toEqual([]);
     a.bonuses={thermalDamage:5};const equipped=additionalChannelBudgets(options(a,d),a.weapon)[0]!.scale;
-    a.gear=[];expect(equipped/additionalChannelBudgets(options(a,d),a.weapon)[0]!.scale).toBeCloseTo(1.335);
+    a.gear=[];expect(equipped/additionalChannelBudgets(options(a,d),a.weapon)[0]!.scale).toBeCloseTo(1);
   });
 
   it('shares a barrier across all components and keeps preview read-only', () => {

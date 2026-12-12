@@ -1,5 +1,5 @@
 import { writeFileSync } from 'node:fs';
-import { generateUnit, traitRegistry, prepareCombatModel, V4_D20, V4_TW, previewAttack, standardConditionMap, anchoredWeapon, type Combatant } from '../engine/src/index.js';
+import { generateUnit, traitRegistry, prepareCombatModel, SMALL_RULES, MASS_RULES, previewAttack, standardConditionMap, anchoredWeapon } from '../engine/src/index.js';
 import { compileWeapon, compileArmor } from '../engine/src/gen/equipment.js';
 import { diceAvg } from '../engine/src/data/weapons.js';
 import { gridWeaponRange } from '../engine/src/small/weapon-range.js';
@@ -8,7 +8,7 @@ const registry = traitRegistry(), conditionDefs = standardConditionMap();
 const unit = (side: 'ally' | 'enemy') => generateUnit({ name: side, side, scale: 'hero', rulesVersion: 'v2', level: 4, weaponClass: 'sword', armorTier: 0, traits: [], hpMax: 1000 }, { registry, seed: side, noVariance: true }).unit;
 const attacker = unit('ally'), defender = unit('enemy'); delete defender.weapon;
 const rows = [];
-for (const rules of [V4_D20, V4_TW]) {
+for (const rules of [SMALL_RULES, MASS_RULES]) {
   prepareCombatModel(attacker, rules); prepareCombatModel(defender, rules);
   for (const power of [1,2,3,4,5,6,7,8,9,10]) for (const tier of [0,1,2,3,4] as const) for (const mechanism of ['sword', 'axe', 'spear', 'blunt']) {
     attacker.weapon = compileWeapon({ mechanism, power }, { id: 'audit', seed: 'audit', quality: 3, noVariance: true });

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { attachCarriedItems, compileItem, gearItem, syncGearAbilities, generateUnit, parseSkillMechanism, skillMechanismId, SmallBattle, MassBattle,
-  standardField, V35_OVERFLOW_D20, V35_OVERFLOW_TW, abilityTargetReason, fallbackAbilityRange, groundToAirRangePenalty } from '../src/index.js';
+  standardField, abilityTargetReason, fallbackAbilityRange, groundToAirRangePenalty
+} from '../src/index.js';
 import { abilityUsed } from '../src/ability-state.js';
 
 const cases = [
@@ -23,8 +24,8 @@ function setup(mode: 'small' | 'mass', form: 'single' | 'charged', mechanism: st
   }
   const field = standardField(); field.tiles.fill('open');
   const rng = { seed: 'aerial-item', next: () => 0, d: (sides: number) => sides === 20 ? 20 : Math.ceil(sides / 2) };
-  const battle = mode === 'small' ? new SmallBattle({ combatants: [a, d], battlefield: field, rules: V35_OVERFLOW_D20, rng })
-    : new MassBattle({ combatants: [a, d], rules: V35_OVERFLOW_TW, rng });
+  const battle = mode === 'small' ? new SmallBattle({ combatants: [a, d], battlefield: field,  rng })
+    : new MassBattle({ combatants: [a, d],  rng });
   battle.start();
   if (battle instanceof SmallBattle) { a.pos = 31; d.pos = 24; battle.turnOrder = ['a', 'd']; battle.turnIndex = 0; }
   else { a.formationPosition = 'ally:中军:front'; d.formationPosition = 'enemy:中军:front'; }

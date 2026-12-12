@@ -1,4 +1,4 @@
-import { generateUnit, SmallBattle, MassBattle, SeededRng, standardField, traitRegistry, V2_D20, V2_TW, type GenerateInput } from '../engine/src/index.js';
+import { generateUnit, SmallBattle, MassBattle, SeededRng, standardField, traitRegistry, SMALL_RULES, MASS_RULES, type GenerateInput } from '../engine/src/index.js';
 import { unitRecordFromCombatant } from '../panel/src/unit-state.js';
 const registry = traitRegistry();
 function unit(id: string, extra: Partial<GenerateInput> = {}) {
@@ -17,8 +17,8 @@ function fixture(kind: string) {
   if (mass) { a.tags = ['zone:左翼', 'rank:reserve']; b.tags = ['zone:中军', 'rank:reserve']; }
   const storage = [a, b].map(unitRecordFromCombatant);
   const field = standardField(); field.tiles.fill('open');
-  const battle = mass ? new MassBattle({ combatants: [a, b], seed: 'p3c-browser', rules: V2_TW, traitRegistry: registry, commanderId: 'a' })
-    : new SmallBattle({ combatants: [a, b], seed: 'p3c-browser', rules: V2_D20, traitRegistry: registry, battlefield: field });
+  const battle = mass ? new MassBattle({ combatants: [a, b], seed: 'p3c-browser', rules: MASS_RULES, traitRegistry: registry, commanderId: 'a' })
+    : new SmallBattle({ combatants: [a, b], seed: 'p3c-browser', rules: SMALL_RULES, traitRegistry: registry, battlefield: field });
   battle.start();
   if (battle instanceof MassBattle) battle.issue({ unitId: 'b', type: 'hold' });
   if (battle instanceof SmallBattle) {

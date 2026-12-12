@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {generatedLayeredField,generateUnit,traitRegistry,SmallBattle,V32_OVERFLOW_D20,type Combatant} from '../../engine/src/index.js';
+import {generatedLayeredField,generateUnit,traitRegistry,SmallBattle,SMALL_RULES,type Combatant} from '../../engine/src/index.js';
 import {compileLayout,type LayoutContext} from './llm-layout.js';
 import {prepareBattleObjective} from './battle-setup.js';
 import {groundBlocked,damageStructure} from '../../engine/src/small/layers.js';
@@ -65,7 +65,7 @@ describe('区域城市、水域与建筑',()=>{
   expect(findGridPath(field,outside,room.cells[0]!,p=>!groundBlocked(field,p))).toBeDefined();
   field.structures![door]!.gateState='closed';expect(findGridPath(field,outside,room.cells[0]!,p=>!groundBlocked(field,p))).toBeUndefined();
   damageStructure(field,door,field.structures![door]!.hp);expect(findGridPath(field,outside,room.cells[0]!,p=>!groundBlocked(field,p))).toBeDefined();
-  const battle=new SmallBattle({battlefield:field,combatants:structuredClone(roster),rules:V32_OVERFLOW_D20,seed:'region-restore'});battle.start();const snap=battle.toSnapshot();expect(SmallBattle.fromSnapshot(structuredClone(snap)).toSnapshot()).toEqual(snap);
+  const battle=new SmallBattle({battlefield:field,combatants:structuredClone(roster),rules:SMALL_RULES,seed:'region-restore'});battle.start();const snap=battle.toSnapshot();expect(SmallBattle.fromSnapshot(structuredClone(snap)).toSnapshot()).toEqual(snap);
   const group=Array.from({length:20},(_,i)=>unit('u'+(i+1),'ally'));group.push(unit('u21','enemy'));
   const crowded=build({places:[{type:'building',name:'大仓库',at:'B3'}],ally:{at:['B3']},enemy:{at:['B1']},units:[{unit:group.slice(0,20).map(u=>u.id),place:'大仓库',relation:'inside'}]},group,{scene:'field',objectiveMode:'annihilation'}).field;
   const interior=crowded.scene!.regions.find(r=>r.label==='大仓库')!.cells;expect(interior.length).toBeGreaterThan(9);
@@ -80,7 +80,7 @@ describe('区域城市、水域与建筑',()=>{
  it('守方舰队保留指定水域分区，不受城内部署、上墙或攻方整片预选区覆盖',()=>{
   const roster=[unit('u1','ally'),unit('u2','ally',['sailing'],true),unit('u3','enemy',['sailing'],true),unit('u4','enemy',['water-crossing'])];
   const {field}=build({city:{at:['B3','C3','B4','C4'],walls:'front'},water:{type:'mixed',at:['A1','B1','C1','D1','A2','B2','C2','D2']},ally:{post:'wall'},enemy:{at:['A1','B1','C1','D1']},units:[{unit:'u2',at:'D1',post:'wall'},{unit:'u3',at:'B1'}]},roster);
-  const battle=new SmallBattle({battlefield:field,combatants:structuredClone(roster),rules:V32_OVERFLOW_D20,seed:'naval-sectors'});battle.start();
+  const battle=new SmallBattle({battlefield:field,combatants:structuredClone(roster),rules:SMALL_RULES,seed:'naval-sectors'});battle.start();
   for(const [id,at]of [['u2','D1'],['u3','B1']]){
    const actor=battle.byId(id!)!;expect(inGridSector(at!,field.width,field.height,actor.pos!%field.width,Math.floor(actor.pos!/field.width))).toBe(true);
    expect(field.tiles[actor.pos!]).toMatch(/water/);expect(actor.elevation).toBeUndefined();

@@ -1,7 +1,7 @@
 import { performance } from 'node:perf_hooks';
 import { writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { SmallBattle, generateUnit, standardField, traitRegistry, V17_OVERFLOW_D20, type Side } from '../engine/src/index.js';
+import { SmallBattle, generateUnit, standardField, traitRegistry, SMALL_RULES, type Side } from '../engine/src/index.js';
 import { sampledPreviewComputations } from '../engine/src/damage.js';
 
 // Measure 32 total units, including every side's AI. Setup and snapshot hashing are untimed.
@@ -22,7 +22,7 @@ for (const sides of [2, 3]) for (const mixed of [false, true]) {
     });
     const field = standardField(13, 19); field.tiles.fill('open');
     field.layerVersion = 1; field.structures = field.tiles.map(() => null);
-    const b = new SmallBattle({ combatants: units, rules: V17_OVERFLOW_D20, traitRegistry: registry, battlefield: field, seed });
+    const b = new SmallBattle({ combatants: units, rules: SMALL_RULES, traitRegistry: registry, battlefield: field, seed });
     b.start();
     // Distinct cells near contact; third side approaches from the right.
     const offsets = { ally: 0, enemy: 0, neutral: 0 };

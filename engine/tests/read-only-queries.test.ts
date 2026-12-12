@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applySkillCondition, beginPreviewScope, endPreviewScope, generateUnit, previewScopeEpoch,
-  SmallBattle, standardField, traitRegistry, V12_OVERFLOW_D20 } from '../src/index.js';
+  SmallBattle, standardField, traitRegistry
+} from '../src/index.js';
 
 function fixture() {
   const registry = traitRegistry();
@@ -12,7 +13,7 @@ function fixture() {
   });
   const field = standardField(7, 13); field.tiles.fill('open');
   field.layerVersion = 1; field.structures = field.tiles.map(() => null);
-  const b = new SmallBattle({ combatants: units, battlefield: field, rules: V12_OVERFLOW_D20, seed: 'query-scope', traitRegistry: registry });
+  const b = new SmallBattle({ combatants: units, battlefield: field,  seed: 'query-scope', traitRegistry: registry });
   b.start(); b.turnOrder = units.map(u => u.id); b.turnIndex = 0;
   b.byId('rider').pos = 45; b.byId('friend').pos = 52; b.byId('foe').pos = 24;
   return { b, registry, field: b.battlefield! };

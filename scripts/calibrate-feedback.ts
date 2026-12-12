@@ -1,5 +1,5 @@
 import { writeFileSync } from 'node:fs';
-import { generateUnit, V4_D20, traitRegistry, previewAttack, standardConditionMap } from '../engine/src/index.js';
+import { generateUnit, SMALL_RULES, traitRegistry, previewAttack, standardConditionMap } from '../engine/src/index.js';
 import { POWER_ANCHORS, anchoredWeapon, armorPowerScale } from '../engine/src/power-anchors.js';
 import { prepareCombatModel } from '../engine/src/combat-model.js';
 import { diceAvg } from '../engine/src/data/weapons.js';
@@ -7,9 +7,9 @@ import { encodeSave, decodeSave } from '../panel/src/storage-codec.js';
 const registry=traitRegistry();
 function unit(level:number,power:number,side:'ally'|'enemy'){
  const u=generateUnit({rulesVersion:'v2',name:side,side,scale:'hero',level,weaponClass:'rifle',weaponLevel:power,armorTier:3,armorLevel:power,traits:[]},{seed:'feedback-'+side,noVariance:true,registry}).unit;
- prepareCombatModel(u,V4_D20);return u;
+ prepareCombatModel(u,SMALL_RULES);return u;
 }
-const preview=(a:ReturnType<typeof unit>,d:ReturnType<typeof unit>)=>previewAttack({attacker:a,defender:d,rules:V4_D20,conditionDefs:standardConditionMap(),traitRegistry:registry,ranged:true,distance:2});
+const preview=(a:ReturnType<typeof unit>,d:ReturnType<typeof unit>)=>previewAttack({attacker:a,defender:d,rules:SMALL_RULES,conditionDefs:standardConditionMap(),traitRegistry:registry,ranged:true,distance:2});
 const round=(v:number)=>Number(v.toFixed(4));
 const tiers=POWER_ANCHORS.map(row=>{
  const a=unit(5,row.level,'ally'),d=unit(5,row.level,'enemy'),w=anchoredWeapon(a.weapon)!,p=preview(a,d);

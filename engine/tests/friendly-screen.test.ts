@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { generateUnit, SmallBattle, MassBattle, standardField, traitRegistry, V4_D20, V4_TW,
-  compileGenericSkill, type Combatant, type GenerateInput } from '../src/index.js';
+import { generateUnit, SmallBattle, MassBattle, standardField, traitRegistry,
+  compileGenericSkill, type Combatant, type GenerateInput
+} from '../src/index.js';
 import { ignoresFriendlyScreen } from '../src/loadout.js';
 import { bracePose } from '../src/tactics.js';
 
@@ -19,7 +20,7 @@ function setup(mechanism: string, sidearm = false, extra: Partial<GenerateInput>
   const actor = make('a', 'ally', { weaponClass: sidearm ? 'sword' : mechanism, ...(sidearm ? { sidearmClass: mechanism, sidearmLevel: 3 } : {}), ...extra });
   const friend = make('f', 'ally'), enemy = make('e', 'enemy'), target = make('t', 'enemy');
   const field = standardField(); field.tiles.fill('open');
-  const battle = new SmallBattle({ combatants: [actor, friend, enemy, target], battlefield: field, rules: V4_D20, traitRegistry: registry, seed: 'friendly-screen' });
+  const battle = new SmallBattle({ combatants: [actor, friend, enemy, target], battlefield: field,  traitRegistry: registry, seed: 'friendly-screen' });
   battle.start(); battle.turnOrder = ['a', 'f', 'e', 't']; battle.turnIndex = 0;
   actor.pos = 10; friend.pos = 24; enemy.pos = 28; target.pos = 38;
   const skill = addShot(actor);
@@ -67,7 +68,7 @@ describe('弓弩、法杖越友军不越敌军', () => {
       const actor = make('a', 'ally', { scale: 'company', hpMax: 20, weaponClass: mechanism });
       const friend = make('f', 'ally', { scale: 'company', hpMax: 20 }), target = make('t', 'enemy', { scale: 'company', hpMax: 20 });
       const enemy = make('e', 'enemy', { scale: 'company', hpMax: 20, shield: true });
-      const battle = new MassBattle({ combatants: [actor, friend, target, enemy], rules: V4_TW, traitRegistry: registry, seed: 'friendly-mass' }); battle.start();
+      const battle = new MassBattle({ combatants: [actor, friend, target, enemy],  traitRegistry: registry, seed: 'friendly-mass' }); battle.start();
       actor.formationPosition = 'ally:中军:reserve'; friend.formationPosition = 'ally:中军:front';
       target.formationPosition = 'enemy:中军:front'; enemy.formationPosition = 'enemy:左翼:front';
       const skill = addShot(actor);
@@ -123,7 +124,7 @@ describe('大体型直射越过更小友军', () => {
       const actor = make('a', 'ally', { body, scale: 'company', hpMax: 20, weaponClass: 'rifle' });
       const friend = make('f', 'ally', { body: friendBody, scale: 'company', hpMax: 20 });
       const target = make('t', 'enemy', { scale: 'company', hpMax: 20 });
-      const battle = new MassBattle({ combatants: [actor, friend, target], rules: V4_TW, traitRegistry: registry, seed: 'size-mass' }); battle.start();
+      const battle = new MassBattle({ combatants: [actor, friend, target],  traitRegistry: registry, seed: 'size-mass' }); battle.start();
       actor.formationPosition = 'ally:中军:reserve'; friend.formationPosition = 'ally:中军:front'; target.formationPosition = 'enemy:中军:front';
       const skill = addShot(actor);
       const order = { unitId: actor.id, targetId: target.id, type: action === 'weapon' ? 'volley' as const : 'ability' as const, ...(action === 'skill' ? { abilityId: skill.id } : {}) };

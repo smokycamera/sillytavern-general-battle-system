@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { generateUnit, SmallBattle, standardField, traitRegistry, V2_D20, smallStateSummary, battleIntroSummary } from '../../engine/src/index.js';
+import { generateUnit, SmallBattle, standardField, traitRegistry, smallStateSummary, battleIntroSummary } from '../../engine/src/index.js';
 import { renderTacticalBattle } from './tactical-view.js';
 import { narrativeProjection } from './narrative-controller.js';
 import { unitRecordFromCombatant } from './unit-state.js';
 function fixture() {
   const units = (['ally', 'enemy'] as const).map((side) => generateUnit({ name: side === 'ally' ? '观察者' : '秘密敌军', side, scale: 'hero', level: 3, rulesVersion: 'v2', traits: [] }, { registry: traitRegistry(), seed: side }).unit);
   const field = standardField(); field.tiles.fill('open');
-  const battle = new SmallBattle({ rules: V2_D20, combatants: units, battlefield: field, field: { tags: ['night'] }, seed: 'view' }); battle.start();
+  const battle = new SmallBattle({  combatants: units, battlefield: field, field: { tags: ['night'] }, seed: 'view' }); battle.start();
   units[0]!.pos = 56; units[1]!.pos = 0; battle.turnOrder = [units[1]!.id, units[0]!.id]; battle.turnIndex = 0;
   return { battle, units };
 }

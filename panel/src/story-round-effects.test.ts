@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { generateUnit, traitRegistry, SmallBattle, MassBattle, standardField, V38_OVERFLOW_D20, V38_OVERFLOW_TW, prepareCombatModel, type Combatant } from '../../engine/src/index.js';
+import { generateUnit, traitRegistry, SmallBattle, MassBattle, standardField, SMALL_RULES, prepareCombatModel, type Combatant } from '../../engine/src/index.js';
 import { expireRoundEffects } from '../../engine/src/effect-expiry.js';
 import { expireTraitSources, traitSourceActive } from '../../engine/src/trait-sources.js';
 import { settleStoryRoundEndEffects } from '../../engine/src/round-end-effects.js';
@@ -7,7 +7,7 @@ import { resolveHealingBudget } from '../../engine/src/healing.js';
 import { spCapacity } from '../../engine/src/resources.js';
 import { applyDispel, dispelCandidates } from '../../engine/src/skill-effects.js';
 import { grantStoryEffects } from './story-effects.js';
-import { parseAbilitySpec, parseEffectAttributes } from './tags.js';
+import { parseAbilitySpec } from './tags.js';
 import { parseProtocol } from './protocol.js';
 import { clearUnitEffects } from './unit-clear.js';
 import { materializeUnitRecord, migratePanelUnits, unitRecordFromCombatant, commitBattleOutcome } from './unit-state.js';
@@ -17,7 +17,7 @@ const registry = traitRegistry();
 function unit(id = 'a', scale: 'hero' | 'company' = 'hero', body: 'human' | 'vehicle' = 'human'): Combatant {
   const u = generateUnit({ name: id, side: id === 'b' ? 'enemy' : 'ally', scale, level: 3, hpMax: scale === 'company' ? 20 : 100,
     body, rulesVersion: 'v2', damageModel: 'wounds-v2', weaponClass: 'sword', traits: [] }, { seed: id, registry, noVariance: true }).unit;
-  u.id = id; prepareCombatModel(u, V38_OVERFLOW_D20); return u;
+  u.id = id; prepareCombatModel(u, SMALL_RULES); return u;
 }
 function grant(u: Combatant, text: string, rounds = 2, id = 'round-test') {
   grantStoryEffects(u, parseAbilitySpec(text), { kind: 'rounds', count: rounds }, id);
@@ -55,8 +55,8 @@ describe('剧情效果每轮末触发', () => {
     const a = unit('a', 'hero', body), b = unit('b', 'hero', body); a.hp = 1; a.resources.SP = 0;
     grant(a, '轮末疗养:buffL1+治疗L1+回能L1+士气L1');
     let battle: SmallBattle | MassBattle = mode === 'small'
-      ? new SmallBattle({ rules: V38_OVERFLOW_D20, battlefield: standardField(), combatants: [a, b], seed: 'round-heal' })
-      : new MassBattle({ rules: V38_OVERFLOW_TW, combatants: [a, b], seed: 'round-heal' });
+      ? new SmallBattle({  battlefield: standardField(), combatants: [a, b], seed: 'round-heal' })
+      : new MassBattle({  combatants: [a, b], seed: 'round-heal' });
     battle.start();
     if (battle instanceof SmallBattle) {
       battle.turnOrder = ['a', 'b']; battle.turnIndex = 0; battle.endTurn();
@@ -80,7 +80,7 @@ describe('剧情效果每轮末触发', () => {
     let record = unitRecordFromCombatant(a);
     for (let n = 0; n < 2; n++) {
       const actor = materializeUnitRecord(record, registry), foe = structuredClone(b); actor.resources.SP = 0;
-      const battle = new SmallBattle({ rules: V38_OVERFLOW_D20, battlefield: standardField(), combatants: [actor, foe], seed: `long-${n}` }); battle.start();
+      const battle = new SmallBattle({  battlefield: standardField(), combatants: [actor, foe], seed: `long-${n}` }); battle.start();
       finishRound(battle);
       expect(battle.log.some(l => l.text.includes('长效回能：精力+'))).toBe(true);
       const result = commitBattleOutcome({ battleId: `long-${n}`, committedIds: [], records: [record], roster: [actor], combatants: [actor], awards: [], registry });

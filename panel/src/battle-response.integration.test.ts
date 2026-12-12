@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, expect, it, vi } from 'vitest';
 import { nativeFixture } from '../../runtime/tests/native-fixture.js';
-import { generateUnit, SmallBattle, standardField, V16_OVERFLOW_D20 } from '../../engine/src/index.js';
+import { generateUnit, SmallBattle, standardField } from '../../engine/src/index.js';
 import { unitRecordFromCombatant } from './unit-state.js';
 import { computeBattleStep, type BattleStepRequest, type BattleStepResult } from './battle-step.js';
 
@@ -24,7 +24,7 @@ function battle(seed: string) {
     unit.id = 'u' + i; unit.base.atk = 30; unit.morale = unit.base.moraleMax = 100; return unit;
   });
   const field = standardField(7, 13); field.tiles.fill('open');
-  const b = new SmallBattle({ combatants: units, battlefield: field, rules: V16_OVERFLOW_D20, seed }); b.start();
+  const b = new SmallBattle({ combatants: units, battlefield: field,  seed }); b.start();
   b.turnOrder = ['u0', 'u1']; b.turnIndex = 0; units[0]!.pos = 18; units[1]!.pos = 19; return b;
 }
 it('keeps battle actions in memory, saves the final result, restores failed final writes and discards old background replies', async () => {

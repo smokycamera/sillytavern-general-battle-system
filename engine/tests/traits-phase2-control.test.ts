@@ -1,14 +1,15 @@
+import { memberHealth } from '../src/member-health.js';
 import { describe, expect, it } from 'vitest';
-import { generateUnit, V17_OVERFLOW_D20, V17_OVERFLOW_TW, prepareTraitLevelModel, prepareTraitModel, prepareCombatModel,
+import { generateUnit, SMALL_RULES, prepareTraitLevelModel, prepareTraitModel, prepareCombatModel,
   prepareItemModel, SmallBattle, MassBattle, standardField, canSpot, SeededRng, prepareCondition, applySkillCondition,
   beginControlActivation, finishControlActivation, controlActionReason, combatHostile, attackHostile, combatSide, breakCharmOnDamage,
   reconcileBattleControls, controlReactionAllowed, skillEffectValue, compileSkill, skillMechanismId, parseSkillMechanism, conditionChance, collectMods, resolveStack,
-  type Combatant, type ObservationContext, type Rng,
+  type Combatant, type ObservationContext, type Rng
 } from '../src/index.js';
 
 function unit(id: string, side: 'ally' | 'enemy' = 'ally', company = false): Combatant {
   const u = generateUnit({ name: id, side, scale: company ? 'company' : 'hero', level: 5, hpMax: company ? 50 : 1000, rulesVersion: 'v2', damageModel: 'wounds-v2', traits: [], weaponClass: 'sword', weaponLevel: 3, armorTier: 0 }, { seed: id, noVariance: true }).unit;
-  u.id = id; prepareCombatModel(u, V17_OVERFLOW_D20); prepareItemModel(u, V17_OVERFLOW_D20); prepareTraitModel(u, V17_OVERFLOW_D20); prepareTraitLevelModel(u, V17_OVERFLOW_D20); return u;
+  u.id = id; prepareCombatModel(u, SMALL_RULES); prepareItemModel(u, SMALL_RULES); prepareTraitModel(u, SMALL_RULES); prepareTraitLevelModel(u, SMALL_RULES); return u;
 }
 const rng = () => new SeededRng('controls');
 const forced = { d: () => 1 } as unknown as Rng;
@@ -42,7 +43,7 @@ describe('P2-D/E 控制生命周期与临时战斗关系', () => {
   it('控制AI按实际行动变化估值，魅惑与混乱查询不修改状态或重掷决定', () => {
     const a=unit('a'), friend=unit('friend'), caster=unit('e','enemy');a.pos=30;friend.pos=31;caster.pos=23;
     const field=standardField();field.tiles.fill('open');
-    const ctx:ObservationContext={mode:'small',units:[a,friend,caster],battlefield:field,fieldTags:[],rules:V17_OVERFLOW_D20};
+    const ctx:ObservationContext={mode:'small',units:[a,friend,caster],battlefield:field,fieldTags:[],rules:SMALL_RULES };
     const before=JSON.stringify(ctx.units);
     for(const word of ['魅惑','混乱']) {
       const ability=compileSkill({id:skillMechanismId(parseSkillMechanism('debuff+'+word)!)},8,caster.id,'skills-v2');
@@ -57,7 +58,7 @@ describe('P2-D/E 控制生命周期与临时战斗关系', () => {
     ability.area={shape:'circle',radius:1,maxTargets:3}; ability.shape='burst';
     a.abilities=[ability]; a.preparedAbilityIds=[ability.id]; a.resources.SP=20;
     const field=standardField(); field.tiles.fill('open');
-    const b=mode==='small'?new SmallBattle({combatants:[a,caster,other],battlefield:field,rules:V17_OVERFLOW_D20,seed:'area-control'}):new MassBattle({combatants:[a,caster,other],rules:V17_OVERFLOW_TW,formationSlots:3,seed:'area-control'});
+    const b=mode==='small'?new SmallBattle({combatants:[a,caster,other],battlefield:field,seed:'area-control'}):new MassBattle({combatants:[a,caster,other],formationSlots:3,seed:'area-control'});
     b.start(); a.conditions=[{id:'taunted',dur:1,sourceId:caster.id}];
     if(b instanceof SmallBattle) {
       a.pos=30;other.pos=23;caster.pos=60;
@@ -82,7 +83,7 @@ describe('P2-D/E 控制生命周期与临时战斗关系', () => {
   });
   it('会战魅惑AI按临时关系选择原友军，混乱也可执行原友军普通攻击', () => {
     const a=unit('a'), friend=unit('friend'), caster=unit('e','enemy');
-    const b=new MassBattle({combatants:[a,friend,caster],rules:V17_OVERFLOW_TW,formationSlots:3,seed:'relations'});b.start();
+    const b=new MassBattle({combatants:[a,friend,caster],formationSlots:3,seed:'relations'});b.start();
     a.conditions=[{id:'charmed',dur:1,sourceId:caster.id,controlSide:'enemy'}];
     expect(b.recommendedOrder(a.id)?.targetId).toBe(friend.id);
     a.conditions=[{id:'confused',dur:1}];a.controlActivation={sequence:1,targetId:friend.id};
@@ -115,7 +116,7 @@ describe('P2-D/E 控制生命周期与临时战斗关系', () => {
   it('致盲优先于夜视、共享视野和反隐，属性负面同组取强', () => {
     const u = unit('a'), foe = unit('e','enemy'); u.pos = 0; foe.pos = 2; u.traits = ['recon','night-fighter']; u.traitLevels = { recon: 10, 'night-fighter': 10 };
     u.conditions = [{ id: 'blinded', dur: 2 }, { id: 'inaccurate', dur: 2 }, { id: 'exposed', dur: 2 }];
-    const ctx: ObservationContext = { mode: 'small', units: [u,foe], fieldTags: ['night'], rules: V17_OVERFLOW_D20 };
+    const ctx: ObservationContext = { mode: 'small', units: [u,foe], fieldTags: ['night'], rules: SMALL_RULES };
     expect(canSpot(ctx,u,foe)).toBe(false); foe.pos = 1; expect(canSpot(ctx,u,foe)).toBe(true);
     foe.traits = ['stalk']; expect(canSpot(ctx,u,foe)).toBe(false);
     const mods = collectMods(u, {}, new Map((awaitlessConditions())), []);
@@ -129,14 +130,14 @@ describe('P2-D/E 控制生命周期与临时战斗关系', () => {
   });
   it('两个混乱单位可互攻，真实side与结束判定保留；决定跨快照不重掷', () => {
     const a = unit('a'), b = unit('b'), e = unit('e','enemy'); a.conditions = [{ id:'confused',dur:1 }]; b.conditions = [{ id:'confused',dur:1 }];
-    const field = standardField(); field.tiles.fill('open'); const battle = new SmallBattle({ combatants:[a,b,e], battlefield:field, rules:V17_OVERFLOW_D20, seed:'chaos' }); battle.start();
+    const field = standardField(); field.tiles.fill('open'); const battle = new SmallBattle({ combatants:[a,b,e], battlefield:field,  seed:'chaos' }); battle.start();
     a.pos = 30; b.pos = 31; e.pos = 60; beginControlActivation(a, forced, () => ['b']);
     expect(attackHostile(a,b,[a,b,e])).toBe(true); expect(combatHostile(a,b,[a,b,e])).toBe(false); expect(a.side).toBe('ally');
     const before = JSON.stringify(battle.toSnapshot()), restored = SmallBattle.fromSnapshot(JSON.parse(before));
     expect(restored.getActionOptions(a.id).find(o=>o.kind==='weapon')?.targets?.some(t=>t.targetId==='b')).toBe(true); expect(restored.byId('a').controlActivation).toEqual(a.controlActivation);
     expect(restored.isOver()).toBe(false);
     while (battle.active?.id !== 'a') battle.endTurn();
-    beginControlActivation(a, forced, () => ['b']); const hp = b.hp; battle.autoAction('a'); expect(b.hp).toBeLessThan(hp);
+    beginControlActivation(a, forced, () => ['b']); const hp = memberHealth(b); battle.rng.d = n => n; battle.autoAction('a'); expect(memberHealth(b)).toBeLessThan(hp);
   });
   it('魅惑不改原side/位置/归属，同盟生命伤害才解除，非生物无扩大免疫', () => {
     const u = unit('a'), caster = unit('e','enemy'), originalFriend = unit('f'); u.pos = 4;
@@ -148,7 +149,7 @@ describe('P2-D/E 控制生命周期与临时战斗关系', () => {
   });
   it('会战控制不会因最后一名敌人受控而结束，旧军令重新验证并保留真实归属', () => {
     const a = unit('a', 'ally', true), e = unit('e','enemy',true);
-    const battle = new MassBattle({ combatants:[a,e], rules:V17_OVERFLOW_TW, seed:'mass-chaos' }); battle.start();
+    const battle = new MassBattle({ combatants:[a,e],  seed:'mass-chaos' }); battle.start();
     e.conditions = [{id:'confused',dur:1,controlPending:true}]; expect(battle.isOver()).toBe(false);
     battle.orders.set('a',{unitId:'a',type:'hold',automatic:true}); battle.resolveRound();
     expect(e.side).toBe('enemy'); expect(e.conditions.some(c => c.id === 'confused')).toBe(false);

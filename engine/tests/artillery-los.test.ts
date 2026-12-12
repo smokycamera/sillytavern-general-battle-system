@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { generateUnit, SmallBattle, MassBattle, standardField, traitRegistry, V4_D20, V4_TW, type GenerateInput } from '../src/index.js';
+import { generateUnit, SmallBattle, MassBattle, standardField, traitRegistry, type GenerateInput } from '../src/index.js';
 import { compileWeapon } from '../src/gen/equipment.js';
 import { anchoredWeapon } from '../src/power-anchors.js';
 import { isCannonWeapon } from '../src/loadout.js';
@@ -18,7 +18,7 @@ function setup(weaponClass: string, wall = false, sidearm = false) {
   // A vehicle can now fire over a human ally. Use an equal-height blocker for the blocking contract.
   const blocker = make('screen', 'ally', { body: 'large' }), target = make('target', 'enemy');
   const field = standardField(); field.tiles.fill('open');
-  const battle = new SmallBattle({ combatants: [actor, blocker, target], rules: V4_D20, traitRegistry: registry, battlefield: field, seed: 'artillery-los' });
+  const battle = new SmallBattle({ combatants: [actor, blocker, target],  traitRegistry: registry, battlefield: field, seed: 'artillery-los' });
   battle.start(); battle.turnOrder = [actor.id, blocker.id, target.id]; battle.turnIndex = 0;
   actor.pos = 10; blocker.pos = wall ? 39 : 31; target.pos = 38;
   if (wall) battle.battlefield!.tiles[24] = 'wall';
@@ -92,7 +92,7 @@ describe('普通直射、直射火炮与曲射火炮', () => {
     const observer = make('observer', 'ally', { scale: 'company', hpMax: 20, body: 'large' });
     const target = make('target', 'enemy', { scale: 'company', hpMax: 20 });
     actor.tags.push('rank:reserve'); observer.tags.push('rank:front'); target.tags.push('rank:front');
-    const battle = new MassBattle({ combatants: [actor, observer, target], rules: V4_TW, traitRegistry: registry, seed: 'artillery-mass' }); battle.start();
+    const battle = new MassBattle({ combatants: [actor, observer, target],  traitRegistry: registry, seed: 'artillery-mass' }); battle.start();
     const order = { unitId: actor.id, type: 'volley' as const, targetId: target.id };
     if (weaponClass === 'cannon') expect(battle.orderPreview(order).reason).toContain('遮挡');
     expect(battle.issue(order).ok).toBe(weaponClass === 'indirect-cannon');

@@ -1,5 +1,5 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { generateUnit, SmallBattle, MassBattle, standardField, V4_OVERFLOW_D20, V4_OVERFLOW_TW, traitRegistry } from '../engine/src/index.js';
+import { generateUnit, SmallBattle, MassBattle, standardField, SMALL_RULES, MASS_RULES, traitRegistry } from '../engine/src/index.js';
 import { compileArmor } from '../engine/src/gen/equipment.js';
 const registry=traitRegistry();
 const arg=(name:string,fallback:string)=>process.argv.find(a=>a.startsWith('--'+name+'='))?.split('=').slice(1).join('=')??fallback;
@@ -33,8 +33,8 @@ for(const mode of (requestedMode==='both'?['small','mass']:[requestedMode]))for(
     };
     const a=make(swap?'enemy':'ally',scenario.a),b=make(swap?'ally':'enemy',scenario.b),units=swap?[b,a]:[a,b];
     const field=standardField();field.tiles.fill('open');
-    const battle=mode==='small'?new SmallBattle({combatants:units,battlefield:field,rules:V4_OVERFLOW_D20,seed:'audit:'+seed,traitRegistry:registry})
-      :new MassBattle({combatants:units,rules:V4_OVERFLOW_TW,seed:'audit:'+seed,traitRegistry:registry});
+    const battle=mode==='small'?new SmallBattle({combatants:units,battlefield:field,rules:SMALL_RULES,seed:'audit:'+seed,traitRegistry:registry})
+      :new MassBattle({combatants:units,rules:MASS_RULES,seed:'audit:'+seed,traitRegistry:registry});
     battle.start();
     if(battle instanceof SmallBattle){units[0]!.pos=38;units[1]!.pos=24;}
     for(let step=0;step<roundLimit*4&&!battle.isOver()&&battle.round<=roundLimit;step++){

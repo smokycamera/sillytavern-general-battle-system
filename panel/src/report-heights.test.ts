@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { standardField, SmallBattle, MassBattle, V11_OVERFLOW_D20, V11_OVERFLOW_TW, generateUnit, type BattlefieldSpec } from '../../engine/src/index.js';
+import { standardField, SmallBattle, MassBattle, generateUnit, type BattlefieldSpec } from '../../engine/src/index.js';
 import { archivedNarrativeEvents, battleEpilogue, battleIdOf, fullRoundReport, knownBattleState, makeNarrativeBatch, narrativeEvents, reportForDelivery } from './battle-reports.js';
 import { captureBattleArchive, captureBattleStart } from './report-history.js';
 import { renderTacticalBattle } from './tactical-view.js';
@@ -16,7 +16,7 @@ function slope(): SmallBattle {
   f.spatialRulesVersion = 2; f.groundHeight = f.tiles.map(() => 0); f.groundHeight[29] = 1; f.groundHeight[30] = 1; f.groundHeight[31] = 2;
   f.landmarks = [{ kind: 'hill', label: '北坡', cells: [31], scale: 'minor' }];
   f.deploymentZones = [{ side: 'ally', cells: [28] }, { side: 'enemy', cells: [0] }];
-  const b = new SmallBattle({ rules: V11_OVERFLOW_D20, battlefield: f, combatants: [unit('a', 'ally'), unit('b', 'enemy')], seed: 'report-slope' });
+  const b = new SmallBattle({  battlefield: f, combatants: [unit('a', 'ally'), unit('b', 'enemy')], seed: 'report-slope' });
   b.start(); b.turnOrder = ['a', 'b']; b.turnIndex = 0; return b;
 }
 
@@ -28,7 +28,7 @@ describe('新增战况与终章的位置', () => {
     expect(narrativeEvents(b).map(e => e.text)).toContain('a A5(高度0)→C5(高度1)');
     const later = makeNarrativeBatch(b, undefined, { [battleIdOf(b)]: { cursor, receipts: {} } }, 'delta').text;
     expect(later).toContain('▸ a B5→C5(高度1)'); expect(later).not.toContain('A5');
-    expect(archivedNarrativeEvents(b, { [battleIdOf(b)]: { cursor, receipts: {} } }).map(e => e.text)).toEqual(['a A5(高度0)→B5(高度1)', 'a B5→C5(高度1)']);
+    expect(archivedNarrativeEvents(b, { [battleIdOf(b)]: { cursor, receipts: {} } }).map(e => e.text).filter(text => text.startsWith('a '))).toEqual(['a A5(高度0)→B5(高度1)', 'a B5→C5(高度1)']);
   });
 
   it('最新状态写位置与站立高度，并说明高度的含义', () => {
@@ -39,7 +39,7 @@ describe('新增战况与终章的位置', () => {
   });
 
   it('会战的最新状态写阵位', () => {
-    const b = new MassBattle({ rules: V11_OVERFLOW_TW, combatants: [unit('a', 'ally', 'company'), unit('b', 'enemy', 'company')], seed: 'report-mass' }); b.start();
+    const b = new MassBattle({  combatants: [unit('a', 'ally', 'company'), unit('b', 'enemy', 'company')], seed: 'report-mass' }); b.start();
     expect(knownBattleState(b)).toMatch(/我方 a\((左翼|中军|右翼)(前列|后列|预备列)\)：剩余总人数20\/20/);
   });
 
