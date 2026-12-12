@@ -1,4 +1,4 @@
-import { applyHealthLoss, generateUnit, SmallBattle, SeededRng, standardField, traitRegistry, V2_D20 } from '../engine/src/index.js';
+import { applyHealthLoss, generateUnit, SmallBattle, SeededRng, standardField, traitRegistry, SMALL_RULES } from '../engine/src/index.js';
 import { materializeUnitRecord, unitRecordFromCombatant } from '../panel/src/unit-state.js';
 const reg = traitRegistry();
 const withPanic = process.argv.includes('--panic');
@@ -11,7 +11,7 @@ const storage = [
   const unit = generateUnit({ ...identity, rulesVersion: 'v2', level: 4, scale: (withRecovery || withPanic) && id === 'a' ? 'company' : 'hero', hpMax: 100, hp: withRecovery || withPanic ? 100 : 80, weaponClass: withFlight && id === 'a' ? 'sword' : 'rifle', weaponLevel: 5, armorTier: 1, traits: withFlight && id === 'a' ? ['flying'] : withRecovery && id === 'a' ? ['regen'] : [] }, { seed: id, registry: reg, noVariance: true }).unit;
   unit.id = id; return unitRecordFromCombatant(unit);
 });
-const b = new SmallBattle({ combatants: storage.map((r) => materializeUnitRecord(r, reg)), seed: 'grid-visual', battlefield: standardField(), rules: V2_D20, traitRegistry: reg });
+const b = new SmallBattle({ combatants: storage.map((r) => materializeUnitRecord(r, reg)), seed: 'grid-visual', battlefield: standardField(), rules: SMALL_RULES, traitRegistry: reg });
 b.start(); b.turnOrder = ['a', 'b', 'c', 'd']; b.turnIndex = 0;
 b.byId('a').pos = 42; b.byId('b').pos = 21; b.byId('c').pos = 44; b.byId('d').pos = 18;
 if (withRecovery) { applyHealthLoss(b.byId('a'), 20); for (const id of ['b', 'c', 'd']) b.byId(id).conditions.push({ id: 'stunned', dur: 99 }); }

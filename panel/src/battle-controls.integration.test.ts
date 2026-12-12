@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, expect, it, vi } from 'vitest';
 import { nativeFixture } from '../../runtime/tests/native-fixture.js';
-import { generateUnit, SmallBattle, standardField, V12_OVERFLOW_D20 } from '../../engine/src/index.js';
+import { generateUnit, SmallBattle, standardField } from '../../engine/src/index.js';
 import { unitRecordFromCombatant } from './unit-state.js';
 import * as viewDom from './view-dom.js';
 
@@ -16,7 +16,7 @@ function battle(): SmallBattle {
     u.id = id; u.morale = u.base.moraleMax = 100; return u;
   });
   const field = standardField(7, 13); field.tiles.fill('open');
-  const b = new SmallBattle({ combatants: units, battlefield: field, rules: V12_OVERFLOW_D20, seed: 'ally-ai' });
+  const b = new SmallBattle({ combatants: units, battlefield: field,  seed: 'ally-ai' });
   b.start(); b.turnOrder = ['a1', 'lead', 'a2', 'foe']; b.turnIndex = 0;
   for (const [id, pos] of [['a1', 84], ['lead', 86], ['a2', 88], ['foe', 3]] as const) b.byId(id).pos = pos;
   return b;

@@ -1,15 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { generateUnit, prepareCombatModel, prepareArmsModel, prepareTraitModel, prepareTraitLevelModel,
-  V28_OVERFLOW_D20, V28_OVERFLOW_TW, V29_OVERFLOW_D20, V29_OVERFLOW_TW, LOAD_MODEL,
-  SmallBattle, MassBattle, standardField, compileItem, movementPoints, bodyMovement, traitRegistry,
-  type Combatant, type GenerateInput, type RulePack, type ItemSpecification } from '../src/index.js';
+  SMALL_RULES, LOAD_MODEL, compileItem, movementPoints, traitRegistry,
+  type Combatant, type GenerateInput, type RulePack, type ItemSpecification
+} from '../src/index.js';
 import { equipmentLoad, equipmentCapacity, equipmentBurden, loadMovementScale } from '../src/equipment-load.js';
 import { ENHANCEMENT_STATS, parseEnhancementSuffix, validateEnhancements } from '../src/enhancements.js';
-import { combatantFromUnknown } from '../../panel/src/unit-state.js';
-import { formationMarchSteps } from '../src/tactics.js';
 
 const registry = traitRegistry();
-function unit(patch: Partial<GenerateInput> = {}, rules: RulePack = V29_OVERFLOW_D20): Combatant {
+function unit(patch: Partial<GenerateInput> = {}, rules: RulePack = SMALL_RULES): Combatant {
   const u = generateUnit({ name: 'carrier', side: 'ally', scale: 'hero', rulesVersion: 'v2',
     damageModel: 'wounds-v2', numericModel: 'graded-v1', loadModel: rules.loadModel,
     body: 'human', level: 5, weaponClass: 'sword', weaponLevel: 5, armorTier: 0, traits: [], ...patch },
@@ -42,29 +40,6 @@ describe('V29 capacity and equipment weight', () => {
     }
     expect(equipmentCapacity(unit({ body: 'vehicle', level: 1 }))).toBe(12);
     expect(equipmentCapacity(unit({ body: 'vehicle', level: 10 }))).toBe(60);
-  });
-
-  it('changes only physical artillery loads; damage and old compiled equipment remain intact', () => {
-    for (const [weaponClass, load] of [['autocannon', 8], ['cannon', 12], ['indirect-cannon', 12], ['rocket', 3]] as const) {
-      const current = unit({ weaponClass }), old = unit({ weaponClass }, V28_OVERFLOW_D20);
-      expect(current.weapon!.load).toBe(load); expect(old.weapon!.load).toBe(weaponClass === 'rocket' ? 2 : 6);
-      for (const key of ['baseDice', 'apDice', 'penetration', 'range', 'attacks', 'reload'] as const) expect(current.weapon![key]).toEqual(old.weapon![key]);
-      const frozen = structuredClone(old.weapon);
-      prepareCombatModel(old, V29_OVERFLOW_D20); prepareArmsModel(old, V29_OVERFLOW_D20);
-      expect(old.weapon).toEqual(frozen);
-    }
-  });
-
-  it('lets L2 light-armored human artillery share existing crews while solo heroes bear the whole weapon', () => {
-    const gun = unit({ scale: 'company', level: 2, armorTier: 1, weaponClass: 'cannon' });
-    const auto = unit({ scale: 'company', level: 2, armorTier: 1, weaponClass: 'autocannon' });
-    expect(equipmentLoad(gun)).toBe(5); expect(equipmentLoad(auto)).toBe(6);
-    expect(movementPoints(gun)).toBe(3); expect(movementPoints(auto)).toBe(3);
-    expect(equipmentLoad(unit({ level: 2, armorTier: 1, weaponClass: 'cannon' }))).toBe(14);
-    const rocket = unit({ scale: 'company', level: 2, armorTier: 1, weaponClass: 'rocket', sidearmClass: 'autocannon', sidearmLevel: 2 });
-    expect(equipmentLoad(rocket)).toBe(1.5 + 4 + 2);
-    expect(equipmentLoad(unit({ scale: 'company', level: 2, armorTier: 1, weaponClass: 'cannon' }, V28_OVERFLOW_D20))).toBe(8);
-    expect(equipmentLoad(unit({ scale: 'company', body: 'vehicle', level: 2, armorTier: 1, weaponClass: 'cannon' }))).toBe(14);
   });
 
   it('each signed weight point changes actual weapon, armor and shield load independently of L and power', () => {
@@ -105,47 +80,4 @@ describe('V29 capacity and equipment weight', () => {
     expect(parseEnhancementSuffix('L5-10负重', 'armor').bonuses).toEqual({ weight: -10 });
   });
 
-  it('uses load ratio for new vehicle movement and keeps old fixed weapon penalties frozen', () => {
-    const current = unit({ body: 'vehicle', level: 5, armorTier: 4, weaponClass: 'cannon' });
-    const old = unit({ body: 'vehicle', level: 5, armorTier: 4, weaponClass: 'cannon' }, V28_OVERFLOW_D20);
-    expect(equipmentLoad(current)).toBe(20); expect(movementPoints(current)).toBe(3);
-    expect(bodyMovement(old)).toBe(2); expect(equipmentLoad(old)).toBe(11);
-    current.armor = undefined; current.weapon!.load = equipmentCapacity(current) * .8;
-    expect(movementPoints(current)).toBe(3);
-    current.weapon!.load += .001; expect(movementPoints(current)).toBeLessThan(3);
-    current.weapon!.load = equipmentCapacity(current) * 2;
-    expect(loadMovementScale(current)).toBeCloseTo(.175);
-  });
-
-  it('retains airborne marching and validates agile level and armor prerequisites in the new movement branch', () => {
-    const flyer = unit({ scale: 'company', traits: ['flying'] }); flyer.airborne = true;
-    expect(formationMarchSteps(flyer)).toBe(2); expect(formationMarchSteps(flyer, ['forest'])).toBe(2);
-    expect(formationMarchSteps(flyer, ['mountain'])).toBe(2);
-    const novice = unit({ scale: 'company', traits: ['agile'], traitLevels: { agile: 1 } });
-    expect(formationMarchSteps(novice, ['forest'])).toBe(.5);
-    const trained = unit({ scale: 'company', traits: ['agile'], traitLevels: { agile: 5 } });
-    expect(formationMarchSteps(trained, ['forest'])).toBe(formationMarchSteps(trained));
-    trained.armor!.tier = 3; trained.armor!.load = 6;
-    expect(formationMarchSteps(trained, ['forest'])).toBeCloseTo(formationMarchSteps(trained) / 2);
-    const historical = unit({ scale: 'company', traits: ['flying'] }, V28_OVERFLOW_D20); historical.airborne = true;
-    expect(formationMarchSteps(historical, ['forest'])).toBe(.5);
-  });
-
-  it('round-trips both battle modes and rejects unknown load models without upgrading old snapshots', () => {
-    for (const old of [true, false]) for (const mass of [true, false]) {
-      const rules = old ? mass ? V28_OVERFLOW_TW : V28_OVERFLOW_D20 : mass ? V29_OVERFLOW_TW : V29_OVERFLOW_D20;
-      const a = unit({ name: 'a', body: 'vehicle', level: 10, weaponClass: 'cannon', weaponBonuses: old ? {} : { weight: 3 }, scale: mass ? 'company' : 'hero' }, rules);
-      const d = unit({ name: 'd', side: 'enemy', scale: mass ? 'company' : 'hero' }, rules);
-      const field = standardField(); field.tiles.fill('open');
-      const opts = { combatants: [a, d], rules, seed: 'load-snapshot', traitRegistry: registry };
-      const battle = mass ? new MassBattle(opts) : new SmallBattle({ ...opts, battlefield: field });
-      battle.start(); const snapshot = battle.toSnapshot();
-      const restored = mass ? MassBattle.fromSnapshot(structuredClone(snapshot), { traitRegistry: registry }) : SmallBattle.fromSnapshot(structuredClone(snapshot), { traitRegistry: registry });
-      expect(restored.toSnapshot()).toEqual(snapshot);
-      expect(equipmentCapacity(a)).toBe(old ? 24 : 60);
-      expect(combatantFromUnknown(JSON.parse(JSON.stringify(a))).loadModel).toBe(old ? undefined : LOAD_MODEL);
-    }
-    const bad = unit(); (bad as { loadModel?: string }).loadModel = 'unknown';
-    expect(() => combatantFromUnknown(bad)).toThrow();
-  });
 });

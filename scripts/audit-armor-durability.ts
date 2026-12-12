@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { generateUnit, SmallBattle, MassBattle, standardField, V4_OVERFLOW_D20, V4_OVERFLOW_TW, V5_OVERFLOW_D20, V5_OVERFLOW_TW, traitRegistry, prepareCombatModel, compileGenericSkill, previewAttack, standardConditionMap } from '../engine/src/index.js';
+import { generateUnit, SmallBattle, MassBattle, standardField, SMALL_RULES, MASS_RULES, traitRegistry, prepareCombatModel, compileGenericSkill, previewAttack, standardConditionMap } from '../engine/src/index.js';
 import { armorPowerScale, anchoredProtection, anchoredWeapon, POWER_ANCHORS } from '../engine/src/power-anchors.js';
 import { compileArmor } from '../engine/src/gen/equipment.js';
 import { diceAvg } from '../engine/src/data/weapons.js';
@@ -50,7 +50,7 @@ const seeds = Number(arg('seeds', '10')), roundLimit = 40 as const;
 const output = arg('output', 'docs/armor-durability-audit-20260927.json');
 assert(Number.isSafeInteger(seeds) && seeds >= 1 && seeds <= 100);
 const variants: Variant[] = process.argv.includes('--compare-v5') ? ['current','v5'] : ['current','removed','cap2'];
-const rulesFor=(mode:Mode,variant:Variant)=>variant==='v5'?(mode==='small'?V5_OVERFLOW_D20:V5_OVERFLOW_TW):(mode==='small'?V4_OVERFLOW_D20:V4_OVERFLOW_TW);
+const rulesFor=(mode:Mode,variant:Variant)=>variant==='v5'?(mode==='small'?SMALL_RULES:MASS_RULES):(mode==='small'?SMALL_RULES:MASS_RULES);
 const modes: Mode[] = ['small', 'mass'];
 function make(spec: Spec, side: 'ally' | 'enemy', mode: Mode, variant: Variant): Combatant {
   const u = generateUnit({ name: side, side, rulesVersion: 'v2', scale: mode === 'small' ? 'hero' : 'company', level: spec.training??5,

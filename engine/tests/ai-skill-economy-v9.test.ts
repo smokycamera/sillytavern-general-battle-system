@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { abilityUsed } from '../src/ability-state.js';
-import { SmallBattle, MassBattle, V9_OVERFLOW_D20, V9_OVERFLOW_TW, V8_OVERFLOW_D20, generateUnit, traitRegistry, standardField, compileGenericSkill, type Combatant, type Ability } from '../src/index.js';
+import { SmallBattle, MassBattle, SMALL_RULES, generateUnit, traitRegistry, standardField, compileGenericSkill, type Combatant, type Ability } from '../src/index.js';
 import { nextResourceState, tacticalRestValue, tacticalSkillCost } from '../src/skill-economy.js';
 import { skillResourceCost } from '../src/skill-runtime.js';
 import { abilityCost, spCapacity } from '../src/resources.js';
@@ -24,8 +24,8 @@ function setup(mode: 'small' | 'mass' = 'small') {
   if (mode === 'mass') { actor.traits.push('flying'); foe.traits.push('flying'); }
   const field = standardField(); field.tiles.fill('open');
   const b = mode === 'small'
-    ? new SmallBattle({ combatants: [actor, foe], rules: V9_OVERFLOW_D20, battlefield: field, traitRegistry: registry, seed: 'economy' })
-    : new MassBattle({ combatants: [actor, foe], rules: V9_OVERFLOW_TW, traitRegistry: registry, seed: 'economy' });
+    ? new SmallBattle({ combatants: [actor, foe],  battlefield: field, traitRegistry: registry, seed: 'economy' })
+    : new MassBattle({ combatants: [actor, foe],  traitRegistry: registry, seed: 'economy' });
   b.start(); actor.pos = 31; foe.pos = 24; actor.formationPosition = 'ally:中军:front'; foe.formationPosition = 'enemy:中军:front';
   if (b instanceof SmallBattle) { b.turnOrder = [actor.id, foe.id]; b.turnIndex = 0; b.movementSpent.set(actor.id, 99); }
   actor.resources.SP = 7; actor.abilityState = [{ abilityId: strong.id, cdLeft: 1, used: 0 }];
@@ -107,7 +107,7 @@ describe('V9 SP机会成本与休整反事实', () => {
     expect(tacticalSkillCost(context, actor, restore)).toBe(skillResourceCost(restore, actor));
     const mana = { ...weak, cost: { resource: 'mana', amount: 2 } }; actor.resources.mana = 5;
     expect(tacticalSkillCost(context, actor, mana)).toBe(skillResourceCost(mana, actor));
-    delete actor.resourceModel; const old = { ...context, rules: V8_OVERFLOW_D20 };
+    delete actor.resourceModel; const old = { ...context, rules: SMALL_RULES };
     expect(tacticalSkillCost(old, actor, weak)).toBe(skillResourceCost(weak, actor)); expect(tacticalRestValue(old, actor)).toBe(0);
   });
   it('飞行和仍生效的守护不为凑轮换而重复；评分只读取给定可见世界', () => {

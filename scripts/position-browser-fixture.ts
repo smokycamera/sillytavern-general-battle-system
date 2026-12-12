@@ -1,6 +1,6 @@
 /** Build saved native-panel fixtures from the actual, offline-replayed Flash responses. */
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
-import { generateUnit, SmallBattle, V11_OVERFLOW_D20 } from '../engine/src/index.js';
+import { generateUnit, SmallBattle, SMALL_RULES } from '../engine/src/index.js';
 import { unitRecordFromCombatant } from '../panel/src/unit-state.js';
 const objectives = process.argv.includes('--objectives');
 const report = objectives ? { cases: [
@@ -18,7 +18,7 @@ for (const c of report.cases) {
       weaponClass: i % 2 ? 'bow' : 'sword', weaponLevel: 3, traits: [] }, { seed: side + i, noVariance: true }).unit;
     u.id = side + i; return u;
   }));
-  const battle = new SmallBattle({ battlefield: structuredClone(c.field), combatants: units, rules: V11_OVERFLOW_D20, seed: 'position-browser-' + pattern }); battle.start();
+  const battle = new SmallBattle({ battlefield: structuredClone(c.field), combatants: units, rules: SMALL_RULES, seed: 'position-browser-' + pattern }); battle.start();
   fixtures.push({ pattern, id: c.id, width: c.field.width, height: c.field.height, units: units.length,
     goalKind: c.field.objective.kind, goalCell: c.field.objective.cell, goalArea: c.field.objective.kind === 'control' ? c.field.objective.cells?.length ?? 1 : 0, state: {
     schemaVersion: 2, storage: units.map(u => unitRecordFromCombatant(u)), rosterIds: units.map(u => u.id), autoTurn: false,

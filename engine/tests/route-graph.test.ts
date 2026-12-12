@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { generatedField, generateUnit, landmarkAt, landmarkCells, ROUTE_TOPOLOGIES, safeLandmarkLabel,
-  SmallBattle, terrainCellLabel, terrainName, terrainTacticalValue, tileCost, V11_OVERFLOW_D20, type MapDesign, type BattlefieldSpec } from '../src/index.js';
+  SmallBattle, terrainCellLabel, terrainName, terrainTacticalValue, tileCost, SMALL_RULES, type MapDesign, type BattlefieldSpec } from '../src/index.js';
 import { measureMap, tileSimilarity } from '../src/small/map-metrics.js';
 import { smallStateSummary } from '../src/inject/format.js';
 
@@ -149,7 +149,7 @@ describe('route graph, landmarks and tactical geometry', () => {
 
   it('freezes named footprints into saves and narrative; corrupt display metadata cannot affect game rules', () => {
     const f = generatedField('named', 7, 13, ['urban'], { design: { ...plan, feature: 'hill', landmarkLabel: '废弃钟楼' } });
-    const before = structuredClone(f), b = new SmallBattle({ battlefield: f, combatants: [unit('ally'), unit('enemy')], seed: 'named', rules: V11_OVERFLOW_D20 });
+    const before = structuredClone(f), b = new SmallBattle({ battlefield: f, combatants: [unit('ally'), unit('enemy')], seed: 'named', rules: SMALL_RULES });
     b.start(); const snap = b.toSnapshot(), restored = SmallBattle.fromSnapshot(structuredClone(snap));
     expect(restored.battlefield).toEqual(before);
     expect(smallStateSummary(restored)).toContain('废弃钟楼');

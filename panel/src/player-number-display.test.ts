@@ -10,7 +10,7 @@ import { buildPreview, unitForm } from './unit-form.js';
 import { newUnitDraft } from './unit-builder.js';
 
 it('limits unit and battlefield displays without rounding saved health, member groups or editable inputs', () => {
-  const { b } = tacticalFixture(), unit = b.byId('a'), company = b.byId('d');
+  const { b } = tacticalFixture(), unit = b.byId('a'), company = structuredClone(b.byId('d'));
   unit.name = '角色1.2345'; unit.hp = 12.34567; unit.base.hpMax = 100.12345; unit.morale = 66.66667;
   company.combatModel = MEMBER_HEALTH_MODEL; company.hp = 2; company.base.hpMax = 3;
   company.formation = { members: 2, capacity: 3, memberHp: 100.12345, health: [{ hp: 12.34567, count: 2 }] };

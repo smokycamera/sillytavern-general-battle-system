@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { generateUnit, prepareCombatModel, traitRegistry, standardConditionMap, V7_OVERFLOW_D20, V7_OVERFLOW_TW,
+import { generateUnit, prepareCombatModel, traitRegistry, standardConditionMap, SMALL_RULES, MASS_RULES,
   previewAttack, resolveAttack, type Combatant } from '../src/index.js';
 import { compileWeapon } from '../src/gen/equipment.js';
 import { parseEnhancementSuffix } from '../src/enhancements.js';
@@ -9,12 +9,12 @@ function unit(id: string, side: 'ally' | 'enemy'): Combatant {
   const u = generateUnit({ name: id, side, rulesVersion: 'v2', damageModel: 'wounds-v2', scale: 'hero',
     level: 5, weaponClass: 'axe', weaponLevel: 5, armorTier: 0, traits: [], hpMax: 1000 },
   { registry, seed: id, noVariance: true }).unit;
-  prepareCombatModel(u, V7_OVERFLOW_D20); return u;
+  prepareCombatModel(u, SMALL_RULES); return u;
 }
 const weapon = (mechanism: string, defense: number) => compileWeapon({ mechanism, power: 5, bonuses: { defense } },
   { id: mechanism, seed: mechanism, noVariance: true, damageModel: 'wounds-v2' });
 
-it.each([V7_OVERFLOW_D20, V7_OVERFLOW_TW])('$id 武器正负防御改变命中，与预览一致且不改变抗穿防护', rules => {
+it.each([SMALL_RULES, MASS_RULES])('$id 武器正负防御改变命中，与预览一致且不改变抗穿防护', rules => {
   const attacker = unit('attacker', 'ally'), defender = unit('defender', 'enemy');
   const opts = { attacker, defender, rules, conditionDefs, traitRegistry: registry, ranged: true };
   const baseline = previewAttack(opts);
@@ -35,7 +35,7 @@ it.each([V7_OVERFLOW_D20, V7_OVERFLOW_TW])('$id 武器正负防御改变命中�
 
 it('副武器按近战切换生效，主副不叠加，缴械、失能与卸下不残留修正', () => {
   const attacker = unit('attacker', 'ally'), defender = unit('defender', 'enemy');
-  const opts = { attacker, defender, rules: V7_OVERFLOW_D20, conditionDefs, traitRegistry: registry, ranged: true };
+  const opts = { attacker, defender, rules: SMALL_RULES, conditionDefs, traitRegistry: registry, ranged: true };
   defender.weapon = weapon('rifle', 3); defender.sidearm = weapon('axe', 9);
   const base = previewAttack({ ...opts, defender: { ...defender, weapon: undefined, sidearm: undefined } }).defenseScore!;
   expect(previewAttack(opts).defenseScore).toBe(base + 1);
@@ -60,7 +60,7 @@ it('所有武器机制接受有符号防御修正，保留剑术格挡且拒绝�
   expect(() => parseEnhancementSuffix('剑L5+11防御', 'weapon')).toThrow();
   const attacker = unit('attacker', 'ally'), defender = unit('defender', 'enemy');
   defender.weapon = weapon('sword', 3);
-  const preview = previewAttack({ attacker, defender, rules: V7_OVERFLOW_D20, conditionDefs, traitRegistry: registry, ranged: false });
+  const preview = previewAttack({ attacker, defender, rules: SMALL_RULES, conditionDefs, traitRegistry: registry, ranged: false });
   expect(preview.defenseModifiers).toContain('剑术格挡 +1');
   expect(preview.defenseModifiers).toContain('武器防御修正 +1');
 });

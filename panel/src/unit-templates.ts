@@ -1,3 +1,4 @@
+import { currentTraits } from './retired-traits.js';
 import type { Trait } from '../../engine/src/types.js';
 import { isGradedTrait } from '../../engine/src/data/traits.js';
 import { skillDefinitionId, skillDefinitionKnown } from '../../engine/src/skill-catalog.js';
@@ -24,6 +25,7 @@ export function captureTemplate(name: string, draft: UnitDraft): UnitTemplate {
 export function applyTemplate(template: UnitTemplate, current: UnitDraft, registry: Map<string, Trait>): UnitDraft {
   const { name, note, side } = current;
   const draft = { ...newUnitDraft(), ...structuredClone(template.fields), name, note, side };
+  draft.traits = currentTraits(draft.traits);
   if (draft.traits.some(id => !registry.has(id))) throw Error(ui('模板中有无法识别的特质。'));
   if (draft.skills.some(skill => !skillDefinitionKnown(skill.id))) throw Error(ui('请先修正无法识别的技能效果。'));
   buildUnit({ ...draft, name: name.trim() || template.name }, registry, 'check-template');

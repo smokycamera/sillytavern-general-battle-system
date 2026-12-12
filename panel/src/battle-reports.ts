@@ -80,7 +80,7 @@ export function withBattleReportQueries<T>(query: () => T): T {
 }
 export function publicBattleEvents(b: Battle): { index: number; entry: BattleLogEntry }[] {
   const cached = renderEvents?.get(b); if (cached) return cached;
-  const events = b.log.flatMap((entry, index) => (b.rules.resolutionVersion === 'v2' ? observedLog([entry], 'ally') : [entry]).map(entry => ({index,
+  const events = b.log.flatMap((entry, index) => observedLog([entry], 'ally').map(entry => ({index,
     entry: entry.kind === 'battle-end' && b instanceof SmallBattle && b.objectiveWinner ? { ...entry, text: smallBattleResult(b) ?? entry.text } : entry })));
   renderEvents?.set(b, events); return events;
 }
@@ -146,10 +146,8 @@ function englishBattleStatus(b: Battle, protagonistId?: string, units = b.isOver
   const end = isOver ? (small ? smallBattleResult(small) : undefined) ?? b.log.filter(e => e.kind === 'battle-end').at(-1)?.text : '';
   const command = !isOver && mass?.commanderId ? ' · Allied commander: ' + (mass.commanderLost
     ? 'Down, orders are automatic' : units.find(u => u.id === mass.commanderId)?.name ?? '—') : '';
-  const commandPoints = !isOver && mass && mass.rules.resolutionVersion !== 'v2'
-    ? ` · Allied command points ${mass.cp.ally} · Enemy command points ${mass.cp.enemy}` : '';
   return [
-    `【Battle System · ${mass ? 'Formation Battle Status' : 'Current Status'}】 ${isOver ? 'Battle ended' : `Round ${b.round}${active ? ' · Active: ' + active : ''}${commandPoints}${command}`}`,
+    `【Battle System · ${mass ? 'Formation Battle Status' : 'Current Status'}】 ${isOver ? 'Battle ended' : `Round ${b.round}${active ? ' · Active: ' + active : ''}${command}`}`,
     ...units.map(u => {
       const ready = u.status !== 'dead' && u.status !== 'fled';
       return (u.id === protagonistId ? '[Player] ' : '') + (u.id === mass?.commanderId ? '[Commander] ' : '')

@@ -2,7 +2,6 @@
  * 特质库（机制中立、各题材通用）。
  * 每个特质 = 数据包：内在修正 / 条件克制 / 行为旗标 / 授予标签。
  * 新执行机制须补齐执行器与验证，不能只添加名字或数据项。
- * 停用的特质（legacy）留在库里：已有单位与旧战斗照常结算，正文和配装不再提供。
  */
 
 import type { Trait } from '../../types.js';
@@ -170,7 +169,6 @@ export const TRAITS: Trait[] = [
   {
     id: 'fortification', name: '工事', desc: '攻城战（siege）：防御 +3，受到射击伤害 -30%——城墙与箭塔掩护',
     v2SourceReady: true,
-    v12Desc: '防御提高3、受到远程伤害降低30%，不受战场、姿态、方向、体型或失能限制；与固守、盾墙的同类防护取强',
     v2Desc: '据守阵地（城墙、战壕、碉堡、阵法）：防御+3、受远程伤害降低30%，与固守、盾墙取强；只在开战或获得工事时的位置生效（离开即失效，回到原位恢复），在别处原地完整休整一轮可重新构筑；工兵的攻击无视工事',
     effects: [
       { kind: 'fieldMod', field: 'siege', def: 3 },
@@ -186,7 +184,6 @@ export const TRAITS: Trait[] = [
   {
     id: 'pike-wall', name: '拒马', desc: '受到冲锋攻击时伤害减半',
     v2SourceReady: true,
-    v12Desc: '实际长柄武器配合固守姿态，对正面近战冲锋伤害减半；移动、侧后袭或失能使其失效',
     v2Desc: '阻挡冲击（枪阵、拒马桩、反坦克障碍）：对骑乘、载具与机动目标攻击+2、伤害×1.25；固守时正面受冲锋伤害减半，移动、侧后袭或失能使减伤失效',
     grantsTags: ['spear'],
     effects: [{ kind: 'counterChargeDR', percent: 50 }],
@@ -194,7 +191,6 @@ export const TRAITS: Trait[] = [
   {
     id: 'loose-formation', name: '散兵', desc: '受到范围伤害减半',
     v2SourceReady: true,
-    v12Desc: '轻中装地面多人编队自动疏散，未被近敌牵制时范围伤害减半；代价是近战展开减半且近战防御降低1。固守收拢、重装、骑乘、空中、重型平台、失能或被压制时不能疏散；同来源不叠加',
     v2Desc: '个体：未被近敌牵制时范围伤害减半。编队：未被近敌牵制时范围伤害减半、榴弹溅射波及人数减半，代价是近战展开减半、近战防御降低1。都需要轻中装、地面、不骑乘的人形或大型身体；固守、受压制或失能时不能疏散。主武器为步枪、单发重步枪或能量武器的轻中装人形编队自动获得',
     grantsTags: ['loose'],
     effects: [{ kind: 'flag', flag: 'aoeResist', value: 0.5 }],
@@ -357,7 +353,6 @@ export const TRAITS: Trait[] = [
   {
     id: 'siege-breaker', name: '工兵', desc: '攻城战（siege）：攻击 +2——破门锤与坑道作业的行家',
     v2SourceReady: true,
-    v12Desc: '攻城环境攻击+2；对城墙、城门、掩体等结构伤害×1.5',
     v2Desc: '爆破、拆除与工程作业：对城墙、城门、掩体等结构伤害×1.5，攻击时无视目标的工事加成',
     effects: [{ kind: 'fieldMod', field: 'siege', atk: 2 }],
   },
@@ -367,50 +362,6 @@ export const TRAITS: Trait[] = [
     v2SourceReady: true,
     v2Desc: '施放的治疗技能、治疗区域与治疗品效果×1.25；编队自身伤亡中可救伤兵由一半提高到四分之三（卫生兵、军医、医修）',
     effects: [{ kind: 'flag', flag: 'medic' }],
-  },
-  // ---------- 停用（已有单位继续生效） ----------
-  {
-    id: 'veteran', name: '老练', desc: '攻击/防御 +1，士气 +10',
-    v2SourceReady: true, legacy: { note: '训练程度由level表达' },
-    effects: [
-      { kind: 'stat', stat: 'atk', value: 1 },
-      { kind: 'stat', stat: 'def', value: 1 },
-      { kind: 'stat', stat: 'morale', value: 10 },
-    ],
-  },
-  {
-    id: 'elite', name: '精锐', desc: '攻击/防御 +2，HP +8',
-    v2SourceReady: true, legacy: { note: '训练程度由level表达' },
-    v2Desc: '攻击和防御提高2，来源不重复叠加；初建个体使用自动生命时含8点精锐体能，显式生命上限为最终值。编队人数与任何已建档生命不因授予、撤销或重开改变，训练升级只应用既定成长差值',
-    grantsTags: ['elite'],
-    effects: [
-      { kind: 'stat', stat: 'atk', value: 2 },
-      { kind: 'stat', stat: 'def', value: 2 },
-      { kind: 'stat', stat: 'hpMax', value: 8 },
-    ],
-  },
-  {
-    id: 'fast', name: '快速', desc: '速度 +3',
-    v2SourceReady: true, legacy: { note: '移动快慢由speed表达' },
-    v2Desc: '先攻速度提高3、实际移动点提高1；轻装会战编队可一次纵深调动两阵位，受疲劳和路径容量限制',
-    effects: [{ kind: 'stat', stat: 'spd', value: 3 }],
-  },
-  {
-    id: 'armor-piercing-shot', name: '穿甲箭', desc: '射击类攻击普通段伤害的 35% 转为破甲段（无视护甲）',
-    v2SourceReady: true, legacy: { note: '已并入破甲', replacement: 'ap-weapon' },
-    v2Desc: '真实动能投射最多提高穿透1，受原穿透三分之一上限；与破甲专长取强，近战不生效',
-    grantsTags: ['ranged-capable'],
-    effects: [{ kind: 'apShare', percent: 35 }],
-  },
-  {
-    id: 'anti-mobile', name: '克制机动', desc: '对机动目标攻击 +2、伤害 ×1.25（枪阵类）',
-    v2SourceReady: true, legacy: { note: '已并入拒马', replacement: 'pike-wall' },
-    v2Desc: '实际长柄近战武器对明确骑乘、车辆或机动原型攻击+2、伤害×1.25；仍须穿透实际防护，不自动授予武器',
-    grantsTags: ['spear'],
-    effects: [
-      { kind: 'conditionalAtk', vsTag: 'mobile', value: 2 },
-      { kind: 'conditionalDmgMult', vsTag: 'mobile', mult: 1.25 },
-    ],
   },
   // ---------- 身体与装备自动产生 ----------
   {

@@ -1,6 +1,6 @@
 import {describe,it,expect} from 'vitest';
 import {compileLayout,layoutTask,type LayoutContext} from './llm-layout.js';
-import {generatedLayeredField,generateUnit,SmallBattle,V32_OVERFLOW_D20,type Combatant} from '../../engine/src/index.js';
+import {generatedLayeredField,generateUnit,SmallBattle,type Combatant } from '../../engine/src/index.js';
 import {GRID_ANCHORS,inGridSector} from '../../engine/src/small/grid-anchor.js';
 import {worldAnchorCell} from '../../engine/src/small/landmark-placement.js';
 import {sectorCells} from '../../engine/src/small/force-deployment.js';
@@ -47,7 +47,7 @@ describe('numbered 4×4 map preparation',()=>{
     const roster=actors(32);roster.forEach((u,i)=>u.side=i<12?'ally':i<24?'enemy':'neutral');
     const at={ally:'A4',enemy:'D1',neutral:'D3'};
     const {field}=build({ally:{at:['A4']},enemy:{at:['D1']},neutral:{at:['D3']},units:roster.map(u=>({unit:u.id,at:at[u.side]}))},roster);
-    const battle=new SmallBattle({battlefield:field,combatants:roster,rules:V32_OVERFLOW_D20,seed:'grid4-32'});battle.start();
+    const battle=new SmallBattle({battlefield:field,combatants:roster,seed:'grid4-32'});battle.start();
     const snapshot=battle.toSnapshot(),restored=SmallBattle.fromSnapshot(structuredClone(snapshot));
     expect(restored.toSnapshot()).toEqual(snapshot);
     for(const u of restored.combatants)expect(sectorCells(field,at[u.side] as typeof GRID_ANCHORS[number])).toContain(u.pos);
@@ -56,7 +56,7 @@ describe('numbered 4×4 map preparation',()=>{
     const roster=actors(16),points=['A1','D1','A2','D2','A4','D4','C1','C4'];
     const places=points.map((at,i)=>({type:'room',name:'房'+i,at}));
     const {field}=build({interior:{use:'office',pattern:'wings'},places,units:places.map((p,i)=>({unit:['u'+(i*2+1),'u'+(i*2+2)],place:p.name,relation:'inside'}))},roster,{scene:'interior'},'grid-audit-interior');
-    const battle=new SmallBattle({battlefield:field,combatants:roster,rules:V32_OVERFLOW_D20,seed:'rooms4'});battle.start();
+    const battle=new SmallBattle({battlefield:field,combatants:roster,seed:'rooms4'});battle.start();
     const restored=SmallBattle.fromSnapshot(battle.toSnapshot());
     for(const [i,p]of places.entries()){
       const r=checkRegion(restored.battlefield!,p.name,p.at);
@@ -137,7 +137,7 @@ describe('numbered 4×4 map preparation',()=>{
       expect(field.groundHeight).toEqual(dry.groundHeight);
     }
     const roster=actors(4),{field}=build({water:{type:'ford',at:'all'}},roster,{scene:'interior'},'flooded-indoor-start');
-    const battle=new SmallBattle({battlefield:field,combatants:roster,rules:V32_OVERFLOW_D20,seed:'flooded-start'});battle.start();
+    const battle=new SmallBattle({battlefield:field,combatants:roster,seed:'flooded-start'});battle.start();
     expect(SmallBattle.fromSnapshot(battle.toSnapshot()).toSnapshot()).toEqual(battle.toSnapshot());
   });
   it('keeps full deep water deep and uses actual water capability for deployment',()=>{
@@ -145,7 +145,7 @@ describe('numbered 4×4 map preparation',()=>{
     const {field}=build({water:{type:'river',at:'all',bridges:[]}},roster,{scene:'field'},'deep-all');
     expect(field.tiles).toContain('deep_water');expect(field.tiles).not.toContain('shallow_water');
     expect(field.structures!.some(s=>s?.kind==='bridge')).toBe(false);
-    const battle=new SmallBattle({battlefield:field,combatants:roster,rules:V32_OVERFLOW_D20,seed:'deep-all'});battle.start();
+    const battle=new SmallBattle({battlefield:field,combatants:roster,seed:'deep-all'});battle.start();
     expect(battle.combatants.every(u=>!groundBlocked(field,u.pos!,u))).toBe(true);
   });
   it('mixes both depths in a flooded map with reproducible patches and a legal ordinary-unit start',()=>{
@@ -153,7 +153,7 @@ describe('numbered 4×4 map preparation',()=>{
     const {field,compiled}=build(answer,roster,{scene:'interior'},'mixed-all');
     expect(compiled.plan.waterDepth).toBe('mixed');expect(field.tiles).toContain('deep_water');expect(field.tiles).toContain('shallow_water');
     expect(build(answer,roster,{scene:'interior'},'mixed-all').field.tiles).toEqual(field.tiles);
-    const battle=new SmallBattle({battlefield:field,combatants:roster,rules:V32_OVERFLOW_D20,seed:'mixed-all'});battle.start();
+    const battle=new SmallBattle({battlefield:field,combatants:roster,seed:'mixed-all'});battle.start();
     expect(battle.combatants.every(u=>!groundBlocked(field,u.pos!,u))).toBe(true);
     expect(SmallBattle.fromSnapshot(battle.toSnapshot()).toSnapshot()).toEqual(battle.toSnapshot());
   });

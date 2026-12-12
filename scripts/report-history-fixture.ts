@@ -1,4 +1,4 @@
-import {generateUnit,SmallBattle,MassBattle,V3_D20,V3_TW,standardField,traitRegistry,applyHealthLoss,battleXpAwards} from '../engine/src/index.js';
+import {generateUnit,SmallBattle,MassBattle,SMALL_RULES,MASS_RULES,standardField,traitRegistry,applyHealthLoss,battleXpAwards} from '../engine/src/index.js';
 import {unitRecordFromCombatant,materializeUnitRecord,commitBattleOutcome} from '../panel/src/unit-state.js';
 import {prepareInventoryState,createInventoryItem} from '../panel/src/inventory-state.js';
 import {prepareBattleItems,prepareBattleItemWrite} from '../panel/src/battle-items.js';
@@ -13,7 +13,7 @@ const storage=['A','D'].map(id=>{
 const before=prepareInventoryState({schemaVersion:2,factRevision:1,storage,rosterIds:['A','D'],protagonistId:'A',commanderId:'A',autoTurn:false,autoAllyOrders:false,autoSettleXp:true,
  inventory:[{...createInventoryItem('dose','重战急救剂',{kind:'item',form:'single',power:3,active:'generic:buff:heal'},'dose',2),assignedTo:'A'}]}) as NarrativeSave;
 const units=prepareBattleItems(before.storage!.map(r=>materializeUnitRecord(r,registry)),before);
-const b=mass?new MassBattle({combatants:units,rules:V3_TW,seed:'report-original',traitRegistry:registry,commanderId:'A'}):new SmallBattle({combatants:units,rules:V3_D20,seed:'report-original',battlefield:standardField(),traitRegistry:registry});
+const b=mass?new MassBattle({combatants:units,rules:MASS_RULES,seed:'report-original',traitRegistry:registry,commanderId:'A'}):new SmallBattle({combatants:units,rules:SMALL_RULES,seed:'report-original',battlefield:standardField(),traitRegistry:registry});
 b.start();const start=captureBattleStart(b,captureBattleArchive(before)),initial={...before,battle:{kind:start.kind,snap:structuredClone(b.toSnapshot())}};
 const actor=b.byId('A'),dose=actor.abilities.find(a=>a.itemSourceId==='dose')!;applyHealthLoss(actor,20);
 actor.resources[dose.cost!.resource]=1;actor.abilityState.push({abilityId:dose.id,used:1,cdLeft:0});b.xpByUnit.set('A',50);b.finishBattle('ceasefire');

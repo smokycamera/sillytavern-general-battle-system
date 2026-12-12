@@ -26,9 +26,9 @@ In the unit creation form, open **Unit templates** to try a Guardian, Ranger or 
 
 On the test branch, open **Settings → Skill suggestions** to edit one effect combination per line or import a JSON list. Review it and click **Save suggestions**. This affects the unit editor across chats. Existing skills stay unchanged.
 
-Mapless skirmishes and classic mass battles are retired. Preview and confirm rule updates for older units before deploying them. You can settle and close a retired battle and read its reports. Restarting it is disabled.
+Only V45 map skirmishes and formation battles can continue or restart. When loading an older battle, review the migration before confirming. The extension backs up the original save and keeps unit records, equipment, skills and reports. Start a new encounter to fight again.
 
-3.0.26 combines positive damage bonuses across sources, reduces critical damage budgets, and adds worn items that grant a barrier at battle entry. New battles use V45. Existing grid and formation battles retain their saved rules. See the [mechanics review](docs/offense-barrier-v41-review-20261028.md) and [current release](docs/current-release.md).
+3.0.26 combines positive damage bonuses across sources, reduces critical damage budgets, and adds worn items that grant a barrier at battle entry. Both battle modes use V45. See the [mechanics review](docs/offense-barrier-v41-review-20261028.md) and [current release](docs/current-release.md).
 
 ## Documentation
 

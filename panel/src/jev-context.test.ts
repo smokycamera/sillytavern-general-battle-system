@@ -5,7 +5,7 @@ import {
   traitRegistry,
   SmallBattle,
   standardField,
-  V4_OVERFLOW_D20,
+  SMALL_RULES,
 } from "../../engine/src/index.js";
 import {
   encounterRequest,
@@ -220,7 +220,7 @@ describe("contextual battle preparation", () => {
     const battle = new SmallBattle({
       combatants: input.roster,
       battlefield: standardField(),
-      rules: V4_OVERFLOW_D20,
+      rules: SMALL_RULES,
       seed: "context",
       traitRegistry: reg,
     });

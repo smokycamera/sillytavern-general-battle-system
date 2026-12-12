@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import * as engine from '../engine/src/index.js';
+import type * as engine from '../engine/src/index.js';
+import { reviewMigration } from '../panel/src/migration-review.js';
 import { unitRecordFromCombatant } from '../panel/src/unit-state.js';
 import { NativeHost } from '../host/src/sillytavern.js';
 import { legacyCompatibleSave } from '../runtime/src/save-management.js';
@@ -10,21 +11,15 @@ import type { NarrativeSave } from '../panel/src/narrative-state.js';
 const baseline = importedModule('engine/src/index.ts') as typeof engine;
 const oldController = importedModule('panel/src/narrative-controller.ts');
 const plain = (value: unknown) => JSON.parse(JSON.stringify(value));
-// 冻结脚本早于空指挥官配置字段；只忽略空对象，不忽略有实际策略的数据。
-const withoutEmptyCommander = (value: unknown) => JSON.parse(JSON.stringify(value, (key, entry) =>
-  key === 'commanderProfiles' && entry && Object.keys(entry).length === 0 ? undefined : entry));
 const cases: string[] = [];
 for (const mode of ['small', 'mass'] as const) {
   const units = (['ally', 'enemy'] as const).map(side => {
-    const unit = engine.generateUnit({ rulesVersion: 'v2', name: '兼容核对' + side, side, scale: mode === 'mass' ? 'company' : 'hero', level: 4, weaponLevel: 4, weaponClass: 'sword', armorTier: 1, armorLevel: 3, traits: [] }, { seed: 'rollback-' + side, registry: engine.traitRegistry(), noVariance: true }).unit;
+    const unit = baseline.generateUnit({ rulesVersion: 'v2', name: '兼容核对' + side, side, scale: mode === 'mass' ? 'company' : 'hero', level: 4, weaponLevel: 4, weaponClass: 'sword', armorTier: 1, armorLevel: 3, traits: [] }, { seed: 'rollback-' + side, registry: baseline.traitRegistry(), noVariance: true }).unit;
     unit.id = side; return unit;
   });
-  const battle = mode === 'small'
-    ? new engine.SmallBattle({ combatants: structuredClone(units), rules: engine.V4_OVERFLOW_D20, seed: 'rollback-small', traitRegistry: engine.traitRegistry() })
-    : new engine.MassBattle({ combatants: structuredClone(units), rules: engine.V4_OVERFLOW_TW, seed: 'rollback-mass', traitRegistry: engine.traitRegistry() });
+  const FrozenBattle = mode === 'small' ? baseline.SmallBattle : baseline.MassBattle;
+  const battle = new FrozenBattle({ combatants: structuredClone(units), seed: 'import-' + mode, traitRegistry: baseline.traitRegistry() });
   battle.start();
-  if (battle instanceof engine.SmallBattle) { battle.autoAction(battle.active!.id); if (!battle.isOver()) battle.endTurn(); }
-  else battle.resolveRound(battle.round);
   const save: NarrativeSave = { schemaVersion: 2, storage: units.map(unit => unitRecordFromCombatant(unit)), rosterIds: units.map(unit => unit.id),
     battle: { kind: mode, snap: plain(battle.toSnapshot()) }, factRevision: 5, customValue: { preserve: true }, committedOutcomeIds: ['old-battle'] };
   const context = { chatId: 'compatibility', characterId: 0, characters: [{ avatar: 'fixture.png' }], chat: [], chatMetadata: {} };
@@ -40,9 +35,17 @@ for (const mode of ['small', 'mass'] as const) {
     assert.deepEqual(restored.battle, save.battle, 'snapshot including RNG remains unchanged');
     assert.deepEqual(restored.committedOutcomeIds, save.committedOutcomeIds);
     assert.deepEqual(restored.customValue, save.customValue);
-    const prior = mode === 'small' ? baseline.SmallBattle.fromSnapshot(restored.battle!.snap) : baseline.MassBattle.fromSnapshot(restored.battle!.snap);
-    assert.deepEqual(withoutEmptyCommander(prior.toSnapshot()), withoutEmptyCommander(battle.toSnapshot()));
-    cases.push(mode + '-latest-progress-restores-in-frozen-release');
+
+    const before = plain(restored);
+    const migration = reviewMigration(restored);
+    assert.ok(migration, 'Frozen battle requires a migration preview');
+    assert.equal(migration.candidate.battle, null);
+    assert.deepEqual(plain(migration.original), before);
+    assert.deepEqual(plain(restored), before);
+    assert.deepEqual(migration.candidate.rosterIds, save.rosterIds);
+    assert.deepEqual(migration.candidate.committedOutcomeIds, save.committedOutcomeIds);
+    assert.deepEqual(migration.candidate.customValue, save.customValue);
+    cases.push(mode + '-frozen-battle-preserved-in-backup');
   } finally { controller.dispose(); }
 }
 const emptyHost = new NativeHost({ SillyTavern: { getContext: () => ({ chatId: 'empty', characterId: 0, characters: [{ avatar: 'fixture.png' }], chat: [], chatMetadata: {} }) } }, 'test');

@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {generatedLayeredField,generateUnit,traitRegistry,SmallBattle,V34_OVERFLOW_D20,standardField} from '../src/index.js';
+import {generatedLayeredField,generateUnit,traitRegistry,SmallBattle,standardField } from '../src/index.js';
 import {canClimbFrom,groundBlocked,createStructure} from '../src/small/layers.js';
 import {neighbors,movementNeighbors,findGridPath,reachableGridPaths,gridCostsToGoals} from '../src/small/spatial.js';
 import {findIntentRoute} from '../src/small/intent-path.js';
@@ -20,7 +20,7 @@ describe('分区城防与实际墙头通行',()=>{
   const inner=city.frontline.find(p=>!outer.includes(p)&&f.structures![p]?.kind==='wall'&&f.structures![p]!.access!.length&&neighbors(f,p).some(n=>terrace.has(n)))!;
   expect(inner).toBeDefined();
   const passage=neighbors(f,inner).find(n=>terrace.has(n))!,town=f.structures![inner]!.access![0]!;
-  const a=unit('a','ally'),d=unit('d','enemy'),b=new SmallBattle({combatants:[a,d],battlefield:f,rules:V34_OVERFLOW_D20,seed:'stairs'});b.start();b.turnOrder=['a','d'];b.turnIndex=0;d.pos=city.core[0]!;
+  const a=unit('a','ally'),d=unit('d','enemy'),b=new SmallBattle({combatants:[a,d],battlefield:f,seed:'stairs'});b.start();b.turnOrder=['a','d'];b.turnIndex=0;d.pos=city.core[0]!;
   a.pos=passage;expect(b.climbReason('a',inner)).toContain('梯道');expect(()=>b.climb('a',inner)).toThrow(/梯道/);
   a.pos=town;expect(canClimbFrom(f,a,inner)).toBe(true);expect(b.climbReason('a',inner)).toBeUndefined();b.climb('a',inner);expect(a.elevation).toBe(1);
   const outerStairs=outer.find(p=>f.structures![p]!.access!.length)!;
@@ -38,7 +38,7 @@ describe('分区城防与实际墙头通行',()=>{
  });
  it('生成的斜接墙头在手动、意图、可达格和反向寻路中一致，移动与存档保留楼层',()=>{
   const f=field(['A2','B2','B3','C3'],'ring'),from=9*f.width+2,to=10*f.width+3,a=unit('a','ally'),d=unit('d','enemy');
-  const b=new SmallBattle({combatants:[a,d],battlefield:f,rules:V34_OVERFLOW_D20,seed:'diagonal-wall'});b.start();b.turnOrder=['a','d'];b.turnIndex=0;a.pos=from;a.elevation=1;d.pos=f.city!.core[0]!;
+  const b=new SmallBattle({combatants:[a,d],battlefield:f,seed:'diagonal-wall'});b.start();b.turnOrder=['a','d'];b.turnIndex=0;a.pos=from;a.elevation=1;d.pos=f.city!.core[0]!;
   const actual=b.battlefield!,allowed=(p:number)=>!groundBlocked(actual,p,a);
   expect(movementNeighbors(actual,from,a)).toContain(to);
   expect(findGridPath(actual,from,to,allowed,()=>1,a)?.cells).toEqual([from,to]);

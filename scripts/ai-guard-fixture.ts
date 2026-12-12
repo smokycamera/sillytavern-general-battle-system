@@ -1,4 +1,4 @@
-import { generateUnit, SmallBattle, standardField, traitRegistry, V4_D20 } from '../engine/src/index.js';
+import { generateUnit, SmallBattle, standardField, traitRegistry, SMALL_RULES } from '../engine/src/index.js';
 import { unitRecordFromCombatant } from '../panel/src/unit-state.js';
 import { prepareInventoryState } from '../panel/src/inventory-state.js';
 const registry = traitRegistry(), indirect = process.argv.includes('--indirect-cannon'), cannon = indirect || process.argv.includes('--cannon'), airborne = process.argv.includes('--airborne');
@@ -12,7 +12,7 @@ const units = [
   unit.id = spec.id; return unit;
 });
 const field = standardField(); field.tiles.fill('open');
-const battle = new SmallBattle({ combatants: units, battlefield: field, rules: V4_D20, seed: 'guard-ui', traitRegistry: registry });
+const battle = new SmallBattle({ combatants: units, battlefield: field, rules: SMALL_RULES, seed: 'guard-ui', traitRegistry: registry });
 battle.start(); battle.turnOrder = ['G', 'A', 'R']; battle.turnIndex = 0;
 battle.byId('G').pos = 31; battle.byId('A').pos = 52; battle.byId('R').pos = 24;
 if (!process.argv.includes('--unbraced')) battle.brace('G');

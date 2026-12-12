@@ -1,7 +1,7 @@
 /** Reproducible structural budgets plus actual preview/execution consistency, not a PvP balance claim. */
 import { writeFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
-import { SmallBattle, V11_OVERFLOW_D20, generateUnit, standardField, createStructure, type Combatant } from '../engine/src/index.js';
+import { SmallBattle, SMALL_RULES, generateUnit, standardField, createStructure, type Combatant } from '../engine/src/index.js';
 import { compileWeapon } from '../engine/src/gen/equipment.js';
 import { BREACH_COEFFICIENTS, weaponBreachBudget, structureDurability, type StructureKind } from '../engine/src/small/layers.js';
 import { WEAPON_CLASSES } from '../engine/src/data/weapons.js';
@@ -24,7 +24,7 @@ for (const mechanism of Object.keys(WEAPON_CLASSES)) {
       if (structureGrade === grade) {
         const field = standardField(); field.layerVersion = 1; field.tiles.fill('open'); field.structures = field.tiles.map(() => null); field.overlays = {};
         const attacker = structuredClone(actor), enemy = structuredClone(b);
-        const battle = new SmallBattle({ battlefield: field, combatants: [attacker, enemy], rules: V11_OVERFLOW_D20, seed: 'audit' });
+        const battle = new SmallBattle({ battlefield: field, combatants: [attacker, enemy], rules: SMALL_RULES, seed: 'audit' });
         battle.start(); battle.turnOrder = [a.id, b.id]; battle.turnIndex = 0; attacker.pos = 59; enemy.pos = 0; attacker.weapon = structuredClone(weapon);
         let checked = false;
         for (const cell of [52, 45, 38, 31, 24, 17, 10]) {

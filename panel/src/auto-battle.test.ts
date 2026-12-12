@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { AutoBattleLoop, yieldBattleFrame } from './auto-battle.js';
 import { extendSmallRoundLimit, prepareBattleObjective } from './battle-setup.js';
-import { generateUnit, generatedField, standardField, SmallBattle, V2_D20 } from '../../engine/src/index.js';
+import { generateUnit, generatedField, standardField, SmallBattle } from '../../engine/src/index.js';
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 it('异步保存未结束前不开始下一步，关闭重开不会接续旧回调', async () => {
@@ -39,7 +39,7 @@ it('小战各任务默认60轮，旧未结束12轮档续期，满60轮判限期�
     for (const mode of ['control', 'escort', 'intercept'] as const) expect(prepareBattleObjective(field, units, mode).objective.limit).toBe(60);
   }
   const field = standardField(); field.tiles.fill('open'); field.objective = { kind: 'control', cell: 3, rounds: 2, limit: 12 };
-  const battle = new SmallBattle({ combatants: units, battlefield: field, rules: V2_D20, seed: 'limit' }); battle.start();
+  const battle = new SmallBattle({ combatants: units, battlefield: field,  seed: 'limit' }); battle.start();
   units[0]!.pos = 45; units[1]!.pos = 10;
   extendSmallRoundLimit(battle); expect(battle.battlefield!.objective.limit).toBe(60);
   for (let i = 0; i < 24; i++) battle.endTurn(); expect(battle.isOver()).toBe(false);

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { generateUnit, generatedLayeredField, SmallBattle, V11_OVERFLOW_D20, type Combatant } from '../../engine/src/index.js';
+import { generateUnit, generatedLayeredField, SmallBattle, type Combatant } from '../../engine/src/index.js';
 import { AUTO_TRIES, LAYOUT_TRIES, LlmContextController, llmContextSummary } from './llm-context.js';
 import { compileLayout, layoutRetryNote, layoutSummary, layoutTask, reduceLayout, type LayoutContext } from './llm-layout.js';
 import { prepareBattleObjective } from './battle-setup.js';
@@ -100,7 +100,7 @@ describe('named-location unit deployment', () => {
       units:[{unit:['u1','u2'],place:'档案室',at:'S'},{unit:'u3',place:'医务室'}]};
     const parsed = compileLayout(answer,context);
     const field = generatedLayeredField('room-binding-0',9,15,[],{roster:combatants,plan:parsed.plan,unitBindings:Object.fromEntries(combatants.map((u,i)=>['u'+(i+1),u.id]))});
-    const battle = new SmallBattle({battlefield:field,combatants,rules:V11_OVERFLOW_D20,seed:'room-binding-0'}); battle.start();
+    const battle = new SmallBattle({battlefield:field,combatants,seed:'room-binding-0'}); battle.start();
     const restored = SmallBattle.fromSnapshot(battle.toSnapshot());
     for (const [index,label] of [[0,'档案室'],[1,'档案室'],[2,'医务室']] as const) {
       const region = restored.battlefield!.scene!.regions.find(r=>r.label===label)!;
@@ -148,7 +148,7 @@ describe('two-step preparation with a compass layout', () => {
     const combatants = units.map(u => unit(u.name, u.side));
     const bindings = Object.fromEntries(units.map((u, i) => [u.id, combatants[i]!.id]));
     const field = generatedLayeredField('individual-32-' + sideList.length, 13, 19, [], { roster: combatants, plan: compiled.plan, unitBindings: bindings });
-    const b = new SmallBattle({ combatants, battlefield: field, rules: V11_OVERFLOW_D20, seed: 'individual-32' }); b.start();
+    const b = new SmallBattle({ combatants, battlefield: field,  seed: 'individual-32' }); b.start();
     const restored = SmallBattle.fromSnapshot(b.toSnapshot());
     expect(restored.combatants.every(u => restored.battlefield!.deploymentZones!.some(z => z.unitId === u.id && z.cells.includes(u.pos!)))).toBe(true);
     expect(restored.combatants).toHaveLength(32);
@@ -334,7 +334,7 @@ describe('compass layout compiler', () => {
     const units = roster(), plan = compileLayout({ city: { at: 'N', name: '青石城' }, water: { type: 'river', at: 'N' }, ally: { at: ['N'] } }, ctx()).plan;
     const field = generatedLayeredField('notes', 7, 13, ['siege'], { roster: units, plan: { ...plan, archetype: 'gate_front' } });
     field.generation!.notes = ['河流改沿城外开阔侧', ...field.generation!.notes!];
-    const battle = new SmallBattle({ rules: V11_OVERFLOW_D20, battlefield: field, combatants: structuredClone(units), seed: 'notes' }); battle.start();
+    const battle = new SmallBattle({  battlefield: field, combatants: structuredClone(units), seed: 'notes' }); battle.start();
     const details = /<details class="map-context">([\s\S]*?)<\/details>/.exec(renderTacticalBattle(battle, { mode: 'weapon' }))![1]!;
     expect(details).toContain('<summary>城门前沿 · 上北下南 · 查看布局依据</summary>');
     expect(details).toContain('<li>河流改沿城外开阔侧</li>'); expect(details).toContain('<li>我方改在城外正面开局</li>');

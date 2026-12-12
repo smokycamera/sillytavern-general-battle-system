@@ -3,16 +3,16 @@ import { ui } from './ui-language.js';
 import { batchWeapons, protectionGroups } from '../../engine/src/equipment-batches.js';
 import { rideEditor } from './ride-editor.js';
 import { platformUnits } from './platform-records.js';
-import { V34_OVERFLOW_D20 } from '../../engine/src/rules.js';
+import { SMALL_RULES } from '../../engine/src/rules.js';
 import { equipmentStep } from '../../engine/src/numeric-model.js';
 import { BOUNDED_BLAST_MODEL } from '../../engine/src/artillery-model.js';
 import { displayNumber } from '../../engine/src/display-number.js';
 import { SHIELD_CLASSES, classMismatchHint } from '../../engine/src/data/weapons.js';
-import { shieldClass, energyShieldPool, energyShieldRecharge, shieldPlatformScale, energyOverloadThreshold } from '../../engine/src/arms.js';
+import { shieldClass, energyShieldPool, energyShieldRecharge, shieldPlatformScale } from '../../engine/src/arms.js';
 import { instanceVarianceLabel } from '../../engine/src/instance-variance.js';
 import { randomId } from '../../host/src/browser-compat.js';
 import { equipmentLoadLabel } from '../../engine/src/body.js';
-import { enhancementLabel, bonusMultiplier } from '../../engine/src/enhancements.js';
+import { enhancementLabel } from '../../engine/src/enhancements.js';
 import { gearItem, ITEM_FORM_NAMES, itemSpecText, historicalRecoveryItem, historicalWornItem, type EquipmentSlot } from '../../engine/src/items.js';
 import { itemValueSummary, itemPassiveSummary, itemEffectRows, overshadowedGear } from './item-description.js';
 import { promptSelected, type PromptSettings } from './prompt-settings.js';
@@ -24,7 +24,7 @@ import { armorTraitId, equipmentTraitIds, autoTraitLabel } from '../../engine/sr
 import { weaponReloadTurns } from '../../engine/src/loadout.js';
 import { equipmentDraft, equipmentFields, equipmentSpecification, captureEquipment, type EquipmentDraft } from './equipment-form.js';
 import { ARMOR_TIERS } from './item-spec.js';
-import { equipmentReason, effectiveProtection, abilityUsabilityReason, traitRegistry, WEAPON_CLASSES, type BodyKind, type ItemSpecification } from '../../engine/src/index.js';
+import { equipmentReason, abilityUsabilityReason, traitRegistry, WEAPON_CLASSES } from '../../engine/src/index.js';
 import { materializeUnitRecord, type UnitRecord } from './unit-state.js';
 import {anchoredWeapon,anchoredWeaponLabel,anchoredProtection,armorEffectLabel,shieldProtection,weaponAverageDamage} from '../../engine/src/power-anchors.js';
 import { FALLEN_GEAR_FLOORS, prepareInventoryState, outOfBattleUse, type InventoryAction, type InventoryItem, type InventorySave } from './inventory-state.js';
@@ -88,7 +88,7 @@ function itemDescriptionBase(item: InventoryItem): string {
   }
   const w = m.value;
   return [
-    spec, anchoredWeaponLabel(w,'wounds-v2',BOUNDED_BLAST_MODEL,V34_OVERFLOW_D20.sprayerDamageMultiplier,V34_OVERFLOW_D20.sprayerGroupDamageMultiplier,ui),
+    spec, anchoredWeaponLabel(w,'wounds-v2',BOUNDED_BLAST_MODEL,SMALL_RULES.sprayerDamageMultiplier,SMALL_RULES.sprayerGroupDamageMultiplier,ui),
     w.recipe?.bonuses?.accuracy ? ui('精度{value}', {value:signed(equipmentStep(w.recipe,'accuracy'))}) : '',
     w.recipe?.bonuses?.defense ? ui('防御{value}', {value:signed(equipmentStep(w.recipe,'defense'))}) : '',
     ui(channelNames[w.channel ?? 'kinetic']), ui('格子射程{grid}／会战{formation}阵距', {grid:gridWeaponRange(w,true,ARMS_MODEL), formation:formationWeaponRange(w)}),
@@ -478,7 +478,7 @@ export class InventoryPanel {
         const w = m.value, projected = anchoredWeapon(w, undefined, 'wounds-v2');
         const range = save.mode === 'mass' ? ui('{count}阵位', {count:formationWeaponRange(w)})
           : ui('{count}格', {count:gridWeaponRange(w,true,ARMS_MODEL)});
-        stats.push(['伤害', projected ? String(weaponAverageDamage(projected, V34_OVERFLOW_D20.sprayerDamageMultiplier)) : '—'],
+        stats.push(['伤害', projected ? String(weaponAverageDamage(projected, SMALL_RULES.sprayerDamageMultiplier)) : '—'],
           ['穿透', displayNumber(projected?.penetration ?? w.penetration ?? 0)], ['射程', range], ['负重', displayNumber(w.load ?? 0)]);
       } else if (m?.kind === 'armor') {
         const unit = { armor: m.value, body: m.value.recipe?.size, damageModel:'wounds-v2' as const, armsModel: ARMS_MODEL };

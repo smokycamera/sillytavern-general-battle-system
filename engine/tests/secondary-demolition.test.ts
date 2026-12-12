@@ -1,5 +1,6 @@
+import { prepareCombatModel } from '../src/combat-model.js';
 import { expect, it } from 'vitest';
-import { generateUnit, traitRegistry, SmallBattle, MassBattle, standardField, V2_D20, V2_TW, weaponReloadKey, weaponReloadTurns, previewAttack, resolveAttack, standardConditionMap, type Combatant } from '../src/index.js';
+import { generateUnit, traitRegistry, SmallBattle, MassBattle, standardField, MASS_RULES, weaponReloadKey, weaponReloadTurns, previewAttack, resolveAttack, standardConditionMap, type Combatant } from '../src/index.js';
 import { parseWeaponSpec } from '../../panel/src/tags.js';
 const registry = traitRegistry();
 function unit(id: string, weaponClass = 'sword', sidearmClass = 'firearm') {
@@ -8,9 +9,9 @@ function unit(id: string, weaponClass = 'sword', sidearmClass = 'firearm') {
 }
 function battle(mode: string, a: Combatant, b: Combatant) {
   const rng = { seed: 'hit', next: () => 0, d: (n: number) => Math.min(10, n) };
-  if (mode === 'mass') { const x = new MassBattle({ combatants: [a, b], rules: V2_TW, rng, traitRegistry: registry }); x.start(); return x; }
+  if (mode === 'mass') { const x = new MassBattle({ combatants: [a, b],  rng, traitRegistry: registry }); x.start(); return x; }
   const field = standardField(); field.tiles.fill('open'); field.objective = { kind: 'control', cell: 3, rounds: 10, limit: 20 };
-  const x = new SmallBattle({ combatants: [a, b], rules: V2_D20, battlefield: field, rng, traitRegistry: registry });
+  const x = new SmallBattle({ combatants: [a, b],  battlefield: field, rng, traitRegistry: registry });
   x.start(); x.turnOrder = ['a', 'b']; x.turnIndex = 0; a.pos = 45; b.pos = 31; return x;
 }
 function idleRound(x: SmallBattle | MassBattle) {
@@ -60,16 +61,17 @@ it('爆破分类可解析，编队内暴露实际生效且不随投送人数无�
   expect(parseWeaponSpec('矿用火药桶L2')).toMatchObject({ classKey: 'demolition', level: 2 });
   const a = unit('a', 'demolition'), b = unit('b');
   expect(a.weapon).toMatchObject({ tags: ['ranged', 'blast', 'mechanism:demolition'], range: 2, reload: 1, penetration: 4 });
-  const opts = { attacker: a, defender: b, rules: V2_TW, ranged: true, conditionDefs: standardConditionMap(), traitRegistry: registry };
+  prepareCombatModel(a, MASS_RULES); prepareCombatModel(b, MASS_RULES);
+  const opts = { attacker: a, defender: b, rules: MASS_RULES, ranged: true, conditionDefs: standardConditionMap(), traitRegistry: registry };
   const before = structuredClone([a, b]), preview = previewAttack(opts);
   expect([a, b]).toEqual(before);
-  const single = previewAttack({ ...opts, participants: 1, weaponOverride: { ...a.weapon!, tags: ['ranged'] } });
-  expect(preview.expectedDamage).toBeGreaterThan(single.expectedDamage * 3);
-  const result = resolveAttack({ ...opts, rng: { seed: 'hit', next: () => 0, d: (n) => n } });
-  expect(result.participants).toBe(2); expect(result.finalDamage).toBeGreaterThan(0);
-  a.hp = 4; b.hp = 500; expect(previewAttack(opts).expectedDamage).toBe(preview.expectedDamage);
-  a.hp = 1; expect(previewAttack(opts).expectedDamage).toBeLessThan(preview.expectedDamage * 0.6);
-  a.scale = 'hero'; a.hp = 500; expect(resolveAttack({ ...opts, rng: { seed: 'hit', next: () => 0, d: (n) => n } }).participants).toBe(1);
+  // Each three exposed operators deliver one charge. Enforce the same limit in the preview and actual roll.
+  const narrow = { ...opts, participants: 6 };
+  expect(previewAttack(narrow).participants).toBe(2);
+  expect(preview.expectedDamage).toBeGreaterThan(previewAttack(narrow).expectedDamage);
+  const result = resolveAttack({ ...narrow, rng: { seed: 'hit', next: () => 0, d: (n) => n } });
+  expect(result.participants).toBe(2);
+  expect(result.finalDamage).toBeGreaterThan(0);
 });
 it('两模式旧爆破近距不再受罚、远距减2，预览与实际命中修正一致且仍装填', () => {
   for (const mode of ['small', 'mass']) {

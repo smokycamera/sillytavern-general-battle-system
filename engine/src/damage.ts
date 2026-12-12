@@ -16,10 +16,9 @@ import { cacheDamageSampleTraits, effectiveTraitLevel } from './trait-sources.js
 import { phase2Value } from './phase2-traits.js';
 import { isWoundModel } from './balance.js';
 import { equipmentStep, unitMultiplier, unitStep } from './numeric-model.js';
-import { instanceMultiplier } from './instance-variance.js';
-import { bonusMultiplier, bonusSteps, trainingEdge, trainingDamage } from './enhancements.js';
+import { trainingEdge, trainingDamage } from './enhancements.js';
 import { barrierAmount } from './barrier.js';
-import { weaponConditions, poisonHint, poisonValue } from './afflictions.js';
+import { weaponConditions } from './afflictions.js';
 import { defensivePostureMods, looseFormation } from './tactics.js';
 import { traitsV13 } from './trait-model.js';
 import { entrenched } from './entrenchment.js';
@@ -51,14 +50,14 @@ import type { ConditionDef } from './types.js';
 import { hashSeed, SeededRng, type Rng } from './rng.js';
 import { rollDice, rollDicePortion, rollDicePortionTotal, type DiceRollDetail } from './dice.js';
 import { collectMods, resolveStack, describeStack, hasFlag, type Modifier, type StackResult } from './bonus.js';
-import { averageDice, estimateHitChance, d20HitWeight } from './actions.js';
-import { damageMoments, diceDistribution, v2DamageAmount, roundDamage } from './probability.js';
+import { estimateHitChance, d20HitWeight } from './actions.js';
+import { diceDistribution, v2DamageAmount, roundDamage } from './probability.js';
 import { engagementWidth } from './exposure.js';
 import { activeTraitIds, traitPenetrationBonus } from './trait-sources.js';
 import { combatBonuses } from './gear-bonuses.js';
 import { additionalChannelBudgets, splitChannelDamage, type AdditionalChannelBudget } from './additional-channels.js';
 import { itemsV15 } from './item-model.js';
-import { COHORT_MODEL, COHORT_REFERENCE, personnel, memberDurability } from './combat-model.js';
+import { COHORT_REFERENCE, personnel, memberDurability } from './combat-model.js';
 
 export interface AttackResolution {
   damageChannels?: { channel: import('./types.js').DamageChannel; damage: number; penetration: number }[];
@@ -311,59 +310,26 @@ export function previewAttack(opts: Omit<AttackOpts, 'rng'>): import('./actions.
     }
   }
   const chance = preview.anyHitChance ?? preview.hitChance;
-  const remaining = opts.rules.combatModel === MEMBER_HEALTH_MODEL ? memberHealth(opts.defender) : opts.defender.hp;
+  const remaining = memberHealth(opts.defender);
   return { ...preview, attackRollCount: (preview.aggregationSamples ?? 1) * (opts.abilityDamage ? 1 : (opts.weaponOverride ?? opts.attacker.weapon)?.attacks ?? 1), damageOnHit: preview.damageOnHit ?? Math.min(remaining, chance > 0 ? preview.expectedDamage / chance : 0) };
 }
 
 /** 保留含未命中的期望供战术 AI 使用；玩家展示由上层转换为命中后的损失。 */
 function previewAttackOutcome(opts: Omit<AttackOpts, 'rng'>): import('./actions.js').ActionPreview & { hitChance: number; expectedDamage: number; conditionValue?: number } {
   const ctx = attackContext(opts), critInfo = criticalInfo(opts,ctx.weapon), resolved: ResolvedWeapon = { weapon: ctx.weapon };
-  const hitChance = estimateHitChance(opts.rules, ctx.netAtk, ctx.targetDef);
   const source = opts.abilityDamage ?? ctx.weapon;
-  const onHit = opts.rules.resolutionVersion === 'v2' && (!opts.abilityDamage || opts.abilityDamage.weaponBased) ? poisonHint(opts.attacker, opts.defender, ctx.weapon) : undefined;
   const dmg = resolveStack(ctx.atkMods, 'dmg', ctx.ctxAtk, { sameNameKeepsHighest: opts.rules.sameNameKeepsHighest, maxFlat: opts.rules.maxFlat });
   const ward = resolveStack(ctx.defMods, 'ward', ctx.ctxDef, { sameNameKeepsHighest: opts.rules.sameNameKeepsHighest, maxFlat: opts.rules.maxFlat });
-  const protection = opts.rules.resolutionVersion === 'v2' ? penetrationContext(opts, resolved) : undefined;
+  const protection = penetrationContext(opts, resolved);
   const factor = protection?.factor;
-  const diagnostics = { ...(opts.rules.combatModel ? {participants:outcomeScale(opts,resolved).participants,memberHp:opts.defender.scale!=='hero'?memberDurability(opts.defender):undefined,aggregationSamples:cohortSamples(opts,resolved)} : {}), ...(protection ? { channel: protection.channel, penetration: protection.penetration, resistance: protection.resistance,armorScale:protection.armorScale,armorFactor:protection.armorFactor,shieldFactor:protection.shieldFactor } : {}),
+  const diagnostics = { participants: outcomeScale(opts, resolved).participants, memberHp: opts.defender.scale !== 'hero' ? memberDurability(opts.defender) : undefined, aggregationSamples: cohortSamples(opts, resolved), ...(protection ? { channel: protection.channel, penetration: protection.penetration, resistance: protection.resistance,armorScale:protection.armorScale,armorFactor:protection.armorFactor,shieldFactor:protection.shieldFactor } : {}),
     ...(opts.rules.overmatch?{overmatchMultiplier:protection?.overmatchMultiplier,attackPower:protection?.attackPower,protectionPower:protection?.protectionPower}:{}),
     weaponName: !opts.abilityDamage || opts.abilityDamage.weaponBased ? ctx.weapon?.name : undefined,
     attackScore: ctx.netAtk, defenseScore: ctx.targetDef, attackModifiers: ctx.attackDetail, defenseModifiers: describeStack(ctx.defStack) };
-  const dr = factor === undefined ? Math.min(0.9, armorDR(opts.defender, opts.rules, opts.traitRegistry) + qualityGapDR(opts.attacker, opts.defender, ctx.weapon)) : 1 - factor;
-  const total = averageDice(source?.baseDice) * (1 - dr) + averageDice(source?.apDice) * (factor ?? 1);
-  const scale = outcomeScale(opts,resolved);
-  if (opts.rules.combatModel === MEMBER_HEALTH_MODEL) {
-    const basis = { context: ctx, resolved, ward, wardMult: ward.multTotal, dmgMult: dmg.multTotal,
-      atkDetail: ctx.attackDetail, penetration: protection, critical: critInfo };
-    const modifier = dmg.multTotal * ward.multTotal / (protection?.armorScale ?? 1) * (protection?.overmatchMultiplier ?? 1);
-    return previewMemberAttack(opts, basis, source, modifier, factor ?? 1, diagnostics);
-  }
-  if (factor !== undefined) {
-    let hit = hitChance, critical = 0;
-    if (opts.rules.hitMode === 'd20') {
-      hit = 0;
-      for (let n = 1; n <= 20; n++) {
-        const p = opts.advantage === 'adv' ? (2 * n - 1) / 400 : opts.advantage === 'dis' ? (41 - 2 * n) / 400 : 1 / 20;
-        hit += p * d20HitWeight({...opts.rules,critMin:critInfo.minimum}, n, ctx.netAtk, ctx.targetDef);
-        if (n > 1 && n >= critInfo.minimum) critical += p;
-      }
-    }
-    if (critInfo.forced) critical = hit;
-    const samples=cohortSamples(opts,resolved);
-    const multiplier = dmg.multTotal * ward.multTotal * scale.multiplier / samples;
-    const normal = damageMoments(source?.baseDice, source?.apDice, 1, factor, multiplier);
-    const crit = damageMoments(source?.baseDice, source?.apDice, opts.rules.critRule === 'doubleDice' ? 2 : 1, factor, multiplier);
-    if (normal && crit) {
-      const count = (opts.abilityDamage ? 1 : ctx.weapon?.attacks ?? 1) * samples;
-      const mean = (hit - critical) * normal.mean + critical * crit.mean;
-      const second = (hit - critical) * normal.second + critical * crit.second;
-      const damageChance = 1 - Math.pow(1 - ((hit - critical) * normal.positive + critical * crit.positive), count);
-      return { ...diagnostics, ...(opts.abilityDamage?.weaponBased ? { weaponName: ctx.weapon?.name } : {}), ...(onHit ? { onHit, conditionValue: poisonValue(opts.attacker, opts.defender, ctx.weapon, damageChance) } : {}), hitChance: hit, ...(isArmsV2(opts.rules.armsModel)?{critChance:critical}:{}), anyHitChance: 1-Math.pow(1-hit,count), damageChance, expectedDamage: mean * count, penetrationFactor: factor, exact: samples === 1,
-        ...(count === 1 ? { normalHitDamage: normal.mean, ...(critical > 0 ? { criticalHitDamage: crit.mean } : {}) } : {}),
-        variance: Math.max(0, second - mean * mean) * count, minDamage: hit < 1 ? 0 : normal.min * count, maxDamage: Math.max(normal.max, critical > 0 ? crit.max : 0) * count };
-    }
-  }
-  return { ...diagnostics, ...(onHit ? { onHit, conditionValue: poisonValue(opts.attacker, opts.defender, ctx.weapon, total > 0 ? hitChance : 0) } : {}), hitChance, expectedDamage: total * dmg.multTotal * ward.multTotal * hitChance * (opts.abilityDamage ? 1 : ctx.weapon?.attacks ?? 1) * scale.multiplier, penetrationFactor: factor };
+  const basis = { context: ctx, resolved, ward, wardMult: ward.multTotal, dmgMult: dmg.multTotal,
+    atkDetail: ctx.attackDetail, penetration: protection, critical: critInfo };
+  const modifier = dmg.multTotal * ward.multTotal / (protection?.armorScale ?? 1) * (protection?.overmatchMultiplier ?? 1);
+  return previewMemberAttack(opts, basis, source, modifier, factor ?? 1, diagnostics);
 }
 
 /** Independent burst budget is divided across exposed members within one target card. */
@@ -745,45 +711,23 @@ function previewMemberAttack(opts: Omit<AttackOpts, 'rng'>, initialBasis: Attack
 
 /** V3按人数展开并以成员耐久折算减员；V2保留固定展开与10点换算。 */
 function outcomeScale(opts: Omit<AttackOpts, 'rng'>, resolved?: ResolvedWeapon): { participants: number; multiplier: number } {
-  if (opts.rules.resolutionVersion !== 'v2') return { participants: 1, multiplier: 1 };
-  if(opts.rules.combatModel===MEMBER_HEALTH_MODEL){
-    const a=opts.attacker,d=opts.defender,ranged=opts.ranged??isRangedCapable(a),weapon=resolved?resolved.weapon:combatWeapon(opts.weaponOverride??a.weapon,a,d,opts.rules.weaponOverflow,opts.rules.damageModel,opts.rules.overmatch,opts.rules.overmatchCurve);
-    const weaponAttack=!opts.abilityDamage||opts.abilityDamage.weaponBased;
-    const fallbackWidth=engagementWidth(a,d,ranged,undefined,opts.fieldTags)*Math.max(1,personnel(a)/COHORT_REFERENCE);
-    const available=isVehicleBody(a.body)?personnel(a):Math.min(personnel(a),opts.participants??fallbackWidth);
-    const batch=weaponAttack ? a.equipmentBatches?.find(b=>b.id===weapon?.id) : undefined;
-    const battery = batch?.mechanics.kind === 'weapon' && hasVehicleSize(a.body);
-    const widthLimit = weaponAttack ? targetWidthLimit(d,ranged,opts.rules.targetWidthModel??null) : Infinity;
-    const capacity = battery ? Math.min(weaponCapacity(a),widthLimit,opts.abilityDamage ? opts.participants ?? Infinity : Infinity)
-      : a.scale === 'hero' ? 1 : Math.min(available,widthLimit);
-    const count = Math.min(opts.operatorLimit ?? Infinity,capacity,batch ? availableCopies(a,batch.id) : Infinity);
-    const crew=!(batch && crewEquipment(a,batch))&&a.scale!=='hero'&&(a.body??'human')==='human'&&(!opts.abilityDamage||opts.abilityDamage.weaponBased)&&!opts.abilityDamage?.delivery?.startsWith('magic')?weaponCrew(weapon,opts.rules.armsModel):1;
-    // 疏散的近战代价是编队只展开一半人数；V21 起个体不再按半数出手（个体没有阵形可散，旧战斗保持原结算）。
-    const loose=Math.max(0,count/crew)*(!ranged&&looseFormation(a)&&!(a.scale==='hero'&&isArmsV3(opts.rules.armsModel))?0.5:1);
-    // V12: a formation throws one demolition charge per three participants instead of one per member.
-    const participants=opts.rules.armsModel&&!battery&&a.scale!=='hero'&&(!opts.abilityDamage||opts.abilityDamage.weaponBased)&&weapon?.tags?.includes('blast')?demolitionPackets(loose):loose;
-    const area=hasMemberHealth(d)&&opts.abilityDamage&&!opts.abilityDamage.weaponBased&&opts.abilityDamage.shape==='burst'?Math.min(d.hp,opts.abilityDamage.areaExposure??4):1;
-    return {participants,multiplier:participants*area*(opts.packetShare??1)};
-  }
-  if(opts.rules.combatModel===COHORT_MODEL){
-    const a=opts.attacker,d=opts.defender,ranged=opts.ranged??isRangedCapable(a),width=engagementWidth(a,d,ranged,undefined,opts.fieldTags);
-    const packets=d.scale==='hero'?1:Math.max(1,personnel(a)/COHORT_REFERENCE);
-    let participants=a.scale==='hero'?1:Math.min(personnel(a),opts.participants??width*packets);
-    if(!ranged&&looseFormation(a))participants*=.5;
-    const blast=(!opts.abilityDamage||opts.abilityDamage.weaponBased)&&(opts.weaponOverride??a.weapon)?.tags?.includes('blast');
-    if(blast&&a.scale!=='hero')participants*=2/(ranged?10:8);
-    const exposure=d.scale==='hero'?1:blast?Math.min(d.hp,6):opts.abilityDamage?.shape==='burst'?Math.min(d.hp,a.scale==='hero'?opts.abilityDamage.areaExposure??4:2):1;
-    return {participants,multiplier:participants*exposure/(d.scale==='hero'?1:memberDurability(d))*(opts.packetShare??1)};
-  }
-  const blast = (!opts.abilityDamage || opts.abilityDamage.weaponBased) && (opts.weaponOverride ?? opts.attacker.weapon)?.tags?.includes('blast');
-  let participants = opts.abilityDamage && !opts.abilityDamage.weaponBased || opts.attacker.scale === 'hero' ? 1
-    : Math.max(0, Math.min(opts.attacker.hp, opts.participants ?? engagementWidth(opts.attacker, opts.defender, opts.ranged ?? isRangedCapable(opts.attacker), undefined, opts.fieldTags), 12));
-  // 爆破按有限工兵组投送：英雄一份，编队最多两份，并受存活人数/展开限制。
-  if (blast) participants = Math.min(participants, 2);
-  if (participants > 0 && (!opts.abilityDamage || opts.abilityDamage.weaponBased) && !(opts.ranged ?? isRangedCapable(opts.attacker)) && looseFormation(opts.attacker)) participants = Math.max(1, Math.floor(participants / 2));
-  const exposure = opts.defender.scale !== 'hero' && (blast || opts.abilityDamage?.shape === 'burst' && !opts.abilityDamage.weaponBased)
-    ? Math.max(1, Math.min(opts.defender.hp, blast ? 6 : Math.min(4, opts.abilityDamage?.areaExposure ?? 1))) : 1;
-  return { participants, multiplier: participants * exposure / (opts.defender.scale === 'hero' ? 1 : 10) };
+  const a=opts.attacker,d=opts.defender,ranged=opts.ranged??isRangedCapable(a),weapon=resolved?resolved.weapon:combatWeapon(opts.weaponOverride??a.weapon,a,d,opts.rules.weaponOverflow,opts.rules.damageModel,opts.rules.overmatch,opts.rules.overmatchCurve);
+  const weaponAttack=!opts.abilityDamage||opts.abilityDamage.weaponBased;
+  const fallbackWidth=engagementWidth(a,d,ranged,undefined,opts.fieldTags)*Math.max(1,personnel(a)/COHORT_REFERENCE);
+  const available=isVehicleBody(a.body)?personnel(a):Math.min(personnel(a),opts.participants??fallbackWidth);
+  const batch=weaponAttack ? a.equipmentBatches?.find(b=>b.id===weapon?.id) : undefined;
+  const battery = batch?.mechanics.kind === 'weapon' && hasVehicleSize(a.body);
+  const widthLimit = weaponAttack ? targetWidthLimit(d,ranged,opts.rules.targetWidthModel??null) : Infinity;
+  const capacity = battery ? Math.min(weaponCapacity(a),widthLimit,opts.abilityDamage ? opts.participants ?? Infinity : Infinity)
+    : a.scale === 'hero' ? 1 : Math.min(available,widthLimit);
+  const count = Math.min(opts.operatorLimit ?? Infinity,capacity,batch ? availableCopies(a,batch.id) : Infinity);
+  const crew=!(batch && crewEquipment(a,batch))&&a.scale!=='hero'&&(a.body??'human')==='human'&&(!opts.abilityDamage||opts.abilityDamage.weaponBased)&&!opts.abilityDamage?.delivery?.startsWith('magic')?weaponCrew(weapon,opts.rules.armsModel):1;
+  // 疏散编队的近战展开人数减半，单个英雄不受影响。
+  const loose=Math.max(0,count/crew)*(!ranged&&looseFormation(a)&&!(a.scale==='hero'&&isArmsV3(opts.rules.armsModel))?0.5:1);
+  // V12: a formation throws one demolition charge per three participants instead of one per member.
+  const participants=opts.rules.armsModel&&!battery&&a.scale!=='hero'&&(!opts.abilityDamage||opts.abilityDamage.weaponBased)&&weapon?.tags?.includes('blast')?demolitionPackets(loose):loose;
+  const area=hasMemberHealth(d)&&opts.abilityDamage&&!opts.abilityDamage.weaponBased&&opts.abilityDamage.shape==='burst'?Math.min(d.hp,opts.abilityDamage.areaExposure??4):1;
+  return {participants,multiplier:participants*area*(opts.packetShare??1)};
 }
 
 function attackContext(opts: Omit<AttackOpts, 'rng'>) {
@@ -817,7 +761,7 @@ function attackContext(opts: Omit<AttackOpts, 'rng'>) {
     if (actual === 'heavy-rifle' && !(opts.moved ?? attacker.movedDuringActivation)) extraMods.push({source:'intrinsic',name:'瞄准',kind:'atk',type:'flat',value:2});
   }
   if (opts.actionDamageScale !== undefined && opts.actionDamageScale !== 1) extraMods.push({ source: 'temp', name: '加速攻击预算', kind: 'dmg', type: 'mult', value: opts.actionDamageScale });
-  if (rules.combatModel === MEMBER_HEALTH_MODEL && !ranged && (!opts.abilityDamage || opts.abilityDamage.weaponBased)) {
+  if (!ranged && (!opts.abilityDamage || opts.abilityDamage.weaponBased)) {
     const melee = meleeProfile(weapon);
     if (melee?.accuracy) extraMods.push({ source: 'intrinsic', name: '近战武器操控', kind: 'atk', type: 'flat', value: melee.accuracy });
     const close = rules.armsModel ? melee?.armsClosePenalty ?? melee?.closePenalty : melee?.closePenalty;
@@ -831,7 +775,7 @@ function attackContext(opts: Omit<AttackOpts, 'rng'>) {
     if (loneHeavyOperator(attacker, weapon)) extraMods.push({ source: 'intrinsic', name: '单人操作机炮', kind: 'dmg', type: 'mult', value: LONE_AUTOCANNON_SHARE });
   }
   // 实际投送距离共用于预览、普通攻击、警戒与武器技能；独立法术不借用武器修正。
-  if (rules.resolutionVersion === 'v2' && ranged && (!opts.abilityDamage || opts.abilityDamage.weaponBased)
+  if (ranged && (!opts.abilityDamage || opts.abilityDamage.weaponBased)
     && weapon?.tags?.includes('blast') && (opts.distance ?? 0) >= 2) {
     extraMods.push({ source: 'stance', name: '爆破远距攻击', kind: 'atk', type: 'flat', value: -2 });
   }
@@ -886,7 +830,7 @@ function attackContext(opts: Omit<AttackOpts, 'rng'>) {
   if (defenderBurden) defenderMods.push({source:'intrinsic',name:'超载',kind:'def',type:'flat',value:-defenderBurden});
   if (isArmsV2(rules.armsModel) && usableShield && ranged && shieldClass(defender)==='tower-shield') defenderMods.push({source:'intrinsic',name:'大盾遮蔽',kind:'def',type:'flat',value:1});
   if (isArmsV2(rules.armsModel) && usableShield && !ranged && shieldClass(defender)==='buckler' && (!opts.abilityDamage || opts.abilityDamage.weaponBased)) defenderMods.push({source:'intrinsic',name:'小盾格挡',kind:'def',type:'flat',value:1});
-  if (rules.combatModel === MEMBER_HEALTH_MODEL && defender.status === 'ready'
+  if ((defender.status === 'ready')
     && !defender.conditions.some(c => c.dur > 0 && (opts.conditionDefs.get(c.id)?.preventAttack || opts.conditionDefs.get(c.id)?.skipTurn))) {
     // 贴身沿用近战换武器规则；备用武器不与当前武器重复叠加。
     const defensiveWeapon = (!ranged ? meleeWeapon(defender) : undefined) ?? defender.weapon ?? defender.sidearm;
@@ -905,9 +849,8 @@ function attackContext(opts: Omit<AttackOpts, 'rng'>) {
   if (phase2Traits(defender) && opts.opportunity && effectiveTraitLevel(defender, 'agile')) defMods.push({ source: 'intrinsic', sourceId: 'agile:opportunity', wardGroup: 'b', name: '身法减轻借机伤害', kind: 'ward', type: 'mult', value: 1 - phase2Value(defender, 'agile', 'agileReactionReduction', 1) });
   const defStack = resolveStack(defMods, 'def', ctxDef, { sameNameKeepsHighest: rules.sameNameKeepsHighest, maxFlat: rules.maxFlat });
 
-  const modern = rules.combatModel === MEMBER_HEALTH_MODEL;
-  const precision = modern ? (armsAttack && ranged && actual === 'crossbow' ? 0 : trainingEdge(attacker.level)) + unitStep({...attacker,bonuses:combatBonuses(attacker)},'accuracy') + (wornEffects(attacker).accuracy ?? 0) + (opts.abilityDamage?.accuracy??0) + (!opts.abilityDamage || opts.abilityDamage.weaponBased ? equipmentStep(weapon?.recipe,'accuracy') : 0) : 0;
-  const evasion = modern ? trainingEdge(defender.level) + unitStep({...defender,bonuses:combatBonuses(defender)},'defense') + (wornEffects(defender).defense ?? 0) + equipmentStep(defender.armor?.recipe,'defense') + equipmentStep(usableShield ? defender.shield?.recipe : undefined,'defense') : 0;
+  const precision = ((armsAttack && ranged && actual === 'crossbow' ? 0 : trainingEdge(attacker.level)) + unitStep({...attacker,bonuses:combatBonuses(attacker)},'accuracy') + (wornEffects(attacker).accuracy ?? 0) + (opts.abilityDamage?.accuracy??0) + (!opts.abilityDamage || opts.abilityDamage.weaponBased ? equipmentStep(weapon?.recipe,'accuracy') : 0));
+  const evasion = (trainingEdge(defender.level) + unitStep({...defender,bonuses:combatBonuses(defender)},'defense') + (wornEffects(defender).defense ?? 0) + equipmentStep(defender.armor?.recipe,'defense') + equipmentStep(usableShield ? defender.shield?.recipe : undefined,'defense'));
   const netAtk = attacker.base.atk + atkStack.flatTotal + precision;
   const targetDef = defender.base.def + defStack.flatTotal + evasion;
 
@@ -1123,12 +1066,12 @@ export function resolveAttack(opts: AttackOpts): AttackResolution {
   }
   const samples=opts.packetShare!==undefined?1:opts.previewMemo?opts.previewMemo.samples??=cohortSamples(opts):cohortSamples(opts);
   if(samples>1){
-    const health=()=>opts.rules.combatModel===MEMBER_HEALTH_MODEL?memberHealth(opts.defender):opts.defender.hp;
+    const health=()=>memberHealth(opts.defender);
     const before=health(),membersBefore=opts.defender.hp,parts:AttackResolution[]=[];
     for(let i=0;i<samples&&opts.defender.hp>0;i++)parts.push(resolveAttack({...opts,packetShare:1/samples}));
     if(parts.length){
       const representative=parts.find(r=>r.hit)??parts.at(-1)!,result:AttackResolution={...representative,attackRoll:undefined,baseRoll:undefined,apRoll:undefined,hpBefore:before,hpAfter:health(),hit:parts.some(r=>r.hit),crit:parts.some(r=>r.crit),finalDamage:before-health(),
-        ...(opts.rules.combatModel===MEMBER_HEALTH_MODEL?{membersBefore,membersAfter:opts.defender.hp,damagePlans:parts.flatMap(r=>r.damagePlans??[{direct:0,targets:0}]),directDamage:parts.reduce((n,r)=>n+(r.directDamage??0),0),splashDamage:parts.reduce((n,r)=>n+(r.splashDamage??0),0),overflowDamage:parts.reduce((n,r)=>n+(r.overflowDamage??0),0)}:{}),
+        ...({membersBefore,membersAfter:opts.defender.hp,damagePlans:parts.flatMap(r=>r.damagePlans??[{direct:0,targets:0}]),directDamage:parts.reduce((n,r)=>n+(r.directDamage??0),0),splashDamage:parts.reduce((n,r)=>n+(r.splashDamage??0),0),overflowDamage:parts.reduce((n,r)=>n+(r.overflowDamage??0),0)}),
         ...(parts.some(r=>r.shieldWear)?{shieldWear:parts.reduce((n,r)=>n+(r.shieldWear??0),0),shieldBroken:parts.some(r=>r.shieldBroken)}:{}),
         ...(parts.some(r=>r.barrierAbsorbed)?{barrierAbsorbed:parts.reduce((n,r)=>n+(r.barrierAbsorbed??0),0)}:{}),
         ...(parts.some(r=>r.energyAbsorbed)?{energyAbsorbed:parts.reduce((n,r)=>n+(r.energyAbsorbed??0),0)}:{}),...(parts.some(r=>r.energySpent!==undefined)?{energySpent:parts.reduce((n,r)=>n+(r.energySpent??r.energyAbsorbed??0),0)}:{}),...(parts.some(r=>r.energyOverloaded)?{energyOverloaded:parts.reduce((n,r)=>n+(r.energyOverloaded??0),0)}:{}),participants:opts.previewMemo?representative.participants:outcomeScale(opts).participants,packetCount:parts.length,packetHits:parts.filter(r=>r.hit).length,
@@ -1180,8 +1123,7 @@ function resolveAttackPacket(opts: AttackOpts, sampleOnly: boolean, streams?: Pr
   const diceRng = streams?.dice ?? rng;
   const targetsRng = streams?.targets ?? rng;
   const roundingRng = streams?.rounding ?? rng;
-  const shieldBefore = barrierAmount(defender);
-  const basis = attackBasis(opts), { ranged, weapon, netAtk, targetDef } = basis.context;
+  const basis = attackBasis(opts), { weapon, netAtk, targetDef } = basis.context;
   // 守方在本段末尾才受损：此前的穿透、展开与成员伤损方案共用同一结算武器。
   const resolved = basis.resolved;
 
@@ -1243,12 +1185,12 @@ function resolveAttackPacket(opts: AttackOpts, sampleOnly: boolean, streams?: Pr
     dmgMult: 1,
     wardMult: 1,
     finalDamage: 0,
-    hpBefore: rules.combatModel===MEMBER_HEALTH_MODEL?memberHealth(defender):defender.hp,
-    hpAfter: rules.combatModel===MEMBER_HEALTH_MODEL?memberHealth(defender):defender.hp,
-    ...(rules.combatModel===MEMBER_HEALTH_MODEL?{damageModel:'member-health' as const,membersBefore:defender.hp,membersAfter:defender.hp}:{}),
+    hpBefore: memberHealth(defender),
+    hpAfter: memberHealth(defender),
+    ...({damageModel:'member-health' as const,membersBefore:defender.hp,membersAfter:defender.hp}),
     defenderStatus: defender.status,
     text: '',
-    ...(rules.combatModel===MEMBER_HEALTH_MODEL&&isCannonWeapon(weapon)?{ammunition:weapon?.ammunition}:{}),
+    ...(isCannonWeapon(weapon)?{ammunition:weapon?.ammunition}:{}),
   };
 
   if (!hit) {
@@ -1270,45 +1212,34 @@ function resolveAttackPacket(opts: AttackOpts, sampleOnly: boolean, streams?: Pr
   const apRoll = !sampleOnly && src.apDice ? rollDicePortion(src.apDice, rng, times) : undefined;
   const apRolledTotal = apRoll?.total ?? (src.apDice ? rollDicePortionTotal(src.apDice, diceRng, times) : 0);
 
-  // 破甲占比特质：将普通段的一部分移入破甲段（无视 DR）；rangedOnly 仅射击生效
-  const v2 = rules.resolutionVersion === 'v2';
-  const penetration = v2 ? basisPenetration(opts, basis) : undefined;
-  const apSharePct = v2 ? 0 : apShareOf(attacker, opts.ranged ?? false, opts.traitRegistry);
-  let baseRaw = baseTotal;
-  let apMoved = 0;
-  if (apSharePct > 0) {
-    apMoved = Math.round((baseRaw * apSharePct) / 100);
-    baseRaw -= apMoved;
-  }
-
-  // 护甲减伤只作用于普通段（等级差压制叠加在表值+品质乘数之上，总封顶 90%）
-  const dr = v2 ? 1 - penetration!.factor : Math.min(0.9, armorDR(defender, rules, opts.traitRegistry) + qualityGapDR(attacker, defender, opts.weaponOverride));
-  const baseAfterDR = v2 ? v2DamageAmount(baseRaw, 0, penetration!.factor, 1) : Math.floor(baseRaw * (1 - dr));
-  const apTotal = v2 ? v2DamageAmount(0, apRolledTotal, penetration!.factor, 1) : apRolledTotal + apMoved;
+  const penetration = basisPenetration(opts, basis);
+  const baseRaw = baseTotal;
+  const dr = 1 - penetration.factor;
+  const baseAfterDR = v2DamageAmount(baseRaw, 0, penetration.factor, 1);
+  const apTotal = v2DamageAmount(0, apRolledTotal, penetration.factor, 1);
 
   // 攻击方伤害倍率（践踏等）与防御方守护减免
   const { dmgMult: sourceDmgMult, wardMult } = basis;
   const dmgMult = sourceDmgMult * critScale;
 
   // 展开规模与伤害系数另按分段份额与现员复用（范围技能暴露人数随现员变化）。
-  const modern=rules.combatModel===MEMBER_HEALTH_MODEL, sizeKey=opts.previewMemo&&modern?opts.packetShare+'|'+defender.hp:undefined;
+  const sizeKey=opts.previewMemo?opts.packetShare+'|'+defender.hp:undefined;
   let size = sizeKey === undefined ? undefined : basis.sizes?.get(sizeKey);
   let factors: AttackSourceFactors | undefined;
   if (!size) {
-    if (modern) factors = attackSourceFactors(opts,weapon,penetration?.channel ?? 'kinetic');
-    size = { scale: outcomeScale(opts,resolved), sourceScale: factors ? memberAreaBudget(opts) * factors.source / (penetration?.armorScale ?? 1)
-      * factors.training * factors.unit * factors.worn * factors.merged * (penetration?.overmatchMultiplier ?? 1) : 1 };
+    factors = attackSourceFactors(opts,weapon,penetration?.channel ?? 'kinetic');
+    size = { scale: outcomeScale(opts,resolved), sourceScale: memberAreaBudget(opts) * factors.source / (penetration?.armorScale ?? 1)
+      * factors.training * factors.unit * factors.worn * factors.merged * (penetration?.overmatchMultiplier ?? 1) };
     if (sizeKey !== undefined) (basis.sizes ??= new Map()).set(sizeKey,size);
   }
   const { scale, sourceScale } = size;
-  const targets=modern?roundDamage(scale.multiplier,targetsRng):0;
-  const extra = modern ? basis.additional ??= additionalDamageParts(opts, basis.context, resolved) : [];
+  const targets=roundDamage(scale.multiplier,targetsRng);
+  const extra = (basis.additional ??= additionalDamageParts(opts, basis.context, resolved));
   const additional = critScale === 1 ? extra : extra.map(part => ({ ...part, scale: part.scale * critScale }));
-  const primaryWeight = v2 ? dmgMult * wardMult * sourceScale * penetration!.factor : 0;
-  let final = Math.round((baseAfterDR + apTotal) * dmgMult * wardMult * scale.multiplier);
-  if (v2) final = roundDamage(v2DamageAmount(baseRaw, apRolledTotal, penetration!.factor, dmgMult * wardMult * (modern?targets*sourceScale:scale.multiplier))
+  const primaryWeight = dmgMult * wardMult * sourceScale * penetration.factor;
+  let final = roundDamage(v2DamageAmount(baseRaw, apRolledTotal, penetration!.factor, dmgMult * wardMult * ((targets*sourceScale)))
     + (baseRaw + apRolledTotal) * targets * additional.reduce((sum, part) => sum + part.scale, 0), roundingRng);
-  if (final < 1) final = v2 ? 0 : 1;
+  if (final < 1) final = 0;
   let wear = 0;
   if (defender.shield && isArmsV2(rules.armsModel) && !penetration?.area && penetration?.canBlock !== false && (!opts.abilityDamage || opts.abilityDamage.weaponBased)) {
     factors ??= attackSourceFactors(opts,weapon,penetration?.channel ?? 'kinetic');
@@ -1320,19 +1251,18 @@ function resolveAttackPacket(opts: AttackOpts, sampleOnly: boolean, streams?: Pr
   }
   if (res && wear) res.shieldWear = wear;
   if (!res) {
-    if (modern) {
+    {
       if (additional.length) { const members=defender.hp; for (const plan of channelPlans(opts, final, targets, primaryWeight, additional, resolved, penetration!, basis.ward)) applyDamagePlan(defender, sameChannelTargets(plan,members,defender)); }
       else applyDamagePlan(defender, memberPlan(opts, final, targets, resolved, penetration, basis.ward));
     }
-    else applyHealthLoss(defender, final, v2);
     if (wear) applyShieldWear(defender,wear,previewShieldMaximum(opts.previewMemo,defender));
     return true;
   }
-  if (v2) res.participants = scale.participants;
+  res.participants = scale.participants;
   if (penetration) {
     res.channel = penetration.channel; res.penetration = penetration.penetration;
     res.resistance = penetration.resistance; res.penetrationFactor = penetration.factor;
-    if(modern){res.armorScale=penetration.armorScale;res.armorFactor=penetration.armorFactor;res.shieldFactor=penetration.shieldFactor;}
+    {res.armorScale=penetration.armorScale;res.armorFactor=penetration.armorFactor;res.shieldFactor=penetration.shieldFactor;}
     if(rules.overmatch){res.overmatchMultiplier=penetration.overmatchMultiplier;res.attackPower=penetration.attackPower;res.protectionPower=penetration.protectionPower;}
   }
 
@@ -1345,33 +1275,18 @@ function resolveAttackPacket(opts: AttackOpts, sampleOnly: boolean, streams?: Pr
   res.wardMult = wardMult;
   res.finalDamage = final;
   const stood = defender.moraleState?.indomitable;
-  if(modern){
+  {
     res.damagePlans=additional.length ? channelPlans(opts,final,targets,primaryWeight,additional,resolved,penetration!,basis.ward) : [memberPlan(opts,final,targets,resolved,penetration,basis.ward)];
     if (additional.length) res.damageChannels = [{channel:penetration!.channel,damage:0,penetration:penetration!.penetration},...additional.map(part => ({channel:part.channel,damage:0,penetration:part.penetration.penetration}))];
     applyResolutionDamage(defender,res,opts.casualtyRolls);
   }
-  else {const actualLoss = applyHealthLoss(defender, final, v2, undefined, false, opts.casualtyRolls);if (rules.combatModel===COHORT_MODEL || shieldBefore) res.finalDamage = actualLoss;res.hpAfter = defender.hp;if(shieldBefore){res.unshieldedDamage=final;res.barrierAbsorbed=shieldBefore-barrierAmount(defender);}}
-  if (v2 && !opts.previewMemo && !opts.autoHit && (!opts.abilityDamage || opts.abilityDamage.weaponBased)) { const conditions = weaponConditions(attacker, defender, weapon, res.finalDamage, opts.traitRegistry); if (conditions.length) res.onHitConditions = conditions; }
+  if (!opts.previewMemo && !opts.autoHit && (!opts.abilityDamage || opts.abilityDamage.weaponBased)) { const conditions = weaponConditions(attacker, defender, weapon, res.finalDamage, opts.traitRegistry); if (conditions.length) res.onHitConditions = conditions; }
   if (isArmsV2(rules.armsModel) && !opts.autoHit && penetration && (!opts.abilityDamage || opts.abilityDamage.weaponBased) && weapon?.recipe?.mechanism === 'sprayer') res.spray = weapon.recipe.power;
 
   if (!opts.previewMemo) res.text = formatResolution(res, defender) + (!stood && defender.moraleState?.indomitable ? INDOMITABLE_NOTE(defender) : '');
   return res;
 }
 const INDOMITABLE_NOTE = (unit: Combatant) => `｜${unit.name} 不屈，以1点生命坚持`;
-
-function apShareOf(unit: Combatant, ranged: boolean, registry?: Map<string, import('./types.js').Trait>): number {
-  let pct = 0;
-  for (const id of unit.traits) {
-    const t = registry?.get(id);
-    if (!t) continue;
-    for (const e of t.effects) {
-      if (e.kind !== 'apShare') continue;
-      if (e.rangedOnly && !ranged) continue;
-      pct = Math.max(pct, e.percent);
-    }
-  }
-  return Math.min(100, pct);
-}
 
 /** 生成可读结算行（结算卡与审计共用同一文本源） */
 /** 能量盾数值：最多两位小数；V21 换算后沿用一位小数。 */
@@ -1410,8 +1325,8 @@ function formatResolutionBase(r: AttackResolution, defender: Combatant): string 
 }
 
 function cohortSamples(opts: Omit<AttackOpts,'rng'>, resolved?: ResolvedWeapon): number {
-  if(opts.rules.combatModel===MEMBER_HEALTH_MODEL&&(opts.attacker.scale!=='hero'||hasVehicleSize(opts.attacker.body)))return Math.min(8,Math.max(1,Math.ceil(outcomeScale({...opts,packetShare:undefined},resolved).participants)));
-  return opts.rules.combatModel===COHORT_MODEL&&opts.attacker.scale!=='hero'&&opts.defender.scale!=='hero'?Math.min(8,Math.max(1,Math.ceil(personnel(opts.attacker)/COHORT_REFERENCE))):1;
+  if((opts.attacker.scale!=='hero'||hasVehicleSize(opts.attacker.body)))return Math.min(8,Math.max(1,Math.ceil(outcomeScale({...opts,packetShare:undefined},resolved).participants)));
+  return 1;
 }
 
 export type { StackResult };

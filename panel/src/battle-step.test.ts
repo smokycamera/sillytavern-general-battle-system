@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { createStructure, generateUnit, MassBattle, SmallBattle, standardField, traitRegistry, V16_OVERFLOW_D20, V16_OVERFLOW_TW } from '../../engine/src/index.js';
+import { createStructure, generateUnit, MassBattle, SmallBattle, standardField, traitRegistry, SMALL_RULES, MASS_RULES } from '../../engine/src/index.js';
 import { computeBattleStep, applyBattleStep, seededReinforcement, type BattleStepRequest } from './battle-step.js';
 import { executeMassPlan } from './battle-execution.js';
 import { previewScopeEpoch } from '../../engine/src/damage.js';
@@ -20,7 +20,7 @@ function request(battle: SmallBattle | MassBattle): BattleStepRequest {
 }
 it('background small activations preserve snapshots, RNG, references, and control changes made in flight', () => {
   const field = standardField(7, 13); field.tiles.fill('open'); field.layerVersion = 1; field.structures = field.tiles.map(() => null);
-  const battle = new SmallBattle({ combatants: units(), battlefield: field, rules: V16_OVERFLOW_D20, seed: 'worker-small' }); battle.start();
+  const battle = new SmallBattle({ combatants: units(), battlefield: field, rules: SMALL_RULES, seed: 'worker-small' }); battle.start();
   battle.turnOrder = battle.combatants.map(u => u.id); battle.turnIndex = 0;
   battle.combatants.forEach((u, i) => { u.pos = i < 2 ? 71 + i : 43 + i; });
   battle.conditions.register({ id: 'worker-defense', name: '临时防御', mods: [{ source: 'condition', name: '临时防御', kind: 'def', type: 'flat', value: 1 }] });
@@ -41,7 +41,7 @@ it('background small activations preserve snapshots, RNG, references, and contro
 });
 it('background siege activations continue after a wall collapses beneath a casualty, including old snapshots', () => {
   const field = standardField(7, 13); field.tiles.fill('open'); field.layerVersion = 1; field.structures = field.tiles.map(() => null);
-  const battle = new SmallBattle({ combatants: units(), battlefield: field, rules: V16_OVERFLOW_D20, seed: 'worker-collapse' }); battle.start();
+  const battle = new SmallBattle({ combatants: units(), battlefield: field, rules: SMALL_RULES, seed: 'worker-collapse' }); battle.start();
   battle.turnOrder = battle.combatants.map(u => u.id); battle.turnIndex = 0;
   battle.combatants.forEach((u, i) => { u.pos = [31, 52, 24, 3][i]; });
   const casualty = battle.byId('u2'); applyCombatDamage(casualty, 1e9, casualty.hp); casualty.status = 'dead'; casualty.elevation = 1;
@@ -57,7 +57,7 @@ it('background siege activations continue after a wall collapses beneath a casua
 });
 it('background mass rounds preserve automatic orders, damage, reports and RNG; read-only scopes always release', () => {
   const registry = traitRegistry(), summonUnit = (id: string, side: 'ally' | 'enemy' | 'neutral', seed?: string) => seed ? seededReinforcement(id, side, seed, registry) : null;
-  const battle = new MassBattle({ combatants: units(), rules: V16_OVERFLOW_TW, seed: 'worker-mass', commanderId: 'u0', traitRegistry: registry, summonUnit }); battle.start();
+  const battle = new MassBattle({ combatants: units(), rules: MASS_RULES, seed: 'worker-mass', commanderId: 'u0', traitRegistry: registry, summonUnit }); battle.start();
   for (let i = 0; i < 2 && !battle.isOver(); i++) {
     const input = request(battle), expected = MassBattle.fromSnapshot(structuredClone(input.snap), { traitRegistry: registry, summonUnit });
     executeMassPlan(expected, {}, false, expected.round);
@@ -69,7 +69,7 @@ it('background mass rounds preserve automatic orders, damage, reports and RNG; r
   expect(previewScopeEpoch()).toBeUndefined();
 });
 it('invalid background plans cannot alter the source battle', () => {
-  const battle = new MassBattle({ combatants: units(), rules: V16_OVERFLOW_TW, seed: 'worker-invalid', commanderId: 'u0' }); battle.start();
+  const battle = new MassBattle({ combatants: units(), rules: MASS_RULES, seed: 'worker-invalid', commanderId: 'u0' }); battle.start();
   const before = structuredClone(battle.toSnapshot()), input = request(battle);
   input.drafts = { u2: { type: 'hold' } };
   expect(() => computeBattleStep(input)).toThrow('草案包含不属于我方的编队');

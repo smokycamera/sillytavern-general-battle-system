@@ -13,7 +13,6 @@ import { SmallBattle } from '../src/small/battle';
 import { MassBattle } from '../src/mass/battle';
 import { generateUnit } from '../src/gen/generator';
 import { traitRegistry } from '../src/data/traits';
-import { SYSTEM_PACKS } from '../src/rules';
 import type { Combatant, GenerateInput, Side } from '../src/types';
 
 const reg = traitRegistry();
@@ -38,7 +37,6 @@ interface SysDef {
   name: string;
   note: string;
   era: string;
-  packId: keyof typeof SYSTEM_PACKS;
   /** 体系顶尖单兵等级（1v10 用） */
   eliteLv: number;
   hero: (lv: number) => UnitSpec;
@@ -51,10 +49,10 @@ interface SysDef {
 const SYSTEMS: SysDef[] = [
   {
     id: 'dnd', name: 'DND奇幻', note: '魔法：英雄法师（火球术+烈焰风暴蓝图）与法师连队（军团支援阶段自动施放）',
-    era: 'medieval', packId: 'dnd', eliteLv: 8,
+    era: 'medieval', eliteLv: 8,
     hero: (lv) => ({
       archetype: 'ranged', level: lv, loadout: 'ranged', weaponId: 'wpn-staff', armorTier: 0,
-      traits: ['veteran'], abilityIds: ['fireball'], persona: ['火焰', '法师'],
+      traits: [], abilityIds: ['fireball'], persona: ['火焰', '法师'],
     }),
     mook: () => ({ archetype: 'infantry', level: 2, loadout: 'melee' }),
     roster: [
@@ -65,10 +63,10 @@ const SYSTEMS: SysDef[] = [
   },
   {
     id: 'w40k', name: '战锤40K', note: '英雄=终结者甲+链锯剑；杂兵=激光枪卫队；编制=爆弹战术连/卫队/悬浮机车',
-    era: 'scifi', packId: 'w40k', eliteLv: 8,
+    era: 'scifi', eliteLv: 8,
     hero: (lv) => ({
       archetype: 'infantry', level: lv, loadout: 'melee', weaponId: 'wpn-chainsword',
-      armorId: 'arm-terminator', armorTier: 4, traits: ['elite'],
+      armorId: 'arm-terminator', armorTier: 4, traits: [],
     }),
     mook: () => ({ archetype: 'infantry', level: 1, loadout: 'ranged', weaponId: 'wpn-lasgun', armorTier: 1 }),
     roster: [
@@ -79,10 +77,10 @@ const SYSTEMS: SysDef[] = [
   },
   {
     id: 'cyber', name: '赛博朋克', note: '英雄/精锐=皮下装甲义体+智能枪；杂兵=无甲持枪帮众',
-    era: 'scifi', packId: 'cyber', eliteLv: 6,
+    era: 'scifi', eliteLv: 6,
     hero: (lv) => ({
       archetype: 'infantry', level: lv, loadout: 'ranged', weaponId: 'wpn-smartgun',
-      armorId: 'arm-subdermal', traits: ['veteran'],
+      armorId: 'arm-subdermal', traits: [],
     }),
     mook: () => ({ archetype: 'infantry', level: 2, loadout: 'ranged', weaponId: 'wpn-smartgun', armorTier: 0 }),
     roster: [
@@ -93,7 +91,7 @@ const SYSTEMS: SysDef[] = [
   },
   {
     id: 'c12', name: '现实12世纪', note: '板甲重骑 vs 民兵：经典中世纪',
-    era: 'medieval', packId: 'medieval', eliteLv: 7,
+    era: 'medieval', eliteLv: 7,
     hero: (lv) => ({ archetype: 'mobile', level: lv, loadout: 'melee', armorId: 'arm-plate', armorTier: 3, traits: ['charge-strong'] }),
     mook: () => ({ archetype: 'infantry', level: 2, loadout: 'melee', armorTier: 1 }),
     roster: [
@@ -104,7 +102,7 @@ const SYSTEMS: SysDef[] = [
   },
   {
     id: 'c17', name: '现实17世纪', note: '长枪方阵（拒马/克骑）+火绳枪（隔回合一发）+射石炮（重装填）',
-    era: 'gunpowder', packId: 'gunpowder', eliteLv: 6,
+    era: 'gunpowder', eliteLv: 6,
     hero: (lv) => ({ archetype: 'infantry', level: lv, loadout: 'ranged', weaponId: 'wpn-matchlock', armorTier: 1 }),
     mook: () => ({ archetype: 'infantry', level: 2, loadout: 'melee', weaponId: 'wpn-pike', armorTier: 0 }),
     mookPool: [
@@ -112,15 +110,15 @@ const SYSTEMS: SysDef[] = [
       { archetype: 'infantry', level: 2, loadout: 'ranged', weaponId: 'wpn-matchlock', armorTier: 0 },
     ],
     roster: [
-      { archetype: 'infantry', level: 3, loadout: 'melee', weaponId: 'wpn-pike', traits: ['anti-mobile', 'pike-wall'] },
+      { archetype: 'infantry', level: 3, loadout: 'melee', weaponId: 'wpn-pike', traits: ['pike-wall', 'pike-wall'] },
       { archetype: 'infantry', level: 3, loadout: 'ranged', weaponId: 'wpn-matchlock' },
       { archetype: 'ranged', level: 4, loadout: 'ranged', weaponId: 'wpn-stonegun' },
     ],
   },
   {
     id: 'c21', name: '现实21世纪', note: '机步连（机械化）/坦克连（泰坦+坦克炮+复合装甲）/反坦克连（ATGM+克大型）',
-    era: 'modern', packId: 'modern', eliteLv: 6,
-    hero: (lv) => ({ archetype: 'infantry', level: lv, loadout: 'ranged', armorTier: 2, traits: ['veteran'] }),
+    era: 'modern', eliteLv: 6,
+    hero: (lv) => ({ archetype: 'infantry', level: lv, loadout: 'ranged', armorTier: 2, traits: [] }),
     mook: () => ({ archetype: 'infantry', level: 2, loadout: 'ranged', armorTier: 1 }),
     roster: [
       { archetype: 'infantry', level: 4, loadout: 'ranged', traits: ['mechanized'] },
@@ -237,7 +235,7 @@ function dmgStats(units: Combatant[], log: { kind: string; resolution?: { attack
 
 function runSmall(sys: SysDef, key: ScenKey, runSeed: string): RunResult {
   const units = buildSmall(sys, key, runSeed);
-  const b = new SmallBattle({ combatants: units, seed: runSeed, rules: SYSTEM_PACKS[sys.packId]!.small, traitRegistry: reg });
+  const b = new SmallBattle({ combatants: units, seed: runSeed,  traitRegistry: reg });
   b.start();
   let guard = 0;
   let stall = 0;
@@ -264,7 +262,7 @@ function runSmall(sys: SysDef, key: ScenKey, runSeed: string): RunResult {
 }
 
 function runMass(sys: SysDef, allyReps: number, enemyReps: number, runSeed: string): RunResult {
-  const b = new MassBattle({ combatants: buildMass(sys, allyReps, enemyReps, runSeed), seed: runSeed, rules: SYSTEM_PACKS[sys.packId]!.mass, traitRegistry: reg });
+  const b = new MassBattle({ combatants: buildMass(sys, allyReps, enemyReps, runSeed), seed: runSeed,  traitRegistry: reg });
   b.start();
   let guard = 0;
   while (!b.isOver() && guard++ < 80) {

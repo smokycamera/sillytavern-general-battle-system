@@ -8,7 +8,7 @@ import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { performance } from 'node:perf_hooks';
 import { generateUnit, traitRegistry, resolveTraitId, SmallBattle, MassBattle, standardField,
-  V9_OVERFLOW_D20, V9_OVERFLOW_TW, memberHealth, type Combatant, type GenerateInput } from '../engine/src/index.js';
+  SMALL_RULES, MASS_RULES, memberHealth, type Combatant, type GenerateInput } from '../engine/src/index.js';
 import { SKILL_CATEGORIES, allowedSkillModifiers, skillMechanismId } from '../engine/src/data/skill-mechanisms.js';
 import { generatedField } from '../engine/src/small/field-generator.js';
 import { spCapacity, fatigueLimit } from '../engine/src/resources.js';
@@ -36,8 +36,8 @@ function arena(units: Combatant[], mode: 'small' | 'mass', seed: string, sweep =
   const field = sweep ? standardField() : generatedField(seed, 7, 13, tags, { roster: units });
   if (sweep) field.tiles.fill('open');
   const b = mode === 'small'
-    ? new SmallBattle({ combatants: units, rules: V9_OVERFLOW_D20, traitRegistry: registry, battlefield: field, fieldTags: tags, seed })
-    : new MassBattle({ combatants: units, rules: V9_OVERFLOW_TW, traitRegistry: registry, fieldTags: tags, seed });
+    ? new SmallBattle({ combatants: units, rules: SMALL_RULES, traitRegistry: registry, battlefield: field, fieldTags: tags, seed })
+    : new MassBattle({ combatants: units, rules: MASS_RULES, traitRegistry: registry, fieldTags: tags, seed });
   b.start();
   if (sweep) {
     units.forEach((u, i) => { u.pos = i === 0 ? 31 : i === 1 ? 24 : 38;

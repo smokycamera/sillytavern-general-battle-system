@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, expect, it, vi } from 'vitest';
 import { nativeFixture } from '../../runtime/tests/native-fixture.js';
-import { generateUnit, SmallBattle, standardField, V12_OVERFLOW_D20, battleXpAwardsForBothSides } from '../../engine/src/index.js';
+import { generateUnit, SmallBattle, standardField, battleXpAwardsForBothSides } from '../../engine/src/index.js';
 import { unitRecordFromCombatant } from './unit-state.js';
 import { battleEpilogue } from './battle-reports.js';
 import { renderTacticalBattle } from './tactical-view.js';
@@ -16,7 +16,7 @@ it('awards third-party casualties in both directions once and reports third-part
     u.weapon!.baseDice = u.weapon!.apDice = '100d6'; u.weapon!.penetration = 100; return u;
   });
   const field = standardField(9, 15); field.tiles.fill('open');
-  const b = new SmallBattle({ combatants: units, battlefield: field, nonLethal: true, rules: V12_OVERFLOW_D20, seed: 'third-party-xp' });
+  const b = new SmallBattle({ combatants: units, battlefield: field, nonLethal: true,  seed: 'third-party-xp' });
   b.start(); units.forEach((u, i) => { u.pos = [30, 38, 31, 39][i]!; });
   b.turnOrder = ['t0', 't1', 't2', 't3']; b.turnIndex = 0;
   b.attack('t0', 't2'); const allyXp = b.xpByUnit.get('t0')!;
@@ -49,7 +49,7 @@ function battle(seed: string): SmallBattle {
   units[0]!.weapon!.penetration = 100;
   units[1]!.hp = 1;
   const field = standardField(7, 13); field.tiles.fill('open');
-  const b = new SmallBattle({ combatants: units, battlefield: field, rules: V12_OVERFLOW_D20, seed });
+  const b = new SmallBattle({ combatants: units, battlefield: field,  seed });
   b.start(); b.turnOrder = ['u0', 'u1']; b.turnIndex = 0;
   units[0]!.pos = 18; units[1]!.pos = 19; return b;
 }

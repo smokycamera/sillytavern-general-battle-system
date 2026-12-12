@@ -49,7 +49,7 @@ await check('legacy and mixed contextual starts cannot route 33 cards back to a 
 await check('new 33/64-card formations preserve versions, identity, capacity and deterministic save/replay',()=>{
   for(const version of ['legacy','mixed','v2']) for(const scale of ['hero','company']) for(const [a,b] of [[16,17],[32,32],[1,63],[63,1]]) {
     const units=army(a,b,version,scale),before=structuredClone(units),slots=e.recommendedFormationSlots(units);
-    const battle=new e.MassBattle({combatants:setup.prepareMassRoster(units),formationSlots:slots,seed:'mass:'+version+scale+a,zones:['左翼','中军','右翼'],...(version==='v2'?{rules:e.V11_OVERFLOW_TW}:{})});
+    const battle=new e.MassBattle({combatants:setup.prepareMassRoster(units),formationSlots:slots,seed:'mass:'+version+scale+a,zones:['左翼','中军','右翼'],...(version==='v2'?{rules:e.MASS_RULES}:{})});
     battle.start();assert.equal(battle.combatants.length,a+b);assert.deepEqual(units,before);
     for(const unit of battle.combatants) {
       assert.equal(unit.scale,scale);assert.equal(unit.rulesVersion,before.find(u=>u.id===unit.id).rulesVersion);
@@ -129,7 +129,7 @@ await check('all six scene layouts: multiple seeds, both attack sides, determini
     const prepared=e.prepareGridDeployment(field,roster,'audit');assert.equal(prepared.length,roster.length);
     for(const unit of prepared) assert.ok(e.canOccupy(field,prepared.filter(u=>u.id!==unit.id),unit,unit.pos));
     if(seed===0) {
-      const battle=new e.SmallBattle({combatants:structuredClone(roster),battlefield:field,rules:e.V11_OVERFLOW_D20,seed:'audit'});battle.start();
+      const battle=new e.SmallBattle({combatants:structuredClone(roster),battlefield:field,rules:e.SMALL_RULES,seed:'audit'});battle.start();
       const copy=e.SmallBattle.fromSnapshot(structuredClone(battle.toSnapshot()));assert.deepEqual(copy.toSnapshot(),battle.toSnapshot());
     }
     mapCount++;
@@ -189,7 +189,7 @@ await check('secondary API requires landmarks, accepts safe inferred names, keep
 });
 await check('street labels disappear from idle tiles but accessibility, inspection, structures and landmarks remain',()=>{
   const field=e.generatedLayeredField('clean-ui',7,13,['urban'],{plan:{scene:'city_streets',landmarks:[{kind:'building',anchor:'inside_left',label:'目标建筑'}]}});
-  const battle=new e.SmallBattle({combatants:army(1,1),battlefield:field,rules:e.V11_OVERFLOW_D20,seed:'ui'});battle.start();
+  const battle=new e.SmallBattle({combatants:army(1,1),battlefield:field,rules:e.SMALL_RULES,seed:'ui'});battle.start();
   const before=structuredClone(battle.toSnapshot()),html=renderTacticalBattle(battle,{mode:'weapon'});
   assert.equal((html.match(/class="grid-terrain">街道<\/span>/g)??[]).length,0);assert.match(html,/aria-label="[^"]*街道/);assert.match(html,/目标建筑/);assert.match(html,/城区巷战/);assert.match(html,/structure-building/);
   const cell=field.tiles.findIndex((t,p)=>t==='street'&&!field.structures[p]&&!battle.combatants.some(u=>u.pos===p));

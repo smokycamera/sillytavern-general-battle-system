@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { generateUnit, MassBattle, SmallBattle, setStrength, traitRegistry, V45_OVERFLOW_D20, V45_OVERFLOW_TW } from '../../engine/src/index.js';
+import { generateUnit, MassBattle, SmallBattle, setStrength, traitRegistry } from '../../engine/src/index.js';
 import { loseIssuedEquipment } from '../../engine/src/equipment-batches.js';
 import { commitBattleOutcome, unitRecordFromCombatant } from './unit-state.js';
 import { createInventoryItem, deleteUnitArchive, FALLEN_GEAR_FLOORS, prepareInventoryState, setFallenGearFloors, splitInventoryBatch, stashBattleFallenGear, type InventoryItem } from './inventory-state.js';
@@ -91,8 +91,8 @@ it.each(['small', 'mass'] as const)('persists the lost share of mixed equipment 
     const opening = { ...deployed, storage: [...deployed.storage!, ...old.storage!], inventory: [...deployed.inventory!, ...old.inventory!] };
     const combatants = structuredClone(opening.storage!.map(record => record.snapshot!));
     const battle = kind === 'small'
-      ? new SmallBattle({ combatants, rules: V45_OVERFLOW_D20, seed: 'mixed-casualties' })
-      : new MassBattle({ combatants, rules: V45_OVERFLOW_TW, formationSlots: 3, seed: 'mixed-casualties' });
+      ? new SmallBattle({ combatants,  seed: 'mixed-casualties' })
+      : new MassBattle({ combatants,  formationSlots: 3, seed: 'mixed-casualties' });
     battle.start();
     const initial = { ...opening, battle: { kind, snap: battle.toSnapshot() } };
     expect((await f.service.transact(() => initial)).status).toBe('confirmed');

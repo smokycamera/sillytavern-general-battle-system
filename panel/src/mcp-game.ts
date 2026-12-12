@@ -1,4 +1,4 @@
-import { optionWeaponMode, type WeaponMode } from '../../engine/src/equipment-batches.js';
+import { type WeaponMode } from '../../engine/src/equipment-batches.js';
 import { SmallBattle, MassBattle, cellLabel, gridColumnIndex, FORMATION_NODES, type Combatant, type Order } from '../../engine/src/index.js';
 import { randomId } from '../../host/src/browser-compat.js';
 import { battleAbilities } from './battle-skills.js';
@@ -58,7 +58,7 @@ function unitView(u: Combatant, b: Battle | null) {
 /** Domain state, independent of selected tab, map mode, dialog or DOM controls. */
 export function playerGameState(runtime: McpGameRuntime, args: Record<string, unknown> = {}) {
   const b = runtime.battle();
-  const visible = b instanceof SmallBattle ? b.rosterInView('ally') : b ? b.rules.resolutionVersion === 'v2' ? b.visibleCombatants('ally') : b.combatants : runtime.roster();
+  const visible = b instanceof SmallBattle ? b.rosterInView('ally') : b ? b.visibleCombatants('ally') : runtime.roster();
   const known = new Set(visible.map(u => u.id));
   const actor = visible.find(u => u.side === 'ally' && u.id === args.actorId)
     ?? (b instanceof SmallBattle ? visible.find(u => u.side === 'ally' && u.id === b.active?.id) : visible.find(u => u.side === 'ally' && u.status === 'ready'));

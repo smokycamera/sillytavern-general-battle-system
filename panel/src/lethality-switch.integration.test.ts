@@ -1,13 +1,13 @@
 // @vitest-environment happy-dom
 import { afterEach, expect, it, vi } from 'vitest';
 import { nativeFixture } from '../../runtime/tests/native-fixture.js';
-import { generateUnit, SmallBattle, standardField, V23_OVERFLOW_D20 } from '../../engine/src/index.js';
+import { generateUnit, SmallBattle, standardField, SMALL_RULES } from '../../engine/src/index.js';
 import { unitRecordFromCombatant } from './unit-state.js';
 
 vi.mock('./panel-runtime.js', async () => import('../../extension/src/panel-runtime.js'));
 afterEach(() => { window.dispatchEvent(new Event('pagehide')); vi.unstubAllGlobals(); });
 
-it('非致命编队倒地后从界面切回致命并补刀，继续显示战场且能结算、重载', async () => {
+it('失能编队在切回致命、再次受击、结算及重载后保留可救伤兵', async () => {
   const f = nativeFixture(); await f.service.start(); localStorage.clear();
   const units = ['lead', 'down', 'foe'].map(id => {
     const u = generateUnit({ name: id, side: id === 'lead' ? 'ally' : 'enemy', scale: 'company', level: 5,
@@ -17,7 +17,7 @@ it('非致命编队倒地后从界面切回致命并补刀，继续显示战场�
     return u;
   });
   const field = standardField(); field.tiles.fill('open');
-  const b = new SmallBattle({ combatants: units, battlefield: field, seed: 'company-lethality', rules: V23_OVERFLOW_D20 });
+  const b = new SmallBattle({ combatants: units, battlefield: field, seed: 'company-lethality', rules: SMALL_RULES });
   b.start(); b.turnOrder = ['lead', 'down', 'foe']; b.turnIndex = 0;
   b.byId('lead').pos = 28; b.byId('down').pos = 21; b.byId('foe').pos = 0;
   b.setNonLethal(true); b.attack('lead', 'down', { bypassTurn: true });
@@ -43,13 +43,13 @@ it('非致命编队倒地后从界面切回致命并补刀，继续显示战场�
   const target = document.querySelector<HTMLSelectElement>('[data-role="grid-target"]')!;
   target.value = 'down'; target.dispatchEvent(new Event('change', { bubbles: true })); await idle();
   await click('[data-action="grid-execute"]');
-  expect(snapshot().byId('down')).toMatchObject({ hp: 0, status: 'dead', recoverableWounded: 0 });
+  expect(snapshot().byId('down')).toMatchObject({ hp: 0, status: 'dying', recoverableWounded: b.byId('down').recoverableWounded });
   expect(document.querySelector('.battle-toolbar')).not.toBeNull();
   await click('[data-action="battle-finish"][data-reason="ceasefire"]');
-  expect(f.service.snapshot().storage!.find(u => u.id === 'down')).toMatchObject({ hp: 0, status: 'dead', recoverableWounded: 0 });
+  expect(f.service.snapshot().storage!.find(u => u.id === 'down')).toMatchObject({ hp: 0, status: 'dying', recoverableWounded: b.byId('down').recoverableWounded });
   await f.service.load(); await idle();
   expect(snapshot().isOver()).toBe(true);
-  expect(snapshot().byId('down')).toMatchObject({ hp: 0, status: 'dead', recoverableWounded: 0 });
+  expect(snapshot().byId('down')).toMatchObject({ hp: 0, status: 'dying', recoverableWounded: b.byId('down').recoverableWounded });
   expect(document.querySelector('.battle-toolbar')).not.toBeNull();
   expect(document.querySelector('#toast')?.textContent).not.toContain('可救伤兵记录损坏');
   f.service.dispose();

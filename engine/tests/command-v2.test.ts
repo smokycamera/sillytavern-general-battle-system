@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { generateUnit, SmallBattle, MassBattle, standardField, traitRegistry, V19_OVERFLOW_D20, V19_OVERFLOW_TW, styleTerm, styleTerms, NEUTRAL_FEATURES,
-  type Combatant, type GenerateInput, type StyleFeatures, type StyleParameters } from '../src/index.js';
+import { generateUnit, SmallBattle, MassBattle, standardField, traitRegistry, styleTerm, styleTerms, NEUTRAL_FEATURES,
+  type Combatant, type GenerateInput, type StyleFeatures, type StyleParameters
+} from '../src/index.js';
 import type { CommanderProfile, CommanderProfiles } from '../src/commander-profile.js';
 
 const registry = traitRegistry();
@@ -12,7 +13,7 @@ function make(id: string, side: 'ally' | 'enemy', extra: Partial<GenerateInput> 
 const at = (x: number, y: number) => y * 7 + x;
 function grid(units: Combatant[], commanders: CommanderProfiles, walls: number[] = []) {
   const field = standardField(); field.tiles.fill('open'); for (const cell of walls) field.tiles[cell] = 'wall';
-  const battle = new SmallBattle({ combatants: units, rules: V19_OVERFLOW_D20, traitRegistry: registry, seed: 'command-v2', battlefield: field });
+  const battle = new SmallBattle({ combatants: units,  traitRegistry: registry, seed: 'command-v2', battlefield: field });
   battle.commanderProfiles = commanders; battle.start(); battle.turnOrder = units.map(unit => unit.id); battle.turnIndex = 0;
   return battle;
 }
@@ -62,7 +63,7 @@ describe('V19 §2.5 决策质量', () => {
     const shooter = (id: string) => make(id, 'ally', { scale: 'company', hpMax: 30, level: 10, weaponClass: 'rifle', weaponLevel: 10 });
     const target = (id: string, members: number) => make(id, 'enemy', { scale: 'company', hpMax: members, level: 1, weaponLevel: 1 });
     const s1 = shooter('a1'), s2 = shooter('a2'), t1 = target('t1', 3), t2 = target('t2', 10); t2.hp = 1;
-    const battle = new MassBattle({ combatants: [s1, s2, t1, t2], rules: V19_OVERFLOW_TW, traitRegistry: registry, seed: 'command-v2-p2' });
+    const battle = new MassBattle({ combatants: [s1, s2, t1, t2],  traitRegistry: registry, seed: 'command-v2-p2' });
     battle.commanderProfiles = { ally: { ability: 'master', style: 'balanced' } }; battle.start();
     s1.formationPosition = 'ally:左翼:front'; s2.formationPosition = 'ally:右翼:rear'; t1.formationPosition = 'enemy:右翼:front'; t2.formationPosition = 'enemy:左翼:reserve';
     battle.autoOrders('ally');

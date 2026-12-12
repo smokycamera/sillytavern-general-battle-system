@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, expect, it, vi } from 'vitest';
 import { nativeFixture } from '../../runtime/tests/native-fixture.js';
-import { generateUnit, MassBattle, V15_OVERFLOW_TW } from '../../engine/src/index.js';
+import { generateUnit, MassBattle } from '../../engine/src/index.js';
 import { unitRecordFromCombatant } from './unit-state.js';
 vi.mock('./panel-runtime.js', async () => import('../../extension/src/panel-runtime.js'));
 afterEach(() => { window.dispatchEvent(new Event('pagehide')); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
@@ -13,7 +13,7 @@ it('会战查看不重算已展示建议或写档，保存草案后复用预览�
       rulesVersion: 'v2', damageModel: 'wounds-v2', level: 4, weaponClass: 'rifle', armorTier: 1, traits: [] }, { seed: id, noVariance: true }).unit;
     u.id = id; u.tags = ['zone:中军', 'rank:front']; return u;
   });
-  const b = new MassBattle({ combatants: units, rules: V15_OVERFLOW_TW, commanderId: 'u0', seed: 'formation-controls' }); b.start();
+  const b = new MassBattle({ combatants: units,  commanderId: 'u0', seed: 'formation-controls' }); b.start();
   await f.service.transact(() => ({ schemaVersion: 2, storage: units.map(u => unitRecordFromCombatant(u)), rosterIds: units.map(u => u.id),
     protagonistId: 'u0', commanderId: 'u0', autoTurn: false, mode: 'mass', battle: { kind: 'mass', snap: b.toSnapshot() } }));
   Object.assign(window, { __tavernBattleNative: { service: f.service, messages: {} }, __TAURITAVERN__: {}, SillyTavern: { getContext: () => f.context } });

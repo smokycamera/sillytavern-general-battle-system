@@ -361,7 +361,7 @@ export class LlmCommandController {
     return true;
   }
   available(b: Battle, settings: LlmSettings, state?: CommanderState): boolean {
-    return commandsFaction(settings, this.side) && state?.side === this.side && state.battleSeed === b.seed && b.rules.resolutionVersion === 'v2'
+    return commandsFaction(settings, this.side) && state?.side === this.side && state.battleSeed === b.seed
       && b.combatants.some(u => u.side === this.side && u.hp > 0 && ['ready', 'routing'].includes(u.status) && !u.moraleState?.forcedRetreat)
       && (state.decision?.round === b.round || state.memory.diplomacyRound !== b.round || incomingDiplomacy(b, this.side).length > 0 || playerLetters(b, this.side, state.memory.letterId).length > 0)
       && this.playerReady(b, state) && this.pausedRounds.get(b) !== b.round && !this.failed.has(this.key(b, settings));
@@ -399,7 +399,7 @@ export class LlmCommandController {
     }, valid, signal);
   }
   canPrepare(b: Battle, settings: LlmSettings): boolean {
-    return b.rules.resolutionVersion === 'v2' && commandsFaction(settings, this.side)
+    return commandsFaction(settings, this.side)
       && !this.failed.has(this.key(b, settings)) && this.pausedRounds.get(b) !== b.round;
   }
   async prepare(b: Battle, narrative: unknown, task: unknown, settings: LlmSettings, valid: () => boolean): Promise<CommanderState | undefined> {

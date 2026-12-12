@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { generateUnit, SmallBattle, MassBattle, standardField, V4_OVERFLOW_D20, V4_OVERFLOW_TW, compileGenericSkill, compileSkill, type Combatant, type EffectOp } from '../src/index.js';
+import { generateUnit, SmallBattle, MassBattle, standardField, compileGenericSkill, compileSkill, type Combatant, type EffectOp } from '../src/index.js';
 import { placeZone, settleZones, smokeBlocks, validateAreas } from '../src/area-effects.js';
 import { upgradeCombatSkills } from '../src/skill-upgrade.js';
 import { zoneEffectDescription, zoneAmount } from '../src/zone-skills.js';
@@ -23,8 +23,8 @@ function unit(id: string, side: 'ally' | 'enemy' = 'ally', company = false): Com
 }
 function battle(mode: 'small' | 'mass', units: Combatant[]) {
   const field = standardField(7, 13); field.tiles.fill('open');
-  const b = mode === 'small' ? new SmallBattle({ combatants: units, battlefield: field, rules: V4_OVERFLOW_D20, seed: 'zone-bonus' })
-    : new MassBattle({ combatants: units, rules: V4_OVERFLOW_TW, seed: 'zone-bonus' });
+  const b = mode === 'small' ? new SmallBattle({ combatants: units, battlefield: field,  seed: 'zone-bonus' })
+    : new MassBattle({ combatants: units,  seed: 'zone-bonus' });
   b.start();
   if (b instanceof SmallBattle) { b.turnOrder = units.map(u => u.id); b.turnIndex = 0; units.forEach((u, i) => u.pos = i ? 31 : 45); }
   return b;
@@ -111,7 +111,7 @@ describe('持续区域的有符号技能修正', () => {
         const target = b instanceof SmallBattle ? 'cell:' + (kind === 'healing' ? a.pos : e.pos) : 'zone:' + (kind === 'healing' ? 'ally' : 'enemy') + ':中军:front';
         expect(b.useAbility(a.id, ability.id, target).ok, kind).toBe(true);
         if (b instanceof MassBattle) { b.issue({ unitId: e.id, type: 'hold' }); b.resolveRound(); }
-        expect(a.resources.SP, kind).toBe(sp - 3);
+        expect(a.resources.SP, kind).toBeCloseTo(sp - 4 + (mode === 'mass' ? .72 : 0));
         if (kind === 'healing') expect(memberHealth(a) - before).toBe(20);
         else if (kind !== 'smoke') expect(before - memberHealth(e), kind).toBe(mode === 'small' ? 20 : 80);
         if (kind === 'trap') expect(a.battleZones).toBeUndefined();

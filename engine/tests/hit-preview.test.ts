@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { generateUnit, prepareCombatModel, previewAttack, resolveAttack, standardConditionMap, traitRegistry,
-  V7_OVERFLOW_D20, V8_OVERFLOW_D20, V8_OVERFLOW_TW, grantBarrier, type AttackOpts } from '../src/index.js';
+  SMALL_RULES, MASS_RULES, grantBarrier, type AttackOpts } from '../src/index.js';
 
 function options(): Omit<AttackOpts, 'rng'> {
   const registry = traitRegistry();
@@ -8,14 +8,15 @@ function options(): Omit<AttackOpts, 'rng'> {
     const u = generateUnit({ name: id, side: id === 'a' ? 'ally' : 'enemy', scale: 'hero', level: 1,
       rulesVersion: 'v2', damageModel: 'wounds-v2', weaponClass: 'sword', armorTier: 0, traits: [] },
     { seed: id, registry, noVariance: true }).unit;
-    prepareCombatModel(u, V8_OVERFLOW_D20); u.base.atk = 0; u.base.def = 13; u.hp = u.base.hpMax = 1000; return u;
+    prepareCombatModel(u, SMALL_RULES); u.base.atk = 0; u.base.def = 13; u.hp = u.base.hpMax = 1000; return u;
   });
-  return { attacker: units[0]!, defender: units[1]!, rules: V8_OVERFLOW_D20, conditionDefs: standardConditionMap(),
+  return { attacker: units[0]!, defender: units[1]!, rules: SMALL_RULES, conditionDefs: standardConditionMap(),
     traitRegistry: registry, ranged: true, abilityDamage: { baseDice: '1d2+9', damageScale: 1, channel: 'kinetic', penetration: 100, delivery: 'magic' } };
 }
 
 describe('玩家的命中后伤害', () => {
-  it.each([V7_OVERFLOW_D20, V8_OVERFLOW_D20])('$id 与实际普通命中、暴击、剩余生命裁剪的完整骰分布相符', rules => {
+  it('V45 与实际普通命中、暴击、剩余生命裁剪的完整骰分布相符', () => {
+  const rules = SMALL_RULES;
     const opts = options(); opts.rules = rules; opts.defender.hp = 11;
     const before = JSON.stringify([opts.attacker, opts.defender]);
     const preview = previewAttack(opts);
@@ -35,7 +36,7 @@ describe('玩家的命中后伤害', () => {
   });
 
   it('无暴击时，提高命中率不提高命中后的伤害；AI期望仍随命中率变化', () => {
-    const opts = options(); opts.rules = V8_OVERFLOW_TW;
+    const opts = options(); opts.rules = MASS_RULES;
     const low = previewAttack(opts);
     opts.attacker.base.atk += 5;
     const high = previewAttack(opts);
@@ -46,7 +47,7 @@ describe('玩家的命中后伤害', () => {
   });
 
   it('连射采用整次行动命中概率，命中但被屏障吸收仍算命中', () => {
-    const opts = options(); opts.rules = { ...V8_OVERFLOW_TW, tw: { ...V8_OVERFLOW_TW.tw, min: .5, max: .5 } };
+    const opts = options(); opts.rules = { ...MASS_RULES, tw: { ...MASS_RULES.tw, min: .5, max: .5 } };
     delete opts.abilityDamage;
     opts.attacker.weapon = { id: 'two', name: '双发', baseDice: '1d2+9', damageScale: 1, customized: true, powerModel: 'anchors-v1', penetration: 100, attacks: 2, range: 3, tags: ['ranged'] };
     const preview = previewAttack(opts);

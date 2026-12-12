@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, expect, it, vi } from 'vitest';
 import { nativeFixture } from '../../runtime/tests/native-fixture.js';
-import { generateUnit, SmallBattle, standardField, traitRegistry, V15_OVERFLOW_D20 } from '../../engine/src/index.js';
+import { generateUnit, SmallBattle, standardField, traitRegistry, SMALL_RULES } from '../../engine/src/index.js';
 import { buildEncounter } from './game-encounter.js';
 import { unitRecordFromCombatant } from './unit-state.js';
 
@@ -21,7 +21,7 @@ it('收兵、濒死、撤离及移出参战名单后保留主控绑定，离场�
       u.id = id; return u;
     });
     const field = standardField(); field.tiles.fill('open');
-    const battle = new SmallBattle({ combatants: structuredClone(units), battlefield: field, rules: V15_OVERFLOW_D20, nonLethal: status === 'dying', seed: 'binding-' + status });
+    const battle = new SmallBattle({ combatants: structuredClone(units), battlefield: field, rules: SMALL_RULES, nonLethal: status === 'dying', seed: 'binding-' + status });
     battle.start(); battle.byId('bound-player').status = status;
     if (status === 'dying') battle.byId('bound-player').hp = 0;
     battle.finishBattle('ceasefire');

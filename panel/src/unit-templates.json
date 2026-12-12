@@ -13,7 +13,7 @@
   },
   {
     "name": "治疗师",
-    "traits": ["fast"],
+    "traits": ["medic"],
     "armorTier": 0,
     "skills": [
       { "name": "治愈之光", "effect": "增益范围治疗", "level": 3 },

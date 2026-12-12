@@ -1,5 +1,5 @@
 import { writeFileSync } from 'node:fs';
-import { generateUnit, prepareCombatModel, prepareArmsModel, V29_OVERFLOW_D20, traitRegistry,
+import { generateUnit, prepareCombatModel, prepareArmsModel, SMALL_RULES, traitRegistry,
   equipmentCapacity, equipmentLoad, movementPoints, equipmentLoadLabel, type GenerateInput } from '../engine/src/index.js';
 
 const registry = traitRegistry();
@@ -7,7 +7,7 @@ function probe(patch: Partial<GenerateInput>) {
   const unit = generateUnit({ name: 'capacity-probe', side: 'ally', scale: 'hero', rulesVersion: 'v2',
     level: 5, body: 'human', damageModel: 'wounds-v2', numericModel: 'graded-v1', loadModel: 'capacity-v2',
     weaponClass: 'sword', weaponLevel: 5, armorTier: 0, traits: [], ...patch }, { registry, noVariance: true, seed: 'capacity-probe' }).unit;
-  prepareCombatModel(unit, V29_OVERFLOW_D20); prepareArmsModel(unit, V29_OVERFLOW_D20);
+  prepareCombatModel(unit, SMALL_RULES); prepareArmsModel(unit, SMALL_RULES);
   return { body: unit.body, scale: unit.scale, level: unit.level, weapon: unit.weapon?.recipe?.mechanism,
     weaponLoad: unit.weapon?.load, weight: unit.weapon?.recipe?.bonuses?.weight ?? 0, armorTier: unit.armor?.tier,
     armorLoad: unit.armor?.load, load: equipmentLoad(unit), capacity: equipmentCapacity(unit),
@@ -24,6 +24,6 @@ const loadouts = [
   probe({ body: 'vehicle', level: 3, weaponClass: 'cannon', armorTier: 3 }),
   ...([-10, -5, -1, 0, 1, 5, 10]).map(weight => probe({ weaponClass: 'cannon', weaponBonuses: { weight } })),
 ];
-const report = { rules: V29_OVERFLOW_D20.id, capacity, loadouts };
+const report = { rules: SMALL_RULES.id, capacity, loadouts };
 if (process.argv[2]) writeFileSync(process.argv[2], JSON.stringify(report, null, 2) + '\n');
 console.log(JSON.stringify(report, null, 2));

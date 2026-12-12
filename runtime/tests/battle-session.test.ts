@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import { nativeFixture } from './native-fixture.js';
-import { attachCarriedItems, compileItem, generateUnit, SmallBattle, standardField, V2_D20 } from '../../engine/src/index.js';
+import { attachCarriedItems, compileItem, generateUnit, SmallBattle, standardField } from '../../engine/src/index.js';
 import { unitRecordFromCombatant } from '../../panel/src/unit-state.js';
 
 it('keeps multiple turns and item consumption in memory, then commits the cumulative result once', async () => {
@@ -12,7 +12,7 @@ it('keeps multiple turns and item consumption in memory, then commits the cumula
   });
   const mechanics = compileItem({ kind: 'item', form: 'single', power: 3, active: 'generic:buff:heal' }, { id: 'dose', seed: 'dose' });
   units[0] = attachCarriedItems(units[0]!, [{ id: 'dose', name: '急救剂', quantity: 3, revision: 1, mechanics }]);
-  const b = new SmallBattle({ rules: V2_D20, battlefield: standardField(), combatants: units, seed: 'session-items' }); b.start();
+  const b = new SmallBattle({  battlefield: standardField(), combatants: units, seed: 'session-items' }); b.start();
   b.turnOrder = ['a', 'enemy']; b.turnIndex = 0;
   const opening = { schemaVersion: 2, battle: { kind: 'small' as const, snap: b.toSnapshot() }, storage: units.map(u => unitRecordFromCombatant(u)),
     rosterIds: units.map(u => u.id), inventory: [{ id: 'dose', name: '急救剂', qty: 3, lootType: 'item' as const, revision: 1, assignedTo: 'a', mechanics }] };

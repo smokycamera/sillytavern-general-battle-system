@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { generateUnit, generatedLayeredField, standardField, SmallBattle, V11_OVERFLOW_D20, type Combatant } from '../../engine/src/index.js';
+import { generateUnit, generatedLayeredField, standardField, SmallBattle, SMALL_RULES, type Combatant } from '../../engine/src/index.js';
 import { groundBlocked } from '../../engine/src/small/layers.js';
 import { validateField } from '../../engine/src/small/spatial.js';
 import { prepareBattleObjective } from './battle-setup.js';
@@ -59,7 +59,7 @@ describe('objective locations in bounded layouts', () => {
     expect(f.objective.kind === 'control' && f.objective.cells).toEqual(f.scene!.regions.find(r => r.label === '争夺空地')!.access);
     expect(layoutTask(ctx)).toContain('各方争夺并连续控制目标地点');
     expect(layoutTask(ctx)).toContain('- objective：各方争夺的地点');
-    const battle = new SmallBattle({ battlefield: f, combatants: roster, rules: V11_OVERFLOW_D20, seed: 'three-point' }); battle.start();
+    const battle = new SmallBattle({ battlefield: f, combatants: roster,  seed: 'three-point' }); battle.start();
     const goal = f.objective.cell;
     battle.byId('neutral').pos = goal; battle.byId('ally').pos = 0; battle.byId('enemy').pos = f.tiles.length - 1;
     battle.turnOrder = ['ally', 'enemy', 'neutral']; battle.turnIndex = 0;
@@ -78,7 +78,7 @@ describe('objective locations in bounded layouts', () => {
     const two = prepareBattleObjective(f, roster.slice(0, 2), 'control'), three = prepareBattleObjective(f, roster, 'control');
     expect(three.objective.cell).not.toBe(two.objective.cell);
     const display = structuredClone(f); delete display.initialDeployment;
-    const b = new SmallBattle({ battlefield: prepareBattleObjective(display, roster, 'escort'), combatants: roster, rules: V11_OVERFLOW_D20, seed: 'exit-display' }); b.start();
+    const b = new SmallBattle({ battlefield: prepareBattleObjective(display, roster, 'escort'), combatants: roster, rules: SMALL_RULES, seed: 'exit-display' }); b.start();
     const html = renderTacticalBattle(b, { mode: 'move' });
     expect(html).toContain('>出口</span>'); expect(html).toContain('护送撤离点');
     expect(html).not.toContain('>旗</span>');

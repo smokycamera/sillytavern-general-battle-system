@@ -6,7 +6,7 @@ import { compileItem } from '../src/items.js';
 import { compileWeapon, compileArmor } from '../src/gen/equipment.js';
 import { anchoredWeapon, anchoredProtection, armorTransmission, shieldProtection, shieldTransmission } from '../src/power-anchors.js';
 import { diceAvg } from '../src/data/weapons.js';
-import { generateUnit, prepareCombatModel, applyXp, traitRegistry, V11_OVERFLOW_D20, standardConditionMap, memberHealth, type Combatant, type GenerateInput } from '../src/index.js';
+import { generateUnit, prepareCombatModel, applyXp, traitRegistry, SMALL_RULES, standardConditionMap, memberHealth, type Combatant, type GenerateInput } from '../src/index.js';
 import { nominalLife, validateCombatModel } from '../src/combat-model.js';
 import { XP_LEVEL_COSTS } from '../src/data/curves.js';
 import { previewAttack, resolveAttack } from '../src/damage.js';
@@ -18,7 +18,7 @@ const mean = (u: NonNullable<Combatant['weapon']>) => diceAvg(u.baseDice)*(u.dam
 const registry = traitRegistry(), conditionDefs = standardConditionMap();
 function unit(seed: string, extra: Partial<GenerateInput> = {}, noVariance = false) {
   const u = generateUnit({name:'test',side:'ally',rulesVersion:'v2',damageModel:'wounds-v2',scale:'hero',level:5,weaponClass:'sword',weaponLevel:5,armorTier:1,traits:[],...extra},{seed,registry,noVariance}).unit;
-  prepareCombatModel(u,V11_OVERFLOW_D20); return u;
+  prepareCombatModel(u,SMALL_RULES); return u;
 }
 
 describe('frozen five-point enhancement bands', () => {
@@ -116,7 +116,7 @@ describe('frozen five-point enhancement bands', () => {
   });
   it.each(['weapon','magic'] as const)('%s preview is immutable, repeatable and agrees with seeded combat sample', type => {
     const attacker=unit('attacker'),defender=unit('defender',{side:'enemy',armorTier:1,level:6,hpMax:3000});
-    const opts={attacker,defender,rules:V11_OVERFLOW_D20,conditionDefs,traitRegistry:registry,ranged:type==='magic',...(type==='magic'?{abilityDamage:{baseDice:'8d6',damageScale:1,channel:'arcane' as const,penetration:11,delivery:'magic' as const}}:{})};
+    const opts={attacker,defender,rules:SMALL_RULES,conditionDefs,traitRegistry:registry,ranged:type==='magic',...(type==='magic'?{abilityDamage:{baseDice:'8d6',damageScale:1,channel:'arcane' as const,penetration:11,delivery:'magic' as const}}:{})};
     const before=JSON.stringify([attacker,defender]),preview=previewAttack(opts);
     expect(previewAttack(opts)).toEqual(preview); expect(JSON.stringify([attacker,defender])).toBe(before);
     let total=0, squares=0;

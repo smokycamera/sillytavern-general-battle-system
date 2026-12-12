@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { generateUnit, SmallBattle, MassBattle, standardField, traitRegistry, V14_OVERFLOW_D20, V15_OVERFLOW_D20, V15_OVERFLOW_TW, compileItem, gearItem, syncGearAbilities, attachCarriedItems,
+import { generateUnit, SmallBattle, MassBattle, standardField, traitRegistry, SMALL_RULES, compileItem, gearItem, syncGearAbilities, attachCarriedItems,
   itemUseAbility, quickItemAction, itemReserveCost, itemEmergency, combatBonuses, gearBonuses, activeTraitIds, traitLevel, tileCost, movementPoints, formationMarchSteps,
   canSpot, collectMods, resolveStack, standardConditionMap, migrateLegacyItem, chargeCapable, rangedArchetype, inferArchetype, prepareItemModel, nightSight, terrainStalks,
-  traitLadderSummary, parseSkillMechanism, skillMechanismId, equipmentReason, applyCombatDamage, validateItemValue, type Combatant, type GenerateInput, type ItemSpecification, type LegacyItemMechanics } from '../src/index.js';
+  traitLadderSummary, parseSkillMechanism, skillMechanismId, equipmentReason, applyCombatDamage, validateItemValue, type Combatant, type GenerateInput, type ItemSpecification, type LegacyItemMechanics
+} from '../src/index.js';
 import { prepareCombatModel } from '../src/combat-model.js';
-import { V6_D20 } from '../src/rules.js';
+
 import legacy from './fixtures/legacy-items-v14.json';
 import { materializeUnitRecord, unitRecordFromCombatant } from '../../panel/src/unit-state.js';
 
@@ -18,11 +19,11 @@ function item(spec: ItemSpec, id = 'x') {
 function unit(id: string, side: Combatant['side'] = 'ally', extra: Partial<GenerateInput> = {}, v15 = true): Combatant {
   const u = generateUnit({ name: id, side, scale: 'hero', rulesVersion: 'v2', damageModel: 'wounds-v2', level: 4, traits: [], weaponClass: 'sword', armorTier: 1, ...extra },
     { registry, seed: id, noVariance: true }).unit;
-  u.id = id; prepareCombatModel(u, V6_D20); if (v15) prepareItemModel(u, V15_OVERFLOW_D20); return u;
+  u.id = id; prepareCombatModel(u, SMALL_RULES); if (v15) prepareItemModel(u, SMALL_RULES); return u;
 }
 const carry = (u: Combatant, id: string, spec: ItemSpec, quantity: number) => attachCarriedItems(u, [...(u.carriedItems ?? []).map((c) => ({ ...c, action: undefined })),
   { id, name: id, quantity, revision: 1, mechanics: { kind: 'item', value: item(spec, id) } }]);
-function grid(units: Combatant[], rules = V15_OVERFLOW_D20, tags: string[] = []) {
+function grid(units: Combatant[], rules = SMALL_RULES, tags: string[] = []) {
   const field = standardField(); field.tiles.fill('open');
   const battle = new SmallBattle({ combatants: units, battlefield: field, rules, seed: 'items-v15', traitRegistry: registry, field: { tags } });
   battle.start(); battle.turnOrder = units.map((u) => u.id); battle.turnIndex = 0;
@@ -78,9 +79,9 @@ describe('V15 道具编译与形态', () => {
       ...[1, 2, 3].map((n) => gearItem('wand' + n, '魔杖', item({ form: 'charged', power: 5, active: active('魔法范围热能') })))];
     syncGearAbilities(u);
     expect(equipmentReason(u)).toBeUndefined(); expect(u.abilities.filter((a) => a.equipmentSourceId)).toHaveLength(3);
-    expect(gearBonuses(u)).toEqual({ defense: 1, damage: 1 });
-    expect(combatBonuses(u)).toEqual({ defense: 8, damage: 1 });
-    u.bonuses = { defense: 9 }; expect(combatBonuses(u)!.defense).toBe(10);
+    expect(gearBonuses(u)).toEqual({ defense: .875, damage: .875 });
+    expect(combatBonuses(u)).toEqual({ defense: 7.875, damage: .875 });
+    u.bonuses = { defense: 10 }; expect(combatBonuses(u)!.defense).toBe(10);
     expect(activeTraitIds(u).filter((id) => id === 'night-fighter')).toHaveLength(1);
     expect(traitLevel(u, 'night-fighter')).toBe(8);
     u.traits.push('night-fighter'); u.traitLevels = { 'night-fighter': 3 }; expect(traitLevel(u, 'night-fighter')).toBe(8);
@@ -118,7 +119,7 @@ describe('V15 编队件数、加速动作与 AI 保留价值', () => {
     for (const quantity of [1, 40]) {
       const actor = carry(company('a', 'ally', 40), 'blink', { form: 'single', power: 7, active: active('闪现') }, quantity), enemy = company('e', 'enemy', 40);
       for (const u of [actor, enemy]) u.tags.push('zone:中军', 'rank:front');
-      const battle = new MassBattle({ combatants: [actor, enemy], rules: V15_OVERFLOW_TW, seed: 'item-blink', traitRegistry: registry }); battle.start();
+      const battle = new MassBattle({ combatants: [actor, enemy],  seed: 'item-blink', traitRegistry: registry }); battle.start();
       const targetId = 'zone:ally:中军:rear';
       const preview = battle.orderPreview({ unitId: actor.id, type: 'ability', abilityId: 'item:blink', targetId });
       const before = structuredClone(battle.toSnapshot());
@@ -161,7 +162,7 @@ describe('V15 编队件数、加速动作与 AI 保留价值', () => {
     const actor = carry(company('grenadiers', 'ally', 30), 'bomb', { form: 'single', power: 4, active: active('物理范围投射') }, 60);
     const target = company('target', 'enemy', 300);
     for (const u of [actor, target]) u.tags.push('zone:中军', 'rank:front');
-    const battle = new MassBattle({ combatants: [actor, target], rules: V15_OVERFLOW_TW, seed: 'mass-item-volley', traitRegistry: registry });
+    const battle = new MassBattle({ combatants: [actor, target],  seed: 'mass-item-volley', traitRegistry: registry });
     battle.start();
     expect(battle.orderPreview({ unitId: actor.id, type: 'ability', abilityId: 'item:bomb', targetId: target.id }).preview?.participants).toBe(30);
     expect(battle.useAbility(actor.id, 'item:bomb', target.id).ok).toBe(true);
@@ -207,7 +208,7 @@ describe('V15 编队件数、加速动作与 AI 保留价值', () => {
     const heal = (dose.effects.find((e) => e.op === 'heal') as { amount: number }).amount;
     expect(itemReserveCost(a, dose)).toBe(heal * 0.5);
     a.resources['item:dose'] = 1; expect(itemReserveCost(a, dose)).toBe(heal * 0.75);
-    delete a.itemModel; expect(itemReserveCost(a, dose)).toBeUndefined(); prepareItemModel(a, V15_OVERFLOW_D20); a.resources['item:dose'] = 3;
+    delete a.itemModel; expect(itemReserveCost(a, dose)).toBeUndefined(); prepareItemModel(a, SMALL_RULES); a.resources['item:dose'] = 3;
     const max = a.base.hpMax;
     a.hp = Math.ceil(max * 0.9); expect(itemEmergency(a)).toBe(false);
     a.hp = Math.floor(max * 0.3); expect(itemEmergency(a)).toBe(true);
@@ -222,7 +223,7 @@ describe('V15 编队件数、加速动作与 AI 保留价值', () => {
   });
 });
 
-function prepareItemModelled(u: Combatant): Combatant { prepareItemModel(u, V15_OVERFLOW_D20); return u; }
+function prepareItemModelled(u: Combatant): Combatant { prepareItemModel(u, SMALL_RULES); return u; }
 
 describe('五项专精十级', () => {
   const foe = unit('foe', 'enemy');
@@ -272,6 +273,6 @@ describe('V15 冲锋资格与原型', () => {
     expect(inferArchetype({ body: 'vehicle', speedTier: 4, weaponClass: 'cannon' })).toBe('mobile');
     expect(inferArchetype({ body: 'vehicle', speedTier: 3, weaponClass: 'cannon' })).toBe('ranged');
     expect(inferArchetype({ weaponClass: 'spear' })).toBe('infantry'); expect(inferArchetype({})).toBe('infantry');
-    expect(V14_OVERFLOW_D20.itemModel).toBeUndefined(); expect(V15_OVERFLOW_D20.itemModel).toBe('items-v1');
+    expect(SMALL_RULES.itemModel).toBe('items-v2');
   });
 });

@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {generateUnit, classMismatchHint, type ItemMechanics, prepareArmsModel, V18_OVERFLOW_D20, traitRegistry} from '../../engine/src/index.js';
+import {generateUnit, classMismatchHint, type ItemMechanics, prepareArmsModel, SMALL_RULES, traitRegistry} from '../../engine/src/index.js';
 import {parseItemSpecification, parseSpawnItem} from './item-spec.js';
 import {equipmentDraft,equipmentFields} from './equipment-form.js';
 import {classMigrationCandidates,prepareClassMigration} from './arms-v2.js';
@@ -34,8 +34,8 @@ describe('arms-v2 parsing and archives',()=>{
 });
 
 it('removes a shattered shield from equipment and inventory and restores intact shields for the next battle',()=>{
-  const reg=traitRegistry(),u=generateUnit({name:'盾兵',side:'ally',scale:'hero',level:5,traits:[],rulesVersion:'v2',damageModel:'wounds-v2',weaponClass:'sword',shield:true,shieldLevel:5},{seed:'broken',noVariance:true}).unit;prepareArmsModel(u,V18_OVERFLOW_D20);
+  const reg=traitRegistry(),u=generateUnit({name:'盾兵',side:'ally',scale:'hero',level:5,traits:[],rulesVersion:'v2',damageModel:'wounds-v2',weaponClass:'sword',shield:true,shieldLevel:5},{seed:'broken',noVariance:true}).unit;prepareArmsModel(u,SMALL_RULES);
   const save=prepareInventoryState({storage:[unitRecordFromCombatant(u)]}),shieldId=u.shield!.id;u.shieldDurability!.remaining=0;
   const broken=commitBattleOutcome({battleId:'small:broken',committedIds:[],records:save.storage!,roster:[u],combatants:[u],inventory:save.inventory,awards:[],registry:reg});expect([broken.records[0]!.snapshot!.shield,broken.inventory!.some(i=>i.id===shieldId),broken.brokenShieldNotes]).toEqual([undefined,false,['盾兵的盾牌碎了，已移出装备']]);
-  u.shieldDurability!.remaining=32;const intact=commitBattleOutcome({battleId:'small:intact',committedIds:[],records:save.storage!,roster:[u],combatants:[u],inventory:save.inventory,awards:[],registry:reg});const next=intact.records[0]!.snapshot!;prepareArmsModel(next,V18_OVERFLOW_D20);expect(next.shieldDurability!.remaining).toBe(128);
+  u.shieldDurability!.remaining=32;const intact=commitBattleOutcome({battleId:'small:intact',committedIds:[],records:save.storage!,roster:[u],combatants:[u],inventory:save.inventory,awards:[],registry:reg});const next=intact.records[0]!.snapshot!;prepareArmsModel(next,SMALL_RULES);expect(next.shieldDurability!.remaining).toBe(128);
 });

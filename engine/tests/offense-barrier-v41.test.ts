@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { generateUnit, compileItem, gearItem, SmallBattle, MassBattle, standardField, traitRegistry, standardConditionMap,
-  V40_OVERFLOW_D20, V41_OVERFLOW_D20, V41_OVERFLOW_TW, previewAttack, resolveAttack, SeededRng,
+  SMALL_RULES, MASS_RULES, previewAttack, resolveAttack, SeededRng,
   grantBarrier, absorbBarrier, barrierAmount, decayBarrier, validateBarrier, itemSpecText, validateItemValue, skillAttack, skillDefinitionId, prepareArmsModel, type Combatant, type RulePack } from '../src/index.js';
 import { mergeDamageFactors } from '../src/damage-policy.js';
 import { combatantFromUnknown } from '../../panel/src/unit-state.js';
@@ -19,11 +19,11 @@ function wearable(id: string, power: number, barrierPower = power) {
   const m = compileItem({kind:'item',form:'worn',power,barrierPower},{id,seed:id});
   if (m.kind !== 'item') throw Error('fixture'); return gearItem(id,id,m.value);
 }
-function options(rules: RulePack = V41_OVERFLOW_D20, weapon = 'greatsword') {
+function options(rules: RulePack = SMALL_RULES, weapon = 'greatsword') {
   const a=unit('a',{weaponClass:weapon, weaponBonuses:{damage:4}, bonuses:{damage:3}}),d=unit('d');
   const m=compileItem({kind:'item',form:'worn',power:4,bonuses:{damage:10}},{id:'ring',seed:'ring'});
   if(m.kind!=='item')throw Error('fixture');a.gear=[gearItem('ring','ring',m.value)];
-  new SmallBattle({combatants:[a,d],rules,seed:'test',traitRegistry:registry});
+  new SmallBattle({combatants:[a,d],seed:'test',traitRegistry:registry});
   return {attacker:a,defender:d,rules,conditionDefs,traitRegistry:registry,distance:1};
 }
 const fixed = (critical=false) => ({seed:'fixed', next:()=>critical?.999:.8,d:(s:number)=>s===20?(critical?20:18):Math.ceil(s/2)});
@@ -34,7 +34,7 @@ describe('V41 damage policy and equipment entry barriers',()=>{
     expect(mergeDamageFactors([1.26,1.15,.8])).toBeCloseTo(1.41*.8);
     expect(mergeDamageFactors([2,2,2,2])).toBe(5);
     expect(mergeDamageFactors([2,0])).toBe(0);
-    const old=options(V40_OVERFLOW_D20),next=options();
+    const old=options({ ...SMALL_RULES, damageStackModel: undefined }),next=options();
     const x=resolveAttack({...old,rng:fixed()}),y=resolveAttack({...next,rng:fixed()});
     expect(y.hit).toBe(true);expect(y.finalDamage).toBeLessThan(x.finalDamage);
     expect(y.penetration).toBe(x.penetration);expect(y.penetrationFactor).toBe(x.penetrationFactor);
@@ -42,21 +42,21 @@ describe('V41 damage policy and equipment entry barriers',()=>{
     expect(next.attacker.gear).toEqual(old.attacker.gear);
   });
   it('scales critical budgets, preserves ordinary hits and never bypasses protection',()=>{
-    for(const rules of [V41_OVERFLOW_D20]){
+    { const rules = SMALL_RULES;
       const o=options(rules);o.attacker.bonuses=undefined;o.attacker.gear=[];o.attacker.weapon!.recipe!.bonuses=undefined;
       const plain=resolveAttack({...o,defender:structuredClone(o.defender),rng:fixed()});
       const crit=resolveAttack({...o,defender:structuredClone(o.defender),rng:fixed(true)});
       expect(crit.crit).toBe(true);expect(crit.finalDamage/plain.finalDamage).toBeCloseTo(1.5,1);
-      const legacy=resolveAttack({...o,rules:V40_OVERFLOW_D20,defender:structuredClone(o.defender),rng:fixed(true)});
+      const legacy=resolveAttack({...o,rules:{ ...SMALL_RULES, criticalDamageScale: 1 },defender:structuredClone(o.defender),rng:fixed(true)});
       expect(crit.finalDamage/legacy.finalDamage).toBeCloseTo(.75,1);
     }
-    const o=options(V41_OVERFLOW_TW,'dagger');o.defender.conditions.push({id:'stunned',dur:2});
+    const o=options(MASS_RULES,'dagger');o.defender.conditions.push({id:'stunned',dur:2});
     const crit=resolveAttack({...o,defender:structuredClone(o.defender),rng:{...fixed(),next:()=>.01}});
-    const legacy=resolveAttack({...o,rules:{...V41_OVERFLOW_TW,criticalDamageScale:1},defender:structuredClone(o.defender),rng:{...fixed(),next:()=>.01}});
+    const legacy=resolveAttack({...o,rules:{...MASS_RULES,criticalDamageScale:1},defender:structuredClone(o.defender),rng:{...fixed(),next:()=>.01}});
     expect(crit.crit).toBe(true);expect(crit.finalDamage/legacy.finalDamage).toBeCloseTo(.75,1);
   });
   it('keeps single-hit, multishot and additional-channel previews aligned with actual damage',()=>{
-    for(const rules of [V41_OVERFLOW_D20,V41_OVERFLOW_TW])for(const weapon of ['greatsword','rifle']){
+    for(const rules of [SMALL_RULES,MASS_RULES])for(const weapon of ['greatsword','rifle']){
       const o=options(rules,weapon);o.attacker.bonuses={damage:3,thermalDamage:4};
       const before=structuredClone(o),p=previewAttack(o),rng=new SeededRng('v41-preview');let sum=0;
       for(let i=0;i<1600;i++){const d=structuredClone(o.defender);for(let shot=0;shot<(o.attacker.weapon!.attacks??1)&&d.hp>0;shot++)sum+=resolveAttack({...o,defender:d,rng}).finalDamage;}
@@ -87,8 +87,8 @@ describe('V41 damage policy and equipment entry barriers',()=>{
   it('grants the strongest wearable once, coexists with active layers, lasts through long battles and persists after break/load',()=>{
     for(const mass of [false,true]){
       const a=unit(),d=unit('d');a.gear=[wearable('weak',2),wearable('strong',4)];
-      const rules=mass?V41_OVERFLOW_TW:V41_OVERFLOW_D20;
-      const b=mass?new MassBattle({combatants:[a,d],rules,seed:'entry',traitRegistry:registry,formationSlots:3}):new SmallBattle({combatants:[a,d],rules,seed:'entry',traitRegistry:registry,battlefield:standardField()});
+      const rules=mass?MASS_RULES:SMALL_RULES;
+      const b=mass?new MassBattle({combatants:[a,d],seed:'entry',traitRegistry:registry,formationSlots:3}):new SmallBattle({combatants:[a,d],seed:'entry',traitRegistry:registry,battlefield:standardField()});
       b.start();expect(barrierAmount(a)).toBe(36);expect(overshadowedGear(a,'weak')).toContain('开战屏障');
       grantBarrier(a,10,99,'long-caster',4,'long-active');absorbBarrier(a,5);
       expect(a.barrier!.grants!.find(g=>g.battleLong)!.remaining).toBe(36);
@@ -105,20 +105,20 @@ describe('V41 damage policy and equipment entry barriers',()=>{
       b.start();expect(barrierAmount(a)).toBe(16);
     }
   });
-  it('retains old rules, consumes empty entry and gives a shared single capacity to formations',()=>{
-    const a=unit(),d=unit('d');a.gear=[wearable('i',4)];const old=new SmallBattle({combatants:[a,d],rules:V40_OVERFLOW_D20,seed:'old'});old.start();expect(a.barrier).toBeUndefined();
-    const fresh=new SmallBattle({combatants:[a,d],rules:V41_OVERFLOW_D20,seed:'new'});fresh.start();expect(barrierAmount(a)).toBe(36);
+  it('consumes empty entry and gives a shared single capacity to formations',()=>{
+    const a=unit(),d=unit('d');a.gear=[wearable('i',4)];expect(a.barrier).toBeUndefined();
+    const fresh=new SmallBattle({combatants:[a,d],seed:'new'});fresh.start();expect(barrierAmount(a)).toBe(36);
     const f=unit('f',{scale:'company',hpMax:40});f.gear=[wearable('fitem',4)];
-    const empty=unit('a');const b=new SmallBattle({combatants:[empty,f],rules:V41_OVERFLOW_D20,seed:'formation'});b.start();expect(barrierAmount(f)).toBe(36);
+    const empty=unit('a');const b=new SmallBattle({combatants:[empty,f],seed:'formation'});b.start();expect(barrierAmount(f)).toBe(36);
     empty.gear=[wearable('late',4)];const reload=SmallBattle.fromSnapshot(b.toSnapshot());expect(reload.combatants[0]!.barrier).toBeUndefined();
   });
   it('uses real weapon and independent skill budgets without modifying frozen skill formulas',()=>{
     for(const category of ['物理单体近战','魔法单体']){
       const a=unit('a',{abilityBlueprints:[{id:skillDefinitionId(category)!,level:3,bonuses:{damage:3,thermalDamage:2}}],weaponBonuses:{damage:4,thermalDamage:3},bonuses:{damage:3}}),d=unit('d');
-      new SmallBattle({combatants:[a,d],rules:V41_OVERFLOW_D20,seed:'skill',traitRegistry:registry});
+      new SmallBattle({combatants:[a,d],seed:'skill',traitRegistry:registry});
       const ability=a.abilities[0]!,e=ability.effects.find(e=>e.op==='damage');if(e?.op!=='damage')throw Error('fixture');
-      const attack=skillAttack({mode:'small',units:[a,d],battlefield:standardField(),fieldTags:[]},a,d,ability,e,V41_OVERFLOW_D20);
-      const o={attacker:a,defender:d,rules:V41_OVERFLOW_D20,conditionDefs,traitRegistry:registry,distance:1,...attack};
+      const attack=skillAttack({mode:'small',units:[a,d],battlefield:standardField(),fieldTags:[]},a,d,ability,e,SMALL_RULES);
+      const o={attacker:a,defender:d,rules:SMALL_RULES,conditionDefs,traitRegistry:registry,distance:1,...attack};
       const p=previewAttack(o),rng=new SeededRng(category);let sum=0;
       for(let i=0;i<2000;i++)sum+=resolveAttack({...o,defender:structuredClone(d),rng}).finalDamage;
       expect(Math.abs(sum/2000-p.expectedDamage)).toBeLessThan(Math.max(1,p.expectedDamage*.07));
@@ -127,9 +127,9 @@ describe('V41 damage policy and equipment entry barriers',()=>{
   it('absorbs into the wearable before energy shield and does not convert blocked damage into life loss',()=>{
     const a=unit('a',{weaponLevel:1}),d=unit('d');d.gear=[wearable('entry',4)];
     const shield=compileItem({kind:'shield',mechanism:'energy-shield',power:3},{id:'energy',seed:'energy'});if(shield.kind!=='shield')throw Error('fixture');d.shield=shield.value;
-    const b=new SmallBattle({combatants:[a,d],rules:V41_OVERFLOW_D20,seed:'energy'});b.start();prepareArmsModel(d,V41_OVERFLOW_D20);
+    const b=new SmallBattle({combatants:[a,d],seed:'energy'});b.start();prepareArmsModel(d,SMALL_RULES);
     const before=structuredClone(d.energyShield),hp=d.hp;
-    resolveAttack({attacker:a,defender:d,rules:V41_OVERFLOW_D20,conditionDefs,traitRegistry:registry,distance:1,autoHit:true,rng:fixed()});
+    resolveAttack({attacker:a,defender:d,rules:SMALL_RULES,conditionDefs,traitRegistry:registry,distance:1,autoHit:true,rng:fixed()});
     expect(d.energyShield).toEqual(before);expect(d.hp).toBe(hp);expect(barrierAmount(d)).toBeLessThan(36);
   });
 });

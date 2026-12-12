@@ -1,5 +1,6 @@
+import { reviewMigration } from './migration-review.js';
 import {describe,it,expect} from 'vitest';
-import {generateUnit,SmallBattle,MassBattle,V3_D20,V3_TW,standardField,traitRegistry,applyHealthLoss,battleXpAwards,type Combatant} from '../../engine/src/index.js';
+import {generateUnit,SmallBattle,MassBattle,standardField,traitRegistry,applyHealthLoss,battleXpAwards,type Combatant } from '../../engine/src/index.js';
 import {unitRecordFromCombatant,materializeUnitRecord,commitBattleOutcome,updateUnitRecord} from './unit-state.js';
 import {prepareInventoryState,createInventoryItem} from './inventory-state.js';
 import {prepareBattleItems,prepareBattleItemWrite} from './battle-items.js';
@@ -19,7 +20,7 @@ function finished(mode:'small'|'mass'='small') {
  });
  const before=prepareInventoryState({schemaVersion:2,factRevision:1,storage,rosterIds:['A','D'],protagonistId:'A',inventory:[{...createInventoryItem('dose','急救剂',{kind:'item',form:'single',power:3,active:'generic:buff:heal'},'dose',3),assignedTo:'A'}]}) as NarrativeSave;
  const units=prepareBattleItems(before.storage!.map(r=>materializeUnitRecord(r,registry)),before);
- const battle=mode==='small'?new SmallBattle({combatants:units,seed:'original',rules:V3_D20,battlefield:standardField(),traitRegistry:registry}):new MassBattle({combatants:units,seed:'original',rules:V3_TW,traitRegistry:registry});
+ const battle=mode==='small'?new SmallBattle({combatants:units,seed:'original',battlefield:standardField(),traitRegistry:registry}):new MassBattle({combatants:units,seed:'original',traitRegistry:registry});
  battle.start();const start=captureBattleStart(battle,captureBattleArchive(before)),initial={...before,battle:{kind:mode,snap:structuredClone(battle.toSnapshot())}};
  const actor=battle.byId('A'),dose=actor.abilities.find(a=>a.itemSourceId==='dose')!;
  applyHealthLoss(actor,20);actor.resources[dose.cost!.resource]=2;actor.abilityState.push({abilityId:dose.id,used:1,cdLeft:0});
@@ -62,6 +63,22 @@ describe('战报删除与原局重战',()=>{
   const spending=structuredClone(replay),actors=spending.battle!.snap.combatants as Combatant[];
   const actor=actors.find(u=>u.id==='A')!,ability=actor.abilities.find(a=>a.itemSourceId==='dose')!;actor.resources[ability.cost!.resource]!--;actor.abilityState.push({abilityId:ability.id,used:1,cdLeft:0});
   expect(prepareBattleItemWrite(replay,spending).inventory!.find(i=>i.id==='dose')!.qty).toBe(2);
+ });
+ it.each(['small', 'mass'] as const)('%s 旧规则隔离后仍能读战报，保留装备和已入账的战果', mode => {
+  const { next } = finished(mode);
+  const oldId = mode === 'small' ? 'v44-overflow-d20' : 'v44-overflow-tw';
+  next.battle!.snap.rulesId = oldId;
+  next.reports![0]!.start!.snapshot.rulesId = oldId;
+  const before = structuredClone(next);
+  const { candidate, original } = reviewMigration(next)!;
+  expect(candidate.battle).toBeNull();
+  expect(candidate.activeBattleStart).toBeUndefined();
+  expect(candidate.reports).toEqual(before.reports);
+  expect(candidate.inventory).toEqual(before.inventory);
+  expect(candidate.committedOutcomeIds).toEqual(before.committedOutcomeIds);
+  expect(reportRestartReason(candidate, candidate.reports![0]!)).toContain('旧版战斗模式已停用');
+  expect(original).toEqual(before);
+  expect(next).toEqual(before);
  });
  it.each(['small', 'mass'] as const)('%s 旧版战报可保留，禁止原局重战或覆盖当前档案',mode=>{
   const {next,start}=finished(mode);

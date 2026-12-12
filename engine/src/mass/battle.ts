@@ -2,7 +2,7 @@ import { batchWeapons, startBatchReload, advanceBatchReload } from '../equipment
 import { displayNumber } from '../display-number.js';
 import { grantEntryWornBarrier, resetWornBarrier } from '../worn-barrier.js';
 import { prepareRevivalBattle, tryRevive } from '../revival.js';
-import { isArmsV2, armsStatusLabels, shieldUsable, denialReady, denialModifiers, beginArmsActivation, noteArmsFire, armsWeaponReason, validateArmsState, isSprayer, spendSprayerFuel } from '../arms.js';
+import { armsStatusLabels, shieldUsable, denialReady, denialModifiers, beginArmsActivation, noteArmsFire, armsWeaponReason, validateArmsState, isSprayer, spendSprayerFuel } from '../arms.js';
 import { sprayerFear, sprayerTank } from '../sprayer.js';
 import { formationMarchCost } from '../tactics.js';
 import { killProbability } from '../fire-budget.js';
@@ -10,20 +10,18 @@ import { canSpot } from '../observation.js';
 import { ACTIVATION_CONTROLS, validateBattleControlState, controlReactionAllowed, controlPolicy, beginControlActivation, finishControlActivation, reconcileBattleControls, breakCharmOnDamage } from '../battle-control.js';
 import { attackHostile, combatHostile, combatSide, controlActionReason, controlCondition } from '../battle-control.js';
 import { healingEffectGroups } from '../healing.js';
-import { spendAbility, abilityUsed, abilityUseLimit } from '../ability-state.js';
+import { spendAbility } from '../ability-state.js';
 import { itemUseLog, captureItemEffects, type ItemUseLog } from '../item-use-log.js';
 import { assertBattleCapacity } from '../battle-limits.js';
 import { tacticalSkillCost, tacticalRestValue } from '../skill-economy.js';
-import { actionPotential } from '../skill-tactics.js';
 import { hasteMagnitude, hasteAttackScale } from '../haste.js';
-import { commanderScores, normalizeCommanderProfiles, type CommanderProfiles } from '../commander-profile.js';
-import { isCommandV2, commandProfile, commandQuality, commandScores, commandOpening, beginCommandRound, noteCommandAttack, readCommandRounds, styleActive, COMMAND_KNOBS, COMMAND_STYLES, COORDINATED_CONTROLS, DEFAULT_COMMAND, type CommandRound } from '../command-v2.js';
+import { normalizeCommanderProfiles, type CommanderProfiles } from '../commander-profile.js';
+import { commandProfile, commandQuality, commandScores, commandOpening, beginCommandRound, noteCommandAttack, readCommandRounds, styleActive, COMMAND_STYLES, COORDINATED_CONTROLS, DEFAULT_COMMAND, type CommandRound } from '../command-v2.js';
 import { massCommandFeatures } from './command-features.js';
 import { validateGear, quickItemAction, itemUseAbility, itemEmergency, ITEM_EMERGENCY_DISCOUNT } from '../items.js';
-import { prepareItemModel, validateItemModel, itemsV15, chargeCapable, mobileUnit } from '../item-model.js';
+import { prepareItemModel, validateItemModel, itemsV15, chargeCapable } from '../item-model.js';
 import { prepareTraitLevelModel, validateTraitLevelModel } from '../trait-level-model.js';
 import { areaTargets, canAnchorArea, zoneTarget, placeZone, settleZones, validateAreas, ZONE_NAMES, zoneEndText, type BattleZone } from '../area-effects.js';
-import { tbWeaponShortName } from '../weapon-name.js';
 import { casualtyXp, initialXpStrength } from '../casualty-xp.js';
 import { roundDamage } from '../probability.js';
 import { prepareCombatModel, healingYield } from '../combat-model.js';
@@ -32,7 +30,7 @@ import { prepareTraitModel, validateTraitModel, validateEntrenchment } from '../
 import { prepareSkillModel, validateSkillModel } from '../skill-model.js';
 import { entrench, entrenched } from '../entrenchment.js';
 import { upgradeCombatSkills } from '../skill-upgrade.js';
-import { moveEffects, movementOnlySkill, hasSkillMovement, moveBlockReason, effectiveMoveReach, massMoveReach, type MoveMode } from '../skill-movement.js';
+import { moveEffects, movementOnlySkill, moveBlockReason, effectiveMoveReach, massMoveReach, type MoveMode } from '../skill-movement.js';
 import { normalizeTactic, type TacticalPreference } from '../tactical-preference.js';
 import { calibrateAutocannon, calibrateWeaponHands } from '../gen/equipment.js';
 import { rangedScreen, rangedScreenReason } from '../guard-screen.js';
@@ -44,7 +42,7 @@ import { BattleFeedback, type FeedbackUnit } from '../battle-feedback.js';
 import { restoreMassReport, type MassRoundReport, type MassPhase } from './feedback.js';
 import { chargedAction, skillAttack } from '../skill-attack.js';
 import { prepareCondition, applySkillCondition, dispelCandidates, applyDispel, pushPreview, pushStrength, skillEffectLines, areaSkillEffectLines, skillEffectValue, summonValue, conditionChance } from '../skill-effects.js';
-import { applyWeaponConditions, poisonDamage, poisonFactor, conditionDamage, conditionDamageSources } from '../afflictions.js';
+import { applyWeaponConditions, poisonFactor, conditionDamage, conditionDamageSources } from '../afflictions.js';
 import { isRangedWeapon, meleeWeapon, weaponReloadKey, weaponReloadTurns, validateMount, mountedShooting, mobileRangedWeapon, vehicleShooting } from '../loadout.js';
 import { meleeReach, formationWeaponRange } from '../melee.js';
 import { MAX_RALLY_ATTEMPTS, moraleProfile, moraleAttackMods, decideMorale, changeMorale, validateMoraleState, moraleRisk, moraleChangePreview, reconcileDamageMorale, recoverEntryMorale } from '../morale.js';
@@ -67,16 +65,16 @@ import { deployVanguardFormation, validateVanguardOrigin, needsFormationHost } f
 import type { Ability, BattleLogEntry, Combatant, RulePack, Side, Trait } from '../types.js';
 import type { ConditionDef } from '../types.js';
 import type { Rng } from '../rng.js';
-import { SeededRng, liveRng, randomSeed } from '../rng.js';
+import { SeededRng, restoreBattleRng, randomSeed } from '../rng.js';
 import { rollDice } from '../dice.js';
 import { isAirborne, sameLayer, hasFlightAbility, flightCapabilityReason, flightMaintenanceReason, aerialTargetReason, rangedTargetDistance, fallDamage, validateFlightState } from '../aerial.js';
 import { sharedParticipants, engagementWidth } from '../exposure.js';
-import { resolveAttack, isRangedCapable, recordAppliedDamage, applyResolutionDamage, beginPreviewScope, endPreviewScope, previewScopeEpoch } from '../damage.js';
+import { resolveAttack, recordAppliedDamage, applyResolutionDamage, beginPreviewScope, endPreviewScope, previewScopeEpoch } from '../damage.js';
 import { grantBarrier, validateBarrier, barrierSourceKey } from '../barrier.js';
 import { expireRoundEffects } from '../effect-expiry.js';
 import { ConditionRegistry } from '../conditions.js';
-import { MASS_TW, counterMod, rulesById } from '../rules.js';
-import { traitRuntimeMods, getTrait, fieldModsFor, collectMods, resolveStack } from '../bonus.js';
+import { MASS_RULES, counterMod, requireCurrentBattle } from '../rules.js';
+import { getTrait, fieldModsFor, collectMods, resolveStack } from '../bonus.js';
 import { situationalTraitMods } from '../situational-traits.js';
 import { activeTraitIds, activeConditionIds, traitSourceActive } from '../trait-sources.js';
 import { movementPoints, movementFraction, bracePose, formationMarchSteps, settleFatigue, fatigueAfter } from '../tactics.js';
@@ -121,7 +119,7 @@ export interface Order {
 }
 
 export interface MassBattleOpts {
-  /** Opt-in new preparation capacity; absence preserves legacy 3-slot/attached-hero rules. */
+  /** 编队部署容量。 */
   formationSlots?: number;
   nonLethal?: boolean;
   combatants: Combatant[];
@@ -143,14 +141,7 @@ export interface MassBattleOpts {
   summonUnit?: (templateId: string, side: Side, seed?: string) => Combatant | null;
 }
 
-const ZONE_ADJACENCY_DEFAULT: Record<string, string[]> = {
-  左翼: ['中军'],
-  中军: ['左翼', '右翼'],
-  右翼: ['中军'],
-};
-
 /** 疲劳等级 → 状态条件 id */
-const FATIGUE_COND = ['', 'fat-1', 'fat-2', 'fat-3', 'fat-4'];
 
 export class MassBattle {
   readonly formationSlots?: number;
@@ -233,6 +224,7 @@ export class MassBattle {
   private started = false;
 
   constructor(opts: MassBattleOpts) {
+    if (opts.rules && opts.rules.id !== MASS_RULES.id) throw Error('不支持的战斗规则');
     this.nonLethalRule = opts.nonLethal === true;
     if (opts.formationSlots !== undefined && (!Number.isInteger(opts.formationSlots) || opts.formationSlots < 3 || opts.formationSlots > 7)) throw Error('会战阵位容量损坏');
     this.formationSlots = opts.formationSlots;
@@ -248,30 +240,29 @@ export class MassBattle {
     for (const unit of this.combatants) unit.nonLethal = this.nonLethal;
     for (const unit of this.combatants) { calibrateAutocannon(unit.weapon); calibrateAutocannon(unit.sidearm); calibrateWeaponHands(unit.weapon); calibrateWeaponHands(unit.sidearm); }
     for (const unit of this.combatants) { validateConcealment(unit.tacticalRevealed); validateVanguardOrigin(unit.vanguardOrigin, unit.side); }
-    this.rules = opts.rules ?? MASS_TW;
+    this.rules = MASS_RULES;
     for (const unit of this.combatants) { validateSkillModel(unit.skillModel); prepareSkillModel(unit, this.rules); }
-    if(this.rules.combatModel)for(const unit of this.combatants){prepareCombatModel(unit,this.rules);upgradeCombatSkills(unit);}
+    for(const unit of this.combatants){prepareCombatModel(unit,this.rules);upgradeCombatSkills(unit);}
     for (const unit of this.combatants) { prepareResourceModel(unit, this.rules); prepareArmsModel(unit, this.rules); prepareTraitModel(unit, this.rules); validateTraitModel(unit.traitModel); validateEntrenchment(unit.entrenchedAt); validateItemModel(unit.itemModel); prepareItemModel(unit, this.rules); validateTraitLevelModel(unit.traitLevelModel); prepareTraitLevelModel(unit, this.rules); prepareRevivalBattle(unit); }
     for (const u of this.combatants) { validateFlightState(u.airborne); validateFormationPosition(u.formationPosition); validateBattleControlState(u); validateWounded(u); validateArmsState(u); validateBarrier(u.barrier); validateAreas(u); validateGear(u); validateMount(u); validateMoraleState(u.moraleState); }
     for (const unit of this.combatants) reconcileDamageMorale(unit);
-    if (this.rules.resolutionVersion !== 'v2' && this.combatants.some((u) => u.airborne || u.formationPosition !== undefined
-      && (this.formationSlots === undefined || formationNode(u).side !== u.side))) throw new Error('此战场不支持空域或跨阵营位置；仅支持己方地面阵位');
+
     this.seed = opts.seed ?? randomSeed();
-    this.rng = opts.rng ?? (opts.seed || this.rules.resolutionVersion === 'v2' ? new SeededRng(this.seed) : liveRng());
+    this.rng = opts.rng ?? (new SeededRng(this.seed));
     this.conditions = new ConditionRegistry([
       ...FATIGUE_TIER_DEFS,
       ...(opts.extraConditions ?? []),
     ]);
-    this.fieldTags = this.rules.resolutionVersion === 'v2' ? environmentTags(opts.field?.tags) : opts.field?.tags ?? [];
+    this.fieldTags = environmentTags(opts.field?.tags);
     for (const u of this.combatants) if (u.airborne && flightMaintenanceReason(u, this.conditions, this)) throw new Error('空中存档记录缺少可维持的飞行能力');
-    this.traitRegistry = opts.traitRegistry ?? (this.rules.resolutionVersion === 'v2' ? defaultTraitRegistry() : new Map());
+    this.traitRegistry = opts.traitRegistry ?? (defaultTraitRegistry());
     this.zones = opts.zones;
     this.commanderId = opts.commanderId;
     this.summonUnit = opts.summonUnit;
   }
 
   private environmentContext<T extends Omit<AttackOpts, 'rng'>>(opts: T, world = this.combatants): T {
-    if (this.rules.resolutionVersion !== 'v2') return opts;
+
     const terrain = macroTerrain(this.fieldTags);
     const units = world.map((u) => u.id === opts.attacker.id ? opts.attacker : u.id === opts.defender.id ? opts.defender : u), context = this.observationContext(units);
     const situational = situationalTraitMods(context, opts.attacker, opts.defender, { ambush: (opts as { ambush?: boolean }).ambush ?? concealedUnit(context, opts.attacker),
@@ -282,11 +273,11 @@ export class MassBattle {
   }
   private resolveAttackWithEnvironment(opts: AttackOpts) {
     // 偷袭看出手前是否仍在潜伏，出手即暴露。
-    const ambush = this.rules.resolutionVersion === 'v2' && concealedUnit(this.observationContext(), this.byId(opts.attacker.id));
-    if (this.rules.resolutionVersion === 'v2' && !(isArmsV2(this.rules.armsModel) && ambush && (opts.weaponOverride ?? opts.attacker.weapon)?.recipe?.mechanism === 'crossbow')) revealUnit(this.observationContext(), this.byId(opts.attacker.id));
+    const ambush = concealedUnit(this.observationContext(), this.byId(opts.attacker.id));
+    if (!(ambush && (opts.weaponOverride ?? opts.attacker.weapon)?.recipe?.mechanism === 'crossbow')) revealUnit(this.observationContext(), this.byId(opts.attacker.id));
     const result = resolveAttack(this.environmentContext({ ...opts, ambush } as AttackOpts));
     if (!opts.abilityDamage || opts.abilityDamage.weaponBased) noteArmsFire(this.byId(opts.attacker.id), opts.weaponOverride ?? opts.attacker.weapon);
-    if (this.rules.resolutionVersion === 'v2' && result.finalDamage > 0) revealUnit(this.observationContext(), this.byId(opts.defender.id));
+    if ((result.finalDamage > 0)) revealUnit(this.observationContext(), this.byId(opts.defender.id));
     return result;
   }
   private previewAttackWithEnvironment(opts: Parameters<typeof previewAttack>[0], world = this.visibleCombatants(opts.attacker.side)) { return previewAttack(this.environmentContext(opts, world)); }
@@ -295,13 +286,11 @@ export class MassBattle {
     const units = structuredClone(this.combatants);
     for (const unit of units) {
       const node = formationNode(unit); if (node.side !== unit.side) throw new Error('开战部署不能位于敌方阵位');
-      if (this.rules.resolutionVersion === 'v2') {
-        if (unit.airborne === undefined && !flightCapabilityReason(unit, this.conditions, this)) unit.airborne = true;
-        if (hasFlightAbility(unit, this) && unit.formationPosition === undefined) unit.formationPosition = node.id;
-      }
+      if (unit.airborne === undefined && !flightCapabilityReason(unit, this.conditions, this)) unit.airborne = true;
+      if (hasFlightAbility(unit, this) && unit.formationPosition === undefined) unit.formationPosition = node.id;
     }
     const attached = new Map<string, string>();
-    for (const hero of units.filter(u => this.rules.resolutionVersion === 'v2' && needsFormationHost(u, this)).sort((a, b) => a.id.localeCompare(b.id))) {
+    for (const hero of units.filter(u => needsFormationHost(u, this)).sort((a, b) => a.id.localeCompare(b.id))) {
       const hosts = units.filter((u) => u.side === hero.side && u.scale !== 'hero' && u.status === 'ready' && !attached.has(u.id) && (!isAirborne(u) || (u.body ?? 'human') !== 'human'));
       const host = hosts.sort((a, b) => formationDistance(hero, a) - formationDistance(hero, b) || a.id.localeCompare(b.id))[0];
       if (!host) {
@@ -313,7 +302,7 @@ export class MassBattle {
     for (const node of FORMATION_NODES) for (const air of [false, true]) {
       if (units.filter((u) => u.status === 'ready' && ![...attached.values()].includes(u.id) && isAirborne(u) === air && formationNode(u).id === node.id).length > (this.formationSlots ?? 3)) throw new Error(`宏观阵位每层容量为${this.formationSlots ?? 3}支单位，请调整战前部署`);
     }
-    const vanguard = this.rules.resolutionVersion === 'v2' ? deployVanguardFormation(units, attached, this.formationSlots ?? 3) : [];
+    const vanguard = deployVanguardFormation(units, attached, this.formationSlots ?? 3);
     this.attached = attached;
     for (const unit of this.combatants) { const placed = units.find((u) => u.id === unit.id)!; unit.tags = placed.tags; if (placed.airborne !== undefined) unit.airborne = placed.airborne; if (placed.formationPosition !== undefined) unit.formationPosition = placed.formationPosition; if (placed.vanguardOrigin) unit.vanguardOrigin = placed.vanguardOrigin; }
     for (const move of vanguard) this.recordEvent({ round: 1, kind: 'move', participants: [move.id], text: this.byId(move.id).name + (move.from.id === move.to.id ? ' 先锋部署：保持阵位' : ` 先锋部署：前出至${move.to.wing}${{ front: '前线', rear: '支援', reserve: '预备' }[move.to.rank]}`) });
@@ -457,7 +446,7 @@ export class MassBattle {
     } while (cancelled);
   }
   private denialSources(actor: Combatant, destination: FormationNode, units = this.visibleCombatants(actor.side), spent = new Set<string>()): Combatant[] {
-    if (!isArmsV2(this.rules.armsModel) || isAirborne(actor)) return [];
+    if (isAirborne(actor)) return [];
     const arrival={...actor,formationPosition:destination.id};
     return units.filter(holder => combatHostile(holder,actor,this.combatants) && denialReady(holder,this.conditionMap()) && !spent.has(holder.id)
       && holder.denialTriggered?.round !== this.round && sameLayer(holder,arrival) && formationDistance(holder,actor)>2 && formationDistance(holder,arrival)<=2
@@ -495,7 +484,7 @@ export class MassBattle {
   private executeManeuvers(orders: Order[], exertion: Map<string, number>, reactions: Set<string>): void {
     const units = structuredClone(this.combatants), plans = new Map<string, { node: typeof FORMATION_NODES[number]; airborne: boolean }>();
     for (const order of orders) {
-      if (this.v2OrderReason(order, units)) continue;
+      if (this.orderReason(order, units)) continue;
       const actor = this.byId(order.unitId), node = formationNode(actor);
       if (order.type === 'retreat') { actor.status = 'fled'; this.orderReceipt(order, '机动', 'executed'); continue; }
       if (order.type === 'takeoff' || order.type === 'land') plans.set(actor.id, { node, airborne: order.type === 'takeoff' });
@@ -519,7 +508,7 @@ export class MassBattle {
       const beforeNode = formationNode(actor);
       const changedLayer = isAirborne(actor) !== plan.airborne;
       if (changedLayer || actor.formationPosition !== undefined) { actor.formationPosition ??= formationNode(actor).id; actor.airborne = plan.airborne; }
-      if (['traits-levels-v2','traits-items-v1','traits-items-v2'].includes(this.rules.traitLevelModel ?? '')) actor.movedDuringActivation = true; setFormation(actor, plan.node); this.syncPassenger(actor); exertion.set(id, formationMarchCost(actor, this.fieldTags));
+      actor.movedDuringActivation = true; setFormation(actor, plan.node); this.syncPassenger(actor); exertion.set(id, formationMarchCost(actor, this.fieldTags));
       const intent = orders.find((o) => o.unitId === id); if(!changedLayer && intent?.type==='rank-forward')this.resolveDenials(actor,beforeNode,reactions,false); if (intent) this.orderReceipt(intent, '机动', 'executed');
       this.recordEvent({ round: this.round, kind: 'move', participants: [id], text: `${actor.name} ${changedLayer ? plan.airborne ? '起飞' : '降落' : '机动'}至${plan.node.side === 'ally' ? '我方' : '敌方'}${plan.node.wing}${{ front: '前线', rear: '支援', reserve: '预备' }[plan.node.rank]}${plan.airborne ? '空域' : '地面'}` });
     }
@@ -577,7 +566,7 @@ export class MassBattle {
     const actor = this.combatants.find((u) => u.id === order.unitId);
     return actor ? this.visibleCombatants(actor.side) : [];
   }
-  private v2OrderReason(order: Order, units = this.combatants): string | undefined {
+  private orderReason(order: Order, units = this.combatants): string | undefined {
     const u = units.find((c) => c.id === order.unitId);
     if (!u || u.status !== 'ready') return '单位不存在或无法行动';
     const source = units.find(c => c.id === (order.abilityActorId ?? u.id)) ?? u;
@@ -587,8 +576,8 @@ export class MassBattle {
       const reason = controlActionReason(source, controlTarget, this.combatants, ['ability','charge','suppress'].includes(order.type) ? 'skill' : 'weapon', ability?.target === 'ally' || ability?.target === 'self', ability && controlTarget && (ability.area || ability.shape === 'burst' || ability.effects.some(e => e.op === 'damage' && e.shape === 'burst')) ? this.supportTargets(source, ability, controlTarget, units).map(t => t.id) : undefined); if (reason) return reason;
       if (controlTarget && ['blinded','charmed','confused'].some(id => controlCondition(source, id)) && !canSpot(this.observationContext(units), source, controlTarget)) return '必须以自身感知直接观测目标';
       if (ability?.effects.some(e => e.op === 'condition' && e.conditionId === 'charmed')) {
-        if (isArmsV2(this.rules.armsModel) && controlTarget && this.isAttached(controlTarget.id)) return '随队人物受编队掩护，不能单独魅惑';
-        if (!isArmsV2(this.rules.armsModel) && (controlTarget?.scale !== 'hero' || this.isAttached(controlTarget.id))) return '魅惑首版仅支持未随队独立个体';
+        if (controlTarget && this.isAttached(controlTarget.id)) return '随队人物受编队掩护，不能单独魅惑';
+
       }
     }
     if (u.conditions.some((c) => this.conditions.get(c.id)?.skipTurn)) return '状态令本轮无法行动';
@@ -602,7 +591,7 @@ export class MassBattle {
       const actor = originalActor && this.effectiveUnit(originalActor, units);
       if (!actor || actor.status !== 'ready' || actor.id !== u.id && this.attached.get(u.id) !== actor.id) return '技能来源不属于此编队';
       // R25 被魅惑的宿主编队不能动用未受魅惑的随队人物。
-      if (actor.id !== u.id && isArmsV2(this.rules.armsModel) && controlPolicy(u) === 'charmed') return '随队人物未受魅惑，不替施术者行动';
+      if ((actor.id !== u.id) && controlPolicy(u) === 'charmed') return '随队人物未受魅惑，不替施术者行动';
       let ability = actor.abilities.find((a) => a.id === order.abilityId);
       if (!ability) return '技能不存在';
       if (order.haste && !quickItemAction(actor, ability)) return ability.itemSourceId ? '加速任务只能使用喝、敷类道具' : '加速任务不能使用技能';
@@ -658,7 +647,7 @@ export class MassBattle {
       if (order.type === 'charge' && activeConditionIds(u).some((id) => id === 'slowed' || this.conditions.get(id)?.preventMove)) return '减速或定身状态不能完成冲锋';
       if (order.type === 'charge' && formationDistance(u, target) < 2) return '已经接敌，没有冲锋助跑距离';
       if (order.type === 'charge' && !this.chargeDestination(u, target, this.visibleCombatants(u.side, units))) return '冲锋需要一格合法接近路线和相邻落点';
-      if (formationDistance(u, target) > (order.type === 'charge' ? 2 : this.rules.combatModel === MEMBER_HEALTH_MODEL ? meleeReach(meleeWeapon(u)) : 1)) return '目标不在阵位可及范围';
+      if (formationDistance(u, target) > (order.type === 'charge' ? 2 : meleeReach(meleeWeapon(u)))) return '目标不在阵位可及范围';
       return undefined;
     }
     return '不支持的任务';
@@ -670,7 +659,7 @@ export class MassBattle {
     if (reason) return reason;
     if (ability.weaponUse && target) {
       const weapon = skillWeapon(actor, ability, formationDistance(actor, target));
-      if (this.rules.combatModel === MEMBER_HEALTH_MODEL && weapon && !isRangedWeapon(weapon) && formationScreened(actor, target, units)) return '目标受到前线掩护';
+      if (weapon && !isRangedWeapon(weapon) && formationScreened(actor, target, units)) return '目标受到前线掩护';
       if (weapon && isRangedWeapon(weapon)) {
         if ((this.reloadCd.get(weaponReloadKey(actor, weapon)) ?? 0) > 0) return '实际武器仍在装填';
         const shot = formationShotReason({ ...actor, weapon }, target, this.visibleCombatants(actor.side, units)); if (shot) return shot;
@@ -735,15 +724,14 @@ export class MassBattle {
   abilityOrderReason(unitId: string, abilityId: string, targetId?: string): string | undefined {
     const host = [...this.attached].find(([, hero]) => hero === unitId)?.[0] ?? unitId;
     const order: Order = { unitId: host, type: 'ability', abilityActorId: unitId, abilityId, targetId };
-    return this.orders.has(host) ? '所属编队已有主任务，请先撤回' : this.v2OrderReason(order, this.planningUnits(order));
+    return this.orders.has(host) ? '所属编队已有主任务，请先撤回' : this.orderReason(order, this.planningUnits(order));
   }
   private recordEvent(entry: BattleLogEntry): void {
     reconcileBattleControls(this.combatants);
-    if (isCommandV2(this.rules)) noteCommandAttack(this.commandRounds, entry, this.combatants);
+    noteCommandAttack(this.commandRounds, entry, this.combatants);
     for(const result of entry.resolutions?.length?entry.resolutions:[entry.resolution]) if(result&&result.hpAfter<=0) result.defenderStatus=this.nonLethal?'dying':'dead';
     entry.locations ??= Object.fromEntries((entry.participants ?? []).flatMap(id => { const u = this.combatants.find(c => c.id === id); return u ? [[id, FORMATION_NODES.findIndex(n => n.id === formationNode(this.effectiveUnit(u)).id)]] : []; }));
-    if (this.rules.resolutionVersion !== 'v2') this.log.push(entry);
-    else {
+    {
       const context = this.observationContext(), views = sideViews(context);
       this.log.push(observeEvent(context, entry, views));
       noteSightings(this.intel, this.combatants, views, entry.round, (u) => ({ node: formationNode(this.effectiveUnit(u)).id, ...(isAirborne(u) ? { layer: 'air' as const } : {}) }));
@@ -791,16 +779,16 @@ export class MassBattle {
     if (receipt) { receipt.phase = phase; receipt.status = status; receipt.reason = reason; }
   }
   roundReport(): MassRoundReport | undefined { return this.lastReport ? structuredClone(this.lastReport) : undefined; }
-  visibleLog(side: Side): BattleLogEntry[] { return this.rules.resolutionVersion === 'v2' ? observedLog(this.log, side) : this.log; }
+  visibleLog(side: Side): BattleLogEntry[] { return observedLog(this.log, side); }
   observationContext(units = this.combatants): ObservationContext { return { units, mode: 'mass', fieldTags: this.fieldTags, conditions: this.conditions, attached: this.attached, formationSlots: this.formationSlots, rules: this.rules, traitRegistry: this.traitRegistry, reload: this.reloadCd }; }
   visibleCombatants(side: Side, units = this.combatants): Combatant[] {
-    return this.rules.resolutionVersion === 'v2' ? observedUnits(this.observationContext(units), side) : units;
+    return observedUnits(this.observationContext(units), side);
   }
   private skillAttackOptions(units: Combatant[], actor: Combatant, target: Combatant, ability: Ability, effect: Parameters<typeof skillAttack>[4], charge = false) {
     const base = skillAttack(this.observationContext(units), actor, target, ability, effect, this.rules);
     if (!ability.weaponUse || !base.weaponOverride) return base;
     const close = pointBlankModifier(base.weaponOverride, !!base.ranged, sameLayer(actor, target) && formationDistance(actor, target) <= 1 ? 0 : formationDistance(actor, target), actor);
-    return { ...base, extraMods: [...this.stanceMods(actor, target, charge ? { charge } : {}), ...(close ? [{ source: 'stance' as const, name: '抵近射击', kind: 'atk' as const, type: 'flat' as const, value: close }] : [])], defenderMods: this.defModsFor(target), ...(charge ? { charge } : {}) };
+    return { ...base, extraMods: [...this.stanceMods(actor, target, charge ? { charge } : {}), ...(close ? [{ source: 'stance' as const, name: '抵近射击', kind: 'atk' as const, type: 'flat' as const, value: close }] : [])], defenderMods: [], ...(charge ? { charge } : {}) };
   }
   /** 与会战预览、确认框及执行共享实际目标集合，避免范围治疗按单一目标过少或过量扣费。 */
   itemUse(actor: Combatant, ability: Ability, target?: Combatant, units = this.combatants): ReturnType<typeof itemUseAbility> {
@@ -810,16 +798,16 @@ export class MassBattle {
   }
   private supportTargets(actor: Combatant, ability: Ability, primary: Combatant, units: Combatant[]): Combatant[] {
     const valid = (u: Combatant) => !this.isAttached(u.id)
-      && !abilityTargetReason({ space: 'mass', actor, ability, target: u, units, controlRecipient: true, areaRecipient: this.rules.areaTargetingModel === 'impact-v1' && !ability.weaponUse && ability.requires !== 'melee' && ability.requires !== 'shield', distance: formationDistance(actor, u) })
-      && (this.rules.skillTargetModel !== 'area-anchor-v1' || !ability.effects.every(e => e.op === 'push') || !pushPreview(this.observationContext(units), actor, u, ability.effects[0] as Extract<EffectOp, { op: 'push' }>).reason)
-      && (this.rules.combatModel !== MEMBER_HEALTH_MODEL || !ability.weaponUse || isRangedWeapon(skillWeapon(actor, ability)) || !formationScreened(actor, u, units))
+      && !abilityTargetReason({ space: 'mass', actor, ability, target: u, units, controlRecipient: true, areaRecipient: !ability.weaponUse && ability.requires !== 'melee' && ability.requires !== 'shield', distance: formationDistance(actor, u) })
+      && (!ability.effects.every(e => e.op === 'push') || !pushPreview(this.observationContext(units), actor, u, ability.effects[0] as Extract<EffectOp, { op: 'push' }>).reason)
+      && (!ability.weaponUse || isRangedWeapon(skillWeapon(actor, ability)) || !formationScreened(actor, u, units))
       && (!ability.weaponUse || !rangedScreen(actor, u, skillWeapon(actor, ability, formationDistance(actor, u)), units.filter(c => !this.isAttached(c.id)), { mode: 'mass' }, this.conditionMap()));
     if (ability.area) return areaTargets({ ...this.observationContext(units), units: this.visibleCombatants(actor.side, units) }, actor, primary, ability, valid);
     if (ability.shape !== 'burst' && !ability.effects.some((e) => e.op === 'damage' && e.shape === 'burst')) return [primary];
     const pivot = ability.recipe?.category === 'physical-area' && ability.damageBasis && !isRangedWeapon(skillWeapon(actor, ability)) ? actor : primary;
-    const selected = this.rules.skillTargetModel !== 'area-anchor-v1' || valid(primary) ? [primary] : [];
+    const selected = valid(primary) ? [primary] : [];
     return [...selected, ...this.visibleCombatants(actor.side, units).filter((u) => u.id !== primary.id && !combatHostile(u, primary, units)
-      && (u.status === 'ready' || this.rules.skillTargetModel === 'area-anchor-v1' && ability.target === 'ally' && u.status === 'dying' && ability.effects.some(e => e.op === 'heal'))
+      && (u.status === 'ready' || (ability.target === 'ally') && u.status === 'dying' && ability.effects.some(e => e.op === 'heal'))
       && formationDistance(pivot, u) <= 1 && valid(u))
       .sort((a, b) => a.id.localeCompare(b.id))].slice(0, 2);
   }
@@ -837,13 +825,13 @@ export class MassBattle {
     const weapon = usedWeapon ?? (ranged ? this.rangedWeaponFor(actor, target, units, withdrawal ? 'riding' : vehicleMove ? 'vehicle' : false) : meleeWeapon(actor));
     const close = pointBlankModifier(weapon, ranged, sameLayer(actor, target) && formationDistance(actor, target) <= 1 ? 0 : formationDistance(actor, target), actor);
     return { attacker: actor, defender: target, rules: this.rules, conditionDefs: this.conditionMap(), traitRegistry: this.traitRegistry,
-      weaponOverride: weapon, ranged, ...(['traits-levels-v2', 'traits-items-v1', 'traits-items-v2'].includes(this.rules.traitLevelModel ?? '') ? { moved: !!approach || !!vehicleMove || !!withdrawal || source.movedDuringActivation, chargeStraight: formationNode(source).x === formationNode(target).x } : {}), charge: order.type === 'charge', chargeDistance: order.type === 'charge' ? 2 : undefined,
+      weaponOverride: weapon, ranged, ...({ moved: !!approach || !!vehicleMove || !!withdrawal || source.movedDuringActivation, chargeStraight: formationNode(source).x === formationNode(target).x }), charge: order.type === 'charge', chargeDistance: order.type === 'charge' ? 2 : undefined,
       participants: sharedParticipants(actor, units.filter((u) => sameLayer(u, actor) && formationNode(u).id === formationNode(actor).id), engagementWidth(actor, target, ranged, undefined, this.fieldTags), target, ranged),
       extraMods: [...this.stanceMods(actor, target, { charge: order.type === 'charge' }), ...(close ? [{ source: 'stance' as const, name: '抵近射击', kind: 'atk' as const, type: 'flat' as const, value: close }] : [])],
-      defenderMods: this.defModsFor(target) };
+      defenderMods: [] };
   }
   orderPreview(order: Order): { distance?: number; rangeDistance?: number; effects?: string[]; fallChance?: number; areaTargets?: string[]; areaTargetIds?: string[]; areaPreviews?: import('../actions.js').ActionPreview['areaPreviews']; vehicleMove?: typeof FORMATION_NODES[number]; withdrawal?: typeof FORMATION_NODES[number]; weaponName?: string; approach?: typeof FORMATION_NODES[number]; moraleBefore?: number; moraleAfter?: number; breakChance?: number; rallyChance?: number; healing?: number; reason?: string; preview?: ReturnType<typeof previewAttack>; landing?: typeof FORMATION_NODES[number]; extraFatigue?: number; forcedLanding?: typeof FORMATION_NODES[number]; fallDamage?: number; forcedExit?: boolean; reactions?: string[]; layer?: 'air' | 'ground'; destination?: typeof FORMATION_NODES[number] } {
-    const known = this.planningUnits(order), reason = this.v2OrderReason(order, known);
+    const known = this.planningUnits(order), reason = this.orderReason(order, known);
     if (reason) return { reason };
     if (order.type === 'reload') return { effects: ['装填时间减少1轮'] };
     if (['shift-left', 'shift-right', 'rank-forward', 'rank-back'].includes(order.type)) {
@@ -927,10 +915,10 @@ export class MassBattle {
     if (!u || u.status !== 'ready' || this.isAttached(u.id) || u.bornRound === this.round || this.isOver()) return undefined;
     const side = u.side, planning = this.visibleCombatants(side).filter(t => !['charmed','confused'].includes(controlPolicy(u) ?? '') || t.id === u.id || canSpot(this.observationContext(),u,t));
     // V19 §1、§2：按当前作战阵营取指挥档案；来袭估值系数乘在拒止与离场反应估值上（常规为 1）。
-    const commandV2 = isCommandV2(this.rules), profile = commandV2 ? commandProfile(this.commanderProfiles, u, this.combatants) : this.commanderProfiles[side === 'ally' ? 'ally' : 'enemy'];
-    const quality = commandV2 ? commandQuality(profile!.ability) : undefined, threat = quality?.incoming ?? 1;
+    const profile = commandProfile(this.commanderProfiles, u, this.combatants);
+    const quality = commandQuality(profile.ability), threat = quality.incoming;
     const remembered = this.previousOrders.get(u.id);
-    if (allowAbilities && remembered && !remembered.automatic && !this.v2OrderReason(remembered, planning)) {
+    if (allowAbilities && remembered && !remembered.automatic && !this.orderReason(remembered, planning)) {
       this.aiTrace?.(structuredClone({ stage: 'remembered', mode: 'mass', unitId, round: this.round, order: remembered }));
       return { ...remembered };
     }
@@ -957,7 +945,7 @@ export class MassBattle {
     const foes = planning.filter((t) => combatHostile(u,t,planning) && ['ready', 'routing'].includes(t.status) && !this.isAttached(t.id));
     const committed = new Map<string, { expectedDamage: number; variance?: number }[]>();
     for (const order of hasteOnly ? [] : this.orders.values()) {
-      if (order.unitId === unitId || !['attack', 'volley', 'charge'].includes(order.type) || this.byId(order.unitId).side !== side || this.v2OrderReason(order, planning)) continue;
+      if (order.unitId === unitId || !['attack', 'volley', 'charge'].includes(order.type) || this.byId(order.unitId).side !== side || this.orderReason(order, planning)) continue;
       const preview = this.orderPreview(order).preview;
       if (preview) committed.set(order.targetId!, [...(committed.get(order.targetId!) ?? []), preview]);
     }
@@ -1002,12 +990,12 @@ export class MassBattle {
         this.aiTrace?.(structuredClone({ stage: 'attack-value', mode: 'mass', unitId, round: this.round, order, score, expectedDamage: result.preview.expectedDamage, conditionValue: result.preview.conditionValue ?? 0, targetHealth: memberHealth(target), vehicleMove: result.vehicleMove }));
         return [{ order, score, preview: result.preview }];
       });
-    if (u.shield && !this.v2OrderReason({ unitId, type: 'brace' }, planning)) {
+    if (u.shield && !this.orderReason({ unitId, type: 'brace' }, planning)) {
       const guard = { ...u, tacticalPose: bracePose(u, this.braceThreat(u, planning), 'mass') };
       const before = planning.map(other => {
         if (other.id === u.id) return { ...u, tacticalPose: undefined };
         const assigned = !hasteOnly && other.side === side ? this.orders.get(other.id) : undefined;
-        if (!assigned || this.v2OrderReason(assigned, planning)) return other;
+        if (!assigned || this.orderReason(assigned, planning)) return other;
         return { ...other, tacticalPose: assigned.type === 'brace' ? bracePose(other, this.braceThreat(other, planning), 'mass') : undefined };
       });
       const after = before.map(other => other.id === u.id ? guard : other);
@@ -1021,7 +1009,7 @@ export class MassBattle {
           if (!supportingAttacks.has(ally.id)) {
             const value = Math.max(0, ...foes.flatMap(target => (['attack', 'volley'] as const).map(type => {
               const order: Order = { unitId: ally.id, type, targetId: target.id };
-              return this.v2OrderReason(order, before) ? 0 : Math.min(memberHealth(target), this.previewAttackWithEnvironment(this.orderAttackOptions(order, before), before).expectedDamage);
+              return this.orderReason(order, before) ? 0 : Math.min(memberHealth(target), this.previewAttackWithEnvironment(this.orderAttackOptions(order, before), before).expectedDamage);
             })));
             supportingAttacks.set(ally.id, value);
           }
@@ -1041,7 +1029,7 @@ export class MassBattle {
     for (const assigned of hasteOnly ? [] : this.orders.values()) {
       if (assigned.unitId === unitId || assigned.type !== 'ability') continue;
       const source = planning.find(other => other.id === (assigned.abilityActorId ?? assigned.unitId) && other.side === side);
-      if (!source || this.v2OrderReason(assigned, planning)) continue;
+      if (!source || this.orderReason(assigned, planning)) continue;
       const actor = this.effectiveUnit(source, planning), ability = actor.abilities.find(a => a.id === assigned.abilityId)!;
       const target = ability.target === 'self' ? actor : planning.find(other => other.id === assigned.targetId) ?? actor;
       for (const effect of healingEffectGroups(ability)) if (effect.op === 'trait' || effect.op === 'barrier' || effect.op === 'condition' && !effect.onHit && !effect.onDamage && effect.saveDC === undefined) {
@@ -1059,7 +1047,7 @@ export class MassBattle {
       }
     }
     const reloadHelps = [u.weapon, u.sidearm].some(w => { const left = this.reloadCd.get(weaponReloadKey(u, w)) ?? 0; return left > 1 || left === 1 && !hasteOnly && hasteMagnitude(u) > 0; });
-    if (reloadHelps && !this.v2OrderReason({ unitId, type: 'reload' }, planning)) candidates.push({ order: { unitId, type: 'reload' }, score: Math.max(1, ...candidates.map(c => c.score)) * 0.4 });
+    if (reloadHelps && !this.orderReason({ unitId, type: 'reload' }, planning)) candidates.push({ order: { unitId, type: 'reload' }, score: Math.max(1, ...candidates.map(c => c.score)) * 0.4 });
     const skillContext = this.observationContext(planning.map(u => reservedSupport.get(u.id) ?? u));
     const sources = allowAbilities || hasteOnly ? [u, ...planning.filter((hero) => hero.id === this.attached.get(u.id))].map((actor) => this.effectiveUnit(actor, planning)) : [];
     for (const actor of sources) for (const listedAbility of actor.abilities) {
@@ -1069,7 +1057,7 @@ export class MassBattle {
         && (['ready', 'routing'].includes(t.status) || t.status === 'dying' && ability.effects.some((e) => e.op === 'heal'))) : foes;
       for (const target of targets) {
         const order: Order = { unitId: u.id, type: 'ability', abilityActorId: actor.id, abilityId: listedAbility.id, targetId: target.id };
-        if (this.v2OrderReason(order, planning)) continue;
+        if (this.orderReason(order, planning)) continue;
         // V15 编队用道具按件数折算；与实际执行同一份派生行动。
         const itemUse = this.itemUse(actor, listedAbility, target, planning);
         if (itemUse.reason) continue;
@@ -1124,7 +1112,7 @@ export class MassBattle {
     }
     const known = planning, currentRisk = moraleRisk({ ...this.observationContext(planning), units: known }, u, this.rules.morale.breakAt, this.traitRegistry).breakChance;
     if (currentRisk > 0) for (const type of ['rank-back', 'shift-left', 'shift-right'] as const) {
-      const order: Order = { unitId: u.id, type }; if (this.v2OrderReason(order, planning)) continue;
+      const order: Order = { unitId: u.id, type }; if (this.orderReason(order, planning)) continue;
       const future = { ...u, formationPosition: this.maneuverDestination(order, planning).id };
       const after = moraleRisk({ ...this.observationContext(planning), units: known.map((x) => x.id === u.id ? future : x) }, future, this.rules.morale.breakAt, this.traitRegistry);
       candidates.push({ order, score: (currentRisk - after.breakChance) * 12 - 1 });
@@ -1140,7 +1128,7 @@ export class MassBattle {
         });
         return Math.max(0, ...focus.flatMap((target) => (['attack', 'volley'] as const).map((type) => {
           const order: Order = { unitId: u.id, type, targetId: target.id };
-          return this.v2OrderReason(order, world) ? 0 : Math.min(memberHealth(target),this.previewAttackWithEnvironment(this.orderAttackOptions(order, world), world).expectedDamage);
+          return this.orderReason(order, world) ? 0 : Math.min(memberHealth(target),this.previewAttackWithEnvironment(this.orderAttackOptions(order, world), world).expectedDamage);
         })));
     };
     if (fatiguePenalty(u) > 0 || u.resourceModel && !hasteOnly) {
@@ -1152,10 +1140,10 @@ export class MassBattle {
     if (hasFlightAbility(u, this) || isAirborne(u) || isRangedWeapon(u.weapon) || isRangedWeapon(u.sidearm)) {
       const pinnedRanged = isRangedWeapon(u.weapon) && foes.some(target => {
         const volley: Order = { unitId: u.id, type: 'volley', targetId: target.id };
-        return this.v2OrderReason(volley, planning)?.includes('牵制');
+        return this.orderReason(volley, planning)?.includes('牵制');
       });
       for (const type of ['rank-forward', 'rank-back', 'shift-left', 'shift-right'] as const) {
-        const order: Order = { unitId: u.id, type }; if (this.v2OrderReason(order, planning)) continue;
+        const order: Order = { unitId: u.id, type }; if (this.orderReason(order, planning)) continue;
         const destination = this.maneuverDestination(order, planning);
         const fire = futureValue({ ...u, formationPosition: destination.id, fatigue: fatigueAfter(u, 1) });
         // 被贴身压制的远程单位应优先脱离到后排重新建立射界；横移作为后排被堵时的次选。
@@ -1163,7 +1151,7 @@ export class MassBattle {
         candidates.push({ order, score: fire * 0.6 - 0.5 + disengage });
       }
       const transition: Order = { unitId: u.id, type: isAirborne(u) ? 'land' : 'takeoff' };
-      if (!this.v2OrderReason(transition, planning)) {
+      if (!this.orderReason(transition, planning)) {
         const future = { ...u, airborne: !isAirborne(u), formationPosition: formationNode(u).id, fatigue: fatigueAfter(u, 1) };
         let score = futureValue(future) * 0.6 - 0.5;
         if (transition.type === 'land' && formationNode(u).rank === 'front') score = Math.max(score, 2);
@@ -1179,7 +1167,7 @@ export class MassBattle {
       const ability = itemUse.ability;
       for (const node of FORMATION_NODES) {
         const order: Order = { unitId: u.id, type: 'ability', abilityActorId: actor.id, abilityId: ability.id, targetId: 'zone:' + node.id };
-        if (this.v2OrderReason(order, planning)) continue;
+        if (this.orderReason(order, planning)) continue;
         candidates.push({ order, score: futureValue({ ...u, formationPosition: node.id, fatigue: fatigueAfter(u, 1) }) * 0.6 - 0.5 - tacticalSkillCost(skillContext, actor, ability) });
       }
     }
@@ -1188,7 +1176,7 @@ export class MassBattle {
     if (tactic === 'aggressive') for (const candidate of candidates) if (['attack','volley','charge'].includes(candidate.order.type)) candidate.score += candidate.order.type === 'charge' ? 3 : 1.5;
     const eligible = tactic === 'defensive' ? candidates.filter(c => { const p = this.orderPreview(c.order); return !p.approach && !p.destination && !p.vehicleMove && !p.withdrawal && !['charge','rank-forward','rank-back','shift-left','shift-right','takeoff','land'].includes(c.order.type); }) : candidates;
     if (tactic === 'defensive' && !eligible.some(c => c.score > 0)) {
-      const order: Order = {unitId:u.id,type:this.v2OrderReason({unitId:u.id,type:'brace'},planning)?'hold':'brace',automatic:true};
+      const order: Order = {unitId:u.id,type:this.orderReason({unitId:u.id,type:'brace'},planning)?'hold':'brace',automatic:true};
       this.aiTrace?.(structuredClone({ stage: 'decision', mode: 'mass', unitId, side, round: this.round, tactic, candidates, eligible, legal: [], best: order, reason: 'defensive-no-positive' }));
       return order;
     }
@@ -1200,33 +1188,29 @@ export class MassBattle {
       defend: c.order.type === 'brace' || c.order.type === 'hold' || c.order.type === 'ability' && !!sources.find(a => a.id === (c.order.abilityActorId ?? c.order.unitId))?.abilities.find(a => a.id === c.order.abilityId)?.effects.some(e => e.op === 'barrier' || e.op === 'heal' || e.op === 'dispel' && e.polarity === 'negative' || e.op === 'condition' && ['blessed','encouraged'].includes(e.conditionId)),
     });
     const scoreTrace = this.aiTrace ? (event: object) => this.aiTrace!({ stage: 'scores', mode: 'mass', unitId, round: this.round, ...event }) : undefined;
-    let commandScoresList: number[];
-    if (!commandV2) commandScoresList = commanderScores(legal.map(choice), profile, `${this.seed}:${this.round}:${u.id}`, false, scoreTrace);
-    else {
-      // V19 §3：风格行为项；会战按 §3.3 换算距离。均衡的行为项全为 0，不计算特征。
-      const own = combatSide(u, this.combatants) === 'ally' ? 'ally' : 'enemy', style = COMMAND_STYLES[profile!.style];
-      const node = (c: Combatant) => formationNode(this.effectiveUnit(c)), exposures = new Map<string, number>();
-      const incomingAt = (at: FormationNode) => {
-        if (style.exposure !== 'mid' && style.exposure !== 'low') return 0;
-        if (!exposures.has(at.id)) {
-          const world = planning.map(c => c.id === u.id ? { ...u, formationPosition: at.id } : c);
-          exposures.set(at.id, threat * foes.reduce((sum, foe) => sum + Math.max(0, ...(['attack', 'volley'] as const).map(type => {
-            const attack: Order = { unitId: foe.id, type, targetId: u.id };
-            return this.v2OrderReason(attack, world) ? 0 : Math.min(memberHealth(u), this.previewAttackWithEnvironment(this.orderAttackOptions(attack, world), world).expectedDamage);
-          })), 0));
-        }
-        return exposures.get(at.id)!;
-      };
-      const features = styleActive(profile!.style) ? massCommandFeatures({ unit: u, node, foes, side: own, rounds: this.commandRounds, incomingAt, health: memberHealth(u),
-        friends: planning.filter(c => c.status === 'ready' && !this.isAttached(c.id) && combatSide(c, this.combatants) === own),
-        range: Math.max(formationWeaponRange(u.weapon), formationWeaponRange(u.sidearm), meleeReach(meleeWeapon(u))), reach: foe => meleeReach(meleeWeapon(foe)),
-        doomed: target => killProbability(committed.get(target.id) ?? [], memberHealth(target)) >= .95 }) : undefined;
-      commandScoresList = commandScores(legal.map(c => {
-        const option = choice(c), target = c.order.targetId ? foes.find(f => f.id === c.order.targetId) : undefined;
-        return { ...option, ...(features ? { features: features({ destination: destinationOf(c.order)?.node ?? node(u), attack: option.attack, ranged: option.ranged, stay: c.order.type === 'hold' || c.order.type === 'brace',
-          target, killChance: target && c.preview ? killProbability([c.preview], memberHealth(target)) : 0 }) } : {}) };
-      }), profile!, `${this.seed}:${this.round}:${u.id}`, scoreTrace);
-    }
+    // V19 §3：风格行为项；会战按 §3.3 换算距离。均衡的行为项全为 0，不计算特征。
+    const own = combatSide(u, this.combatants) === 'ally' ? 'ally' : 'enemy', style = COMMAND_STYLES[profile.style];
+    const node = (c: Combatant) => formationNode(this.effectiveUnit(c)), exposures = new Map<string, number>();
+    const incomingAt = (at: FormationNode) => {
+      if (style.exposure !== 'mid' && style.exposure !== 'low') return 0;
+      if (!exposures.has(at.id)) {
+        const world = planning.map(c => c.id === u.id ? { ...u, formationPosition: at.id } : c);
+        exposures.set(at.id, threat * foes.reduce((sum, foe) => sum + Math.max(0, ...(['attack', 'volley'] as const).map(type => {
+          const attack: Order = { unitId: foe.id, type, targetId: u.id };
+          return this.orderReason(attack, world) ? 0 : Math.min(memberHealth(u), this.previewAttackWithEnvironment(this.orderAttackOptions(attack, world), world).expectedDamage);
+        })), 0));
+      }
+      return exposures.get(at.id)!;
+    };
+    const features = styleActive(profile.style) ? massCommandFeatures({ unit: u, node, foes, side: own, rounds: this.commandRounds, incomingAt, health: memberHealth(u),
+      friends: planning.filter(c => c.status === 'ready' && !this.isAttached(c.id) && combatSide(c, this.combatants) === own),
+      range: Math.max(formationWeaponRange(u.weapon), formationWeaponRange(u.sidearm), meleeReach(meleeWeapon(u))), reach: foe => meleeReach(meleeWeapon(foe)),
+      doomed: target => killProbability(committed.get(target.id) ?? [], memberHealth(target)) >= .95 }) : undefined;
+    const commandScoresList = commandScores(legal.map(c => {
+      const option = choice(c), target = c.order.targetId ? foes.find(f => f.id === c.order.targetId) : undefined;
+      return { ...option, ...(features ? { features: features({ destination: destinationOf(c.order)?.node ?? node(u), attack: option.attack, ranged: option.ranged, stay: c.order.type === 'hold' || c.order.type === 'brace',
+        target, killChance: target && c.preview ? killProbability([c.preview], memberHealth(target)) : 0 }) } : {}) };
+    }), profile!, `${this.seed}:${this.round}:${u.id}`, scoreTrace);
     const ranked = new Map(legal.map((c, i) => [c, commandScoresList[i]!]));
     const best = legal.sort((a, b) => ranked.get(b)! - ranked.get(a)! || JSON.stringify(a.order).localeCompare(JSON.stringify(b.order)))[0];
     let order: Order = best?.order ?? { unitId: u.id, type: formationNode(u).rank !== 'front' ? 'rank-forward' : 'brace' };
@@ -1248,7 +1232,7 @@ export class MassBattle {
       const patrol = [...FORMATION_NODES].sort((a, b) => a.y - b.y || (a.y % 2 ? b.x - a.x : a.x - b.x));
       const destination = foes.length ? formationNode([...foes].sort((a, b) => formationDistance(u, a) - formationDistance(u, b))[0]!) : lead ?? patrol[(this.round - 1) % patrol.length]!;
       const moves = (['rank-forward', 'rank-back', 'shift-left', 'shift-right'] as const).map((type) => ({ unitId: u.id, type }))
-        .filter((o) => !this.v2OrderReason(o, planning) && canReserve(o)).sort((a, b) => formationNodeDistance(this.maneuverDestination(a, planning), destination) - formationNodeDistance(this.maneuverDestination(b, planning), destination));
+        .filter((o) => !this.orderReason(o, planning) && canReserve(o)).sort((a, b) => formationNodeDistance(this.maneuverDestination(a, planning), destination) - formationNodeDistance(this.maneuverDestination(b, planning), destination));
       if (isRangedWeapon(u.weapon) && (u.weapon?.range ?? 0) > 2 && foes.length) {
         // 装填或暂时无射界时仍保持射距，不能按近战巡逻逻辑主动挤向敌人。
         const desired = Math.min(u.weapon!.range ?? 3, 4);
@@ -1258,7 +1242,7 @@ export class MassBattle {
           return Math.abs(distance - desired) + Math.max(0, 2 - distance) * 2;
         };
         order = [{ unitId: u.id, type: 'hold' } as Order, ...moves].sort((a, b) => spacing(a) - spacing(b))[0]!;
-        if (order.type === 'hold' && !this.v2OrderReason({ unitId: u.id, type: 'brace' }, planning)) order.type = 'brace';
+        if (order.type === 'hold' && !this.orderReason({ unitId: u.id, type: 'brace' }, planning)) order.type = 'brace';
       } else if (foes.length && !isAirborne(u)) {
         const from = formationNode(u), to = destination;
         // 两军分别趋向相邻会合点，不能同时穿过对方旧前线再反向追逐。
@@ -1272,7 +1256,7 @@ export class MassBattle {
         order = formationNodeDistance(from, to) <= 1 || !approach ? { unitId: u.id, type: 'brace' } : approach;
       } else order = moves[0] ?? { unitId: u.id, type: 'hold' };
     }
-    const finalReason = this.v2OrderReason(order, planning) || (!canReserve(order) ? 'reservation-full' : undefined);
+    const finalReason = this.orderReason(order, planning) || (!canReserve(order) ? 'reservation-full' : undefined);
     this.aiTrace?.(structuredClone({ stage: 'decision', mode: 'mass', unitId, side, round: this.round, tactic, hasteOnly,
       known: planning.map(c => ({ id: c.id, side: c.side, hp: c.hp, status: c.status, formationPosition: c.formationPosition })),
       resources: u.resources, plannedFriendly: [...this.orders.values()].filter(o => this.byId(o.unitId).side === side),
@@ -1294,7 +1278,7 @@ export class MassBattle {
     const world = planning.map(c => c.id === target.id ? after : c);
     const follow = (ally: Combatant, units: Combatant[], victim: Combatant) => Math.max(0, ...(['attack', 'volley'] as const).map(type => {
       const order: Order = { unitId: ally.id, type, targetId: victim.id };
-      if (this.v2OrderReason(order, units)) return 0;
+      if (this.orderReason(order, units)) return 0;
       const preview = this.previewAttackWithEnvironment(this.orderAttackOptions(order, units), units);
       return Math.min(memberHealth(victim), preview.expectedDamage) + (preview.conditionValue ?? 0);
     }));
@@ -1338,8 +1322,8 @@ export class MassBattle {
           if (previews + 2 > budget) break;
           const moved: Order = { ...a, targetId: y.id, automatic: true };
           const relieved = (['volley', 'attack'] as const).map((type): Order => ({ unitId: host.id, type, targetId: a.targetId, automatic: true }))
-            .find(order => !this.v2OrderReason(order, this.planningUnits(order)));
-          if (!relieved || this.v2OrderReason(moved, this.planningUnits(moved))) continue;
+            .find(order => !this.orderReason(order, this.planningUnits(order)));
+          if (!relieved || this.orderReason(moved, this.planningUnits(moved))) continue;
           const orders = [...current.filter(o => o.unitId !== a.unitId && o.unitId !== host.id), moved, relieved], after = total(orders);
           if (after > before && (!best || after > best.after)) best = { after, orders: [moved, relieved] };
         }
@@ -1362,7 +1346,7 @@ export class MassBattle {
       .flatMap((lead) => { const node = FORMATION_NODES.find((n) => n.id === lead.id); return node && !posts.some((p) => formationNodeDistance(p, node) <= 1) ? [{ node, age: lead.age }] : []; })
       .sort((a, b) => a.age - b.age || formationNodeDistance(from, a.node) - formationNodeDistance(from, b.node) || a.node.id.localeCompare(b.node.id))[0]?.node;
   }
-  private autoV2Orders(side: 'ally' | 'enemy', reserved: readonly string[] = []): number {
+  private planOrders(side: 'ally' | 'enemy', reserved: readonly string[] = []): number {
     let count = 0;
     const protectedUnits = new Set(reserved);
     const key = () => JSON.stringify([...this.orders.values()].filter(order => this.byId(order.unitId).side === side).sort((a, b) => a.unitId.localeCompare(b.unitId)));
@@ -1386,25 +1370,25 @@ export class MassBattle {
       if (!issueFor(u.id)) failed.push(u.id);
     }
     for (const id of failed.slice(0, retryThrough)) issueFor(id);
-    if (isCommandV2(this.rules) && (this.commanderProfiles[side] ?? DEFAULT_COMMAND).ability === 'master') this.masterReassign(side);
+    if (((this.commanderProfiles[side] ?? DEFAULT_COMMAND).ability === 'master')) this.masterReassign(side);
     this.autoOrderFailures[side] = { round: this.round, key: key(), failed: units.filter(u => !this.orders.has(u.id) && !protectedUnits.has(u.id)).map(u => u.id) };
     return count;
   }
   get planningLocked(): boolean { return this.locked; }
   /** 整批验证后替换，失败时不撤销旧军令；用于明确确认的改令和草案提交。 */
   replaceOrders(orders: Order[], expectedRound = this.round): { ok: boolean; reason?: string } {
-    if (this.rules.resolutionVersion !== 'v2' || !this.started || this.isOver() || this.locked || expectedRound !== this.round)
+    if (!this.started || this.isOver() || this.locked || expectedRound !== this.round)
       return { ok: false, reason: '计划已锁定、会战结束或轮次已变化' };
     if (new Set(orders.map((o) => o.unitId)).size !== orders.length) return { ok: false, reason: '同一编队不能提交多个主任务' };
     for (const order of orders) {
       if (order.haste) return { ok: false, reason: '加速任务须单独指定' };
-      const reason = this.v2OrderReason(order, this.planningUnits(order));
+      const reason = this.orderReason(order, this.planningUnits(order));
       if (reason) return { ok: false, reason: (this.combatants.find((u) => u.id === order.unitId)?.name ?? '指定编队') + '：' + reason };
     }
     for (const order of orders) this.orders.set(order.unitId, { ...order });
     return { ok: true };
   }
-  private resolveV2Round(expectedRound: number): void {
+  private executeRound(expectedRound: number): void {
     if (!this.started || this.locked || this.isOver() || expectedRound !== this.round || this.resolvedRounds.has(expectedRound)) throw new Error('回合已结束、已执行或计划版本过期');
     reconcileBattleControls(this.combatants);
     for (const unit of this.combatants.filter(u => u.status === 'ready')) {
@@ -1412,11 +1396,11 @@ export class MassBattle {
       if (controlPolicy(unit) === 'confused') { const target = this.combatants.find(t => t.id === unit.controlActivation?.targetId); this.orders.set(unit.id, target && this.confusedOrder(unit, target) || { unitId: unit.id, type: 'hold', automatic: true }); }
       else if (controlPolicy(unit) === 'charmed') this.orders.set(unit.id, { ...(this.recommendedOrder(unit.id) ?? { unitId: unit.id, type: 'hold' }), automatic: true });
     }
-    this.autoV2Orders('enemy');
+    this.planOrders('enemy');
     // 缺少我方军令时保持原地；面板自动军令开关决定是否补齐进攻任务。
     for (const u of this.readyUnits('ally')) if (!this.isAttached(u.id) && !this.orders.has(u.id)) this.orders.set(u.id, { unitId: u.id, type: 'hold', automatic: true });
     // V19 §1：军令在执行前定好，本轮记录从执行开始；下一轮定军令时看到的是这一轮和上一轮。
-    if (isCommandV2(this.rules)) this.commandRounds = beginCommandRound(this.commandRounds, this.round, this.combatants, u => formationNode(this.effectiveUnit(u)).id);
+    this.commandRounds = beginCommandRound(this.commandRounds, this.round, this.combatants, u => formationNode(this.effectiveUnit(u)).id);
     const plans = [...this.orders.values()].sort((a, b) => a.unitId.localeCompare(b.unitId));
     this.pendingReport = { round: this.round, total: { round: this.round, changes: [] }, phases: [],
       orders: plans.filter((p) => this.byId(p.unitId).side === 'ally').map((order) => ({ order: { ...order }, phase: '计划锁定', status: 'locked' })),
@@ -1426,16 +1410,16 @@ export class MassBattle {
     const exertion = new Map<string, number>(), reactions = new Set<string>(); this.flightCauses.clear();
     for (const unit of this.combatants) {
       if (!this.hasteBraced.has(unit.id)) delete unit.tacticalPose;
-      if (plans.some((p) => p.unitId === unit.id && p.type === 'brace' && !this.v2OrderReason(p))) unit.tacticalPose = bracePose(unit, this.braceThreat(unit), 'mass');
+      if (plans.some((p) => p.unitId === unit.id && p.type === 'brace' && !this.orderReason(p))) unit.tacticalPose = bracePose(unit, this.braceThreat(unit), 'mass');
     }
     this.hasteBraced.clear();
-    for (const order of plans.filter((p) => ['hold', 'brace'].includes(p.type))) { const reason = this.v2OrderReason(order); this.orderReceipt(order, '计划锁定', reason ? 'blocked' : 'executed', reason); }
+    for (const order of plans.filter((p) => ['hold', 'brace'].includes(p.type))) { const reason = this.orderReason(order); this.orderReceipt(order, '计划锁定', reason ? 'blocked' : 'executed', reason); }
     this.finishPhase('计划锁定');
     const attacks = (phase: string, phaseUnits: Combatant[], orders: Order[]) => {
       const arrivals = new Map<string, { node: typeof FORMATION_NODES[number]; airborne: boolean }>();
       const requestedMoves = new Set<string>(), dives = new Set<string>(), charges = new Set<string>(), withdrawals = new Set<string>(), vehicleMoves = new Set<string>();
       for (const order of orders) {
-        if (this.v2OrderReason(order, phaseUnits)) continue;
+        if (this.orderReason(order, phaseUnits)) continue;
         const actor = phaseUnits.find((u) => u.id === order.unitId)!, target = phaseUnits.find((u) => u.id === order.targetId)!;
         const diving = order.type !== 'volley' && isAirborne(actor) && !isAirborne(target);
         const withdrawal = order.type === 'volley' ? this.mountedShotDestination(actor, target, phaseUnits) : undefined;
@@ -1454,7 +1438,7 @@ export class MassBattle {
       }
       this.pruneArrivals(arrivals);
       for (const [id, { node, airborne }] of arrivals) {
-        const actor = this.byId(id), beforeNode=formationNode(actor); if(charges.has(id))delete actor.chargeInterrupted; actor.formationPosition ??= formationNode(actor).id; actor.airborne = airborne; if(isArmsV2(this.rules.armsModel))actor.movedDuringActivation=true; setFormation(actor, node); this.syncPassenger(actor);
+        const actor = this.byId(id), beforeNode=formationNode(actor); if(charges.has(id))delete actor.chargeInterrupted; actor.formationPosition ??= formationNode(actor).id; actor.airborne = airborne; actor.movedDuringActivation=true; setFormation(actor, node); this.syncPassenger(actor);
         if(charges.has(id))this.resolveDenials(actor,beforeNode,reactions,true);
         exertion.set(id, (charges.has(id) ? 2 : 1) + Number(dives.has(id)));
         this.recordEvent({ round: this.round, kind: 'move', participants: [id], text: `${actor.name} ${charges.has(id) ? '冲锋接近' : withdrawals.has(id) ? '骑射后撤' : vehicleMoves.has(id) ? '行进射击' : '扑击降落'}至${node.side === 'ally' ? '我方' : '敌方'}${node.wing}${{ front: '前线', rear: '支援', reserve: '预备' }[node.rank]}${dives.has(id) ? '，降落额外疲劳1' : ''}` });
@@ -1466,7 +1450,7 @@ export class MassBattle {
         if (requestedMoves.has(order.unitId) && !arrivals.has(order.unitId)) continue;
         if (order.type === 'charge' && (!charges.has(order.unitId) || !arrivals.has(order.unitId))) continue;
         // 冲锋已支付真实接近；此处以最终近战范围复核，保留冲锋修正但不能再要求第二次助跑。
-        if (this.v2OrderReason(order.type === 'charge' ? { ...order, type: 'attack' } : order, phaseUnits)) continue;
+        if (this.orderReason(order.type === 'charge' ? { ...order, type: 'attack' } : order, phaseUnits)) continue;
         const actor = phaseUnits.find((u) => u.id === order.unitId)!;
         const target = phaseUnits.find((u) => u.id === order.targetId)!;
         if (order.type !== 'volley' && isAirborne(actor) && !isAirborne(target) && !dives.has(actor.id)) continue;
@@ -1484,7 +1468,7 @@ export class MassBattle {
       }
       for (const { actorId, targetId, result } of results) {
         const target = this.byId(targetId);
-        const loss=applyResolutionDamage(target,result);if(this.rules.combatModel)recordAppliedDamage(result,loss);result.text = formatResolution(result, target);
+        const loss=applyResolutionDamage(target,result);recordAppliedDamage(result,loss);result.text = formatResolution(result, target);
         this.recordAttack(this.byId(actorId), target, result, phase);
       }
     };
@@ -1495,7 +1479,7 @@ export class MassBattle {
       const pushed = new Map<string, { node: typeof FORMATION_NODES[number]; airborne: boolean; sourceId: string; force: number; itemLog?: ItemUseLog }>();
       const stagedBirths: Combatant[] = [];
       for (const order of supportPlans.filter((p) => p.type === 'ability')) {
-        const reason = this.v2OrderReason(order, support);
+        const reason = this.orderReason(order, support);
         if (reason) { this.orderReceipt(order, '支援', 'blocked', reason); this.recordEvent({ round: this.round, kind: 'ability', participants: [order.unitId], text: '支援未执行：' + reason }); continue; }
         let actor = this.effectiveUnit(support.find((u) => u.id === (order.abilityActorId ?? order.unitId))!, support);
         const listed = actor.abilities.find((a) => a.id === order.abilityId)!;
@@ -1516,7 +1500,7 @@ export class MassBattle {
             try { unit = conjureSkillUnit(effect.templateId, actor.side, id, 'mass', ability.bonuses, this.rules.damageModel, this.rules.numericModel) ?? this.summonUnit?.(effect.templateId, actor.side, id); } catch { invalid = true; break; }
             const node = FORMATION_NODES.find((node) => node.side === actor.side && node.wing === formationNode(actor).wing && node.rank === 'reserve')!;
             if (!unit || [...this.combatants, ...stagedBirths, ...born].filter((u) => !this.isAttached(u.id) && u.status === 'ready' && formationNode(u).id === node.id).length >= (this.formationSlots ?? 3)) { invalid = true; break; }
-            prepareSkillModel(unit, this.rules); prepareCombatModel(unit, this.rules, summonedMemberLife(unit)); if(this.rules.combatModel)upgradeCombatSkills(unit); prepareResourceModel(unit,this.rules); prepareArmsModel(unit,this.rules); prepareTraitModel(unit,this.rules); prepareItemModel(unit,this.rules); prepareTraitLevelModel(unit,this.rules); prepareRevivalBattle(unit,true); resetWornBarrier(unit); const entryBarrier = grantEntryWornBarrier(unit,this.rules); if(entryBarrier)this.recordEvent({round:this.round,kind:'condition',participants:[unit.id],text:entryBarrier}); beginLifestealRound(unit,this.round,true);
+            prepareSkillModel(unit, this.rules); prepareCombatModel(unit, this.rules, summonedMemberLife(unit)); upgradeCombatSkills(unit); prepareResourceModel(unit,this.rules); prepareArmsModel(unit,this.rules); prepareTraitModel(unit,this.rules); prepareItemModel(unit,this.rules); prepareTraitLevelModel(unit,this.rules); prepareRevivalBattle(unit,true); resetWornBarrier(unit); const entryBarrier = grantEntryWornBarrier(unit,this.rules); if(entryBarrier)this.recordEvent({round:this.round,kind:'condition',participants:[unit.id],text:entryBarrier}); beginLifestealRound(unit,this.round,true);
             unit.id = id; unit.summonerId = actor.id; unit.bornRound = this.round;
             if (conjuredTemplate(effect.templateId)) unit.name = `${actor.name}的${unit.name}`;
             setFormation(unit, node); born.push(unit);
@@ -1558,7 +1542,7 @@ export class MassBattle {
         // 技能自带位移按任务顺序立即改写支援快照，后续任务看到的是到位后的阵位；实际落位与效果一起生效。
         const relocate = (node: FormationNode, verb: string) => {
           const staged = support.find((u) => u.id === actor.id)!; staged.formationPosition = node.id; delete staged.tacticalPose;
-          changes.push(() => { const unit = this.byId(actor.id); if (['traits-levels-v2', 'traits-items-v1', 'traits-items-v2'].includes(this.rules.traitLevelModel ?? '')) unit.movedDuringActivation = true; unit.formationPosition = node.id; delete unit.tacticalPose; this.syncPassenger(unit); revealUnit(this.observationContext(), unit);
+          changes.push(() => { const unit = this.byId(actor.id); unit.movedDuringActivation = true; unit.formationPosition = node.id; delete unit.tacticalPose; this.syncPassenger(unit); revealUnit(this.observationContext(), unit);
             this.recordEvent({ round: this.round, kind: 'move', participants: [actor.id], text: `${actor.name} ${verb}至${nodeLabel(node)}` }); });
         };
         if (movementOnlySkill(ability)) {
@@ -1588,7 +1572,7 @@ export class MassBattle {
             const result = this.resolveAttackWithEnvironment({ attacker: actor, defender: structuredClone(affected), rng: this.rng, rules: this.rules, conditionDefs: this.conditionMap(), traitRegistry: this.traitRegistry,
               ...this.skillAttackOptions(support, actor, affected, ability, effect, charge && affected.id === target.id) });
             hits.set(affected.id, result);
-            changes.push(() => { const t = this.byId(affected.id);const loss=applyResolutionDamage(t,result);if(this.rules.combatModel)recordAppliedDamage(result,loss);result.text = formatResolution(result, t); this.recordAttack(actualActor, t, result, order.haste ? '加速' : '支援'); });
+            changes.push(() => { const t = this.byId(affected.id);const loss=applyResolutionDamage(t,result);recordAppliedDamage(result,loss);result.text = formatResolution(result, t); this.recordAttack(actualActor, t, result, order.haste ? '加速' : '支援'); });
           } else if (effect.op === 'heal') for (const affected of this.supportTargets(actor, ability, target, support)) {
             const amount = Math.min(recoveryCapacity(affected), healingYield(actor, affected, effect.amount ?? rollDice(effect.dice!, this.rng).total, !!ability.itemSourceId, effect.power));
             // 后续治疗按已安排恢复后的伤量用药，避免同阶段重复消耗；真实生命仍在 changes 中统一提交。
@@ -1608,7 +1592,7 @@ export class MassBattle {
             changeMorale(unit, effect.amount);
             this.recordEvent({ round: this.round, kind: 'ability', participants: [actor.id, unit.id], text: `${actor.name} 使用【${ability.name}】→${unit.name}，${unit.moraleLocked ? '满士气锁定，士气不变' : `士气${displayNumber(before)}→${displayNumber(unit.morale)}`}` });
           });
-          else if (effect.op === 'condition') for (const affected of effect.shape === 'burst' || this.rules.areaTargetingModel === 'impact-v1' && ability.area ? this.supportTargets(actor, ability, target, support) : [target]) {
+          else if (effect.op === 'condition') for (const affected of effect.shape === 'burst' || ability.area ? this.supportTargets(actor, ability, target, support) : [target]) {
             const hit = hits.get(affected.id);
             if (effect.onDamage && !(hit && hit.finalDamage > 0)) continue;
             if (effect.onHit && (!hit?.hit || hit.hpAfter <= 0)) continue;
@@ -1673,7 +1657,7 @@ export class MassBattle {
       for (const [id] of pushed) if (this.byId(id).hp <= 0 || this.byId(id).status === 'fled') pushed.delete(id);
       this.pruneArrivals(pushed);
       for (const [id, movement] of pushed) {
-        const unit = this.byId(id); if (['traits-levels-v2', 'traits-items-v1', 'traits-items-v2'].includes(this.rules.traitLevelModel ?? '')) unit.movedDuringActivation = true; unit.formationPosition = movement.node.id; delete unit.tacticalPose; this.syncPassenger(unit);
+        const unit = this.byId(id); unit.movedDuringActivation = true; unit.formationPosition = movement.node.id; delete unit.tacticalPose; this.syncPassenger(unit);
         revealUnit(this.observationContext(), unit);
         captureItemEffects(this.log, movement.itemLog, () => this.recordEvent({ round: this.round, kind: 'move', participants: [movement.sourceId, id], text: unit.name + ' 被推至' + movement.node.wing + '/' + movement.node.rank + '，不触发借机或额外碰撞伤害' }));
       }
@@ -1684,7 +1668,7 @@ export class MassBattle {
       resolveSupport(plans);
       this.finishPhase('支援');
       this.lastPhases.push('机动'); this.beginPhase('机动');
-      for (const order of plans.filter(p => p.type === 'reload')) { const reason = this.v2OrderReason(order); if (!reason) this.reloadOrder(this.byId(order.unitId)); this.orderReceipt(order, '机动', reason ? 'blocked' : 'executed', reason); }
+      for (const order of plans.filter(p => p.type === 'reload')) { const reason = this.orderReason(order); if (!reason) this.reloadOrder(this.byId(order.unitId)); this.orderReceipt(order, '机动', reason ? 'blocked' : 'executed', reason); }
       this.executeManeuvers(plans, exertion, reactions);
       revealContacts(this.observationContext());
       this.finishPhase('机动');
@@ -1705,7 +1689,7 @@ export class MassBattle {
         this.lastPhases.push('加速'); this.beginPhase('加速');
         const valid: Order[] = [];
         for (const order of hastePlans) {
-          const reason = this.v2OrderReason(order), actor = this.byId(order.unitId);
+          const reason = this.orderReason(order), actor = this.byId(order.unitId);
           if (actor.side === 'ally') this.pendingReport?.orders.push({ order, phase: '加速', status: reason ? 'blocked' : 'locked', reason });
           if (reason) { this.recordEvent({ round: this.round, kind: 'condition', participants: [actor.id], text: actor.name + ' 加速任务未执行：' + reason }); continue; }
           valid.push(order);
@@ -1735,8 +1719,8 @@ export class MassBattle {
           const dot = this.conditions.get(condition.id)?.dot;
           if (dot && u.status === 'ready') {
             const rolled = rollDice(dot.dice, this.rng).total;
-            let damage = this.rules.combatModel ? roundDamage(conditionDamage(u,rolled,condition),this.rng) : condition.id === 'poisoned' ? poisonDamage(u, rolled * (condition.magnitude ?? 1)) : condition.magnitude !== undefined ? Math.max(0, Math.round(rolled * condition.magnitude / (u.scale === 'hero' ? 1 : 4))) : Math.max(0, Math.floor(rolled / (u.scale === 'hero' ? 1 : 10)));
-            const members=u.hp,lost=hasMemberHealth(u)?applyCombatDamage(u,damage,condition.affectedMembers??10):applyHealthLoss(u,damage); if(this.rules.combatModel)damage=lost;
+            let damage = roundDamage(conditionDamage(u,rolled,condition),this.rng);
+            const members=u.hp,lost=hasMemberHealth(u)?applyCombatDamage(u,damage,condition.affectedMembers??10):applyHealthLoss(u,damage); damage=lost;
             breakCharmOnDamage(this.combatants,u,this.combatants.find(source=>source.id===condition.sourceId),lost);
             this.recordEvent({ round: this.round, kind: 'condition', participants: [u.id], damage: {sourceId:condition.sourceId,targetId:u.id,amount:lost,cause:dot.label ?? this.conditions.get(condition.id)!.name,...(hasMemberHealth(u)?{unit:'life' as const,members:members-u.hp}:{})}, text: `${u.name} ${dot.label}损失${displayNumber(damage)}${hasMemberHealth(u)?'生命':''}` });
             this.defeatUnit(u, this.combatants.find((source) => source.id === condition.sourceId));
@@ -1753,7 +1737,7 @@ export class MassBattle {
         u.conditions = u.conditions.filter((c) => c.dur === undefined || c.dur > 0);
         const expired = [...beforeConditions].filter(id => !u.conditions.some(c => c.id === id && c.dur > 0)).map(id => this.conditions.get(id)?.name ?? id);
         if (expired.length) this.recordEvent({ round: this.round, kind: 'condition', participants: [u.id], text: `${u.name} 状态结束：${expired.join('、')}` });
-        if (['traits-levels-v2', 'traits-items-v1', 'traits-items-v2'].includes(this.rules.traitLevelModel ?? '') || u.status === 'ready' && regeneration > 0) {
+        {
           const restored = settleRegeneration(u, regeneration);
           if (restored) this.recordEvent({ round: this.round, kind: 'condition', participants: [u.id], text: `${u.name} 再生 +${displayNumber(restored)} → ${u.scale === 'hero' ? '生命' : '人数'} ${displayNumber(u.hp)}${u.scale !== 'hero' ? `，剩余可救伤兵${u.recoverableWounded ?? 0}` : ''}` });
         }
@@ -1788,7 +1772,7 @@ export class MassBattle {
         this.pendingReport.frontAfter = { ...this.frontControl };
         for (const receipt of this.pendingReport.orders) if (receipt.status === 'locked') {
           receipt.status = 'blocked'; receipt.phase = receipt.order.type === 'ability' ? '支援' : ['attack', 'volley', 'charge'].includes(receipt.order.type) ? '交战' : '机动';
-          receipt.reason = this.v2OrderReason(receipt.order) ?? '前序阶段后路线或落点受阻';
+          receipt.reason = this.orderReason(receipt.order) ?? '前序阶段后路线或落点受阻';
         }
         this.lastReport = structuredClone(this.pendingReport);
       }
@@ -1814,13 +1798,16 @@ export class MassBattle {
   }
 
   start(deploymentEvents: readonly BattleLogEntry[] = []): void {
-    for (const unit of this.combatants) delete unit.regenerationRemainder;
     if (this.started) return;
-    for (const unit of this.combatants) { prepareRevivalBattle(unit, true); resetWornBarrier(unit); }
+    for (const unit of this.combatants) {
+      delete unit.regenerationRemainder;
+      prepareRevivalBattle(unit, true);
+      resetWornBarrier(unit);
+    }
     assertBattleCapacity(this.combatants, 'mass');
-    if (this.rules.resolutionVersion === 'v2' || this.formationSlots !== undefined) this.prepareFormation();
+    this.prepareFormation();
     this.started = true;
-    if (isArmsV2(this.rules.armsModel)) for (const u of this.combatants) if (u.shield && !shieldUsable(u) && u.shieldDurability?.remaining !== 0) this.recordEvent({round:1,kind:'condition',participants:[u.id],text:u.name+'的'+(u.shield.name??'盾牌')+'挂在背上'});
+    for (const u of this.combatants) if (u.shield && !shieldUsable(u) && u.shieldDurability?.remaining !== 0) this.recordEvent({round:1,kind:'condition',participants:[u.id],text:u.name+'的'+(u.shield.name??'盾牌')+'挂在背上'});
     this.round = 1;
     for (const event of deploymentEvents) this.recordEvent(event);
     for (const unit of this.combatants) { const text = grantEntryWornBarrier(unit, this.rules); if (text) this.recordEvent({round:1,kind:'condition',participants:[unit.id],text}); }
@@ -1831,11 +1818,11 @@ export class MassBattle {
     }
     this.updateFrontControl();
     this.refreshCp();
-    if (this.rules.resolutionVersion === 'v2') revealContacts(this.observationContext());
+    revealContacts(this.observationContext());
     // V13 工事：开战阵位即阵地。
     for (const unit of this.combatants) if (!this.isAttached(unit.id)) entrench(unit, 'mass');
     this.recordEvent({ round: 1, kind: 'round', text: `—— 会战开始（${this.zones ? this.zones.join('/') : '单一战线'}）——` });
-    if (isCommandV2(this.rules)) for (const text of commandOpening(this.commanderProfiles)) this.recordEvent({ round: 1, kind: 'rule', text });
+    for (const text of commandOpening(this.commanderProfiles)) this.recordEvent({ round: 1, kind: 'rule', text });
   }
 
   /** 指挥点：基础 2 + 幸存单位数一半；我方主指挥阵亡后减半（至少1） */
@@ -1855,514 +1842,82 @@ export class MassBattle {
   }
 
   zoneOf(u: Combatant): string {
-    if (this.rules.resolutionVersion === 'v2') return formationNode(u).wing;
-    return this.zones ? (u.tags.find((t) => t.startsWith('zone:'))?.slice(5) ?? this.zones[Math.floor(this.zones.length / 2)]!) : 'main';
+    return formationNode(u).wing;
   }
 
   /** 阵列层级：前排承接近战，后排适合射击，预备队需先前移才能交战。 */
   rankOf(u: Combatant): 'front' | 'rear' | 'reserve' {
-    if (this.rules.resolutionVersion === 'v2') return formationNode(u).rank;
-    const rank = u.tags.find((t) => t.startsWith('rank:'))?.slice(5);
-    return rank === 'rear' || rank === 'reserve' ? rank : 'front';
+    return formationNode(u).rank;
   }
 
   /** 近战可达性：同翼/邻翼之外，后排和预备队在同翼仍有前排时受其掩护。 */
   canMeleeReach(a: Combatant, b: Combatant): boolean {
-    if (this.rules.resolutionVersion === 'v2') return formationDistance(a, b) <= (this.rules.combatModel === MEMBER_HEALTH_MODEL ? meleeReach(meleeWeapon(a)) : 1) && !this.isAttached(b.id)
-      && (this.rules.combatModel !== MEMBER_HEALTH_MODEL || !!meleeWeapon(a) && !formationScreened(a, b, this.combatants));
-    if (!this.isNear(a, b)) return false;
-    if (this.rankOf(b) === 'front') return true;
-    return !this.readyUnits(b.side as 'ally' | 'enemy').some(
-      (u) => u.id !== b.id && this.zoneOf(u) === this.zoneOf(b) && this.rankOf(u) === 'front',
-    );
+    return formationDistance(a, b) <= (meleeReach(meleeWeapon(a))) && !this.isAttached(b.id)
+      && ((!!meleeWeapon(a) && !formationScreened(a, b, this.combatants)));
   }
 
   /** 下达指令（面板调用）。特殊指令消耗指挥点。 */
   private confusedOrder(unit: Combatant, target: Combatant): Order | undefined {
     if (target.hp <= 0 || ['dead','fled'].includes(target.status)) return undefined;
-    for (const type of ['attack','volley'] as const) { const order: Order = { unitId: unit.id, targetId: target.id, type, automatic: true }; if (!this.v2OrderReason(order)) return order; }
+    for (const type of ['attack','volley'] as const) { const order: Order = { unitId: unit.id, targetId: target.id, type, automatic: true }; if (!this.orderReason(order)) return order; }
     return undefined;
   }
   chooseLooseFormation(unitId: string, choice: 'loose' | 'closed'): { ok: boolean; reason?: string } {
     const unit = this.byId(unitId);
-    if (!['traits-levels-v2', 'traits-items-v1', 'traits-items-v2'].includes(this.rules.traitLevelModel ?? '') || !activeTraitIds(unit).includes('loose-formation')) return { ok: false, reason: '没有可切换的散兵特质' };
+    if (!activeTraitIds(unit).includes('loose-formation')) return { ok: false, reason: '没有可切换的散兵特质' };
     if (this.round > 0 && (unit.looseChoiceLocked || this.orders.has(unitId) || this.hasteOrders.has(unitId))) return { ok: false, reason: '只能在本轮正常激活开始、下军令前选择一次疏散/收拢' };
     unit.looseFormationChoice = choice; if (this.round > 0) unit.looseChoiceLocked = true; return { ok: true };
   }
   issue(order: Order): { ok: boolean; reason?: string } {
     if (controlPolicy(this.byId(order.unitId)) === 'charmed' && !order.automatic) return { ok: false, reason: '魅惑期间由受约束AI行动' };
-    if (this.rules.resolutionVersion === 'v2') {
-      if (order.haste) return { ok: false, reason: '加速任务须单独指定' };
-      if (!this.started || this.isOver()) return { ok: false, reason: '会战未开始或已结束' };
-      if (this.locked || this.orders.has(order.unitId)) return { ok: false, reason: '该编队已有主任务，先撤回再改令' };
-      const reason = this.v2OrderReason(order, this.planningUnits(order));
-      if (reason) return { ok: false, reason };
-      this.orders.set(order.unitId, { ...order }); return { ok: true };
-    }
-    const u = this.byId(order.unitId);
-    if (u.status !== 'ready') return { ok: false, reason: `${u.name} 无法接受指令（${u.status}）` };
-    if (this.orders.has(order.unitId)) return { ok: false, reason: '该单位已有指令' };
-    const cost = order.type === 'charge' || order.type === 'retreat' || order.type === 'shift-left' || order.type === 'shift-right' ? 1 : 0;
-    if (cost > 0 && this.cp[u.side as 'ally' | 'enemy'] < cost) return { ok: false, reason: '指挥点不足' };
-
-    if ((order.type === 'attack' || order.type === 'charge') && !order.targetId)
-      return { ok: false, reason: '需要指定目标' };
-    // 翼门禁：近战/冲锋只能打同翼或相邻翼的目标（远程齐射/魔法不受翼限制）
-    if ((order.type === 'attack' || order.type === 'charge') && order.targetId) {
-      const target = this.byId(order.targetId);
-      if (!combatHostile(target, u, this.combatants)) return { ok: false, reason: '不能攻击友军' };
-      if (target.status === 'ready' && !this.canMeleeReach(u, target)) {
-        return { ok: false, reason: `${target.name} 不在本机翼可及前线，或正受前排掩护` };
-      }
-    }
-    if (order.type === 'volley') {
-      if (!order.targetId) return { ok: false, reason: '需要指定目标' };
-      if (u.engagedWith.length > 0) return { ok: false, reason: '被贴身缠斗，无法齐射' };
-      if (!isRangedCapable(u)) return { ok: false, reason: '该单位不具备射击能力（需远程武器）' };
-      if (this.byId(order.targetId).side === u.side) return { ok: false, reason: '不能向友军齐射' };
-    }
-    if (order.type === 'charge' && !chargeCapable(u, activeTraitIds(u))) {
-      return { ok: false, reason: '只有机动单位（或带冲锋特质）可以冲锋' };
-    }
-    if ((order.type === 'attack' || order.type === 'charge' || order.type === 'volley') && this.rankOf(u) === 'reserve') {
-      return { ok: false, reason: '预备队必须先执行「前移」才能交战' };
-    }
-    if ((order.type === 'shift-left' || order.type === 'shift-right' || order.type === 'rank-forward' || order.type === 'rank-back') && u.engagedWith.length) {
-      return { ok: false, reason: '接战中的单位不能变阵，需先撤退脱离' };
-    }
-    if (order.type === 'shift-left' || order.type === 'shift-right') {
-      if (!this.zones?.length) return { ok: false, reason: '当前战场未启用左中右翼位' };
-      const current = this.zones.indexOf(this.zoneOf(u));
-      const next = current + (order.type === 'shift-left' ? -1 : 1);
-      if (current < 0 || next < 0 || next >= this.zones.length) {
-        return { ok: false, reason: `${u.name} 已在边翼，无法继续横移` };
-      }
-    }
-    if (order.type === 'rank-forward' && this.rankOf(u) === 'front') {
-      return { ok: false, reason: `${u.name} 已在前排` };
-    }
-    if (order.type === 'rank-back' && this.rankOf(u) === 'reserve') {
-      return { ok: false, reason: `${u.name} 已在预备队` };
-    }
-    const capacity = this.legacyManeuverCapacityReason(order);
-    if (capacity) return { ok: false, reason: capacity };
-    this.orders.set(order.unitId, order);
-    this.cp[u.side as 'ally' | 'enemy'] -= cost;
-    return { ok: true };
+    if (order.haste) return { ok: false, reason: '加速任务须单独指定' };
+    if (!this.started || this.isOver()) return { ok: false, reason: '会战未开始或已结束' };
+    if (this.locked || this.orders.has(order.unitId)) return { ok: false, reason: '该编队已有主任务，先撤回再改令' };
+    const reason = this.orderReason(order, this.planningUnits(order));
+    if (reason) return { ok: false, reason };
+    this.orders.set(order.unitId, { ...order }); return { ok: true };
   }
 
   /** 撤销指令（返还指挥点） */
   revoke(unitId: string): void {
-    if (this.rules.resolutionVersion === 'v2') { if (!this.locked) this.orders.delete(unitId); return; }
-    const o = this.orders.get(unitId);
-    if (!o) return;
-    if (o.type === 'charge' || o.type === 'retreat' || o.type === 'shift-left' || o.type === 'shift-right') {
-      const u = this.byId(unitId);
-      this.cp[u.side as 'ally' | 'enemy'] += 1;
-    }
-    this.orders.delete(unitId);
+    if (!this.locked) this.orders.delete(unitId); return;
   }
 
   /** 英雄嵌入连队：攻击 +1、士气检定 +2 */
   attachHero(heroId: string, companyId: string): void {
-    if (this.rules.resolutionVersion === 'v2') {
-      const hero = this.byId(heroId), company = this.byId(companyId);
-      if (this.locked || hero.side !== company.side || hero.scale !== 'hero' || company.scale === 'hero' || this.isAttached(heroId) || this.attached.has(companyId)) throw new Error('随队关系非法或已经占用');
-      this.attached.set(companyId, heroId); setFormation(hero, formationNode(company)); return;
-    }
-    this.byId(heroId);
-    this.byId(companyId);
-    this.attached.set(companyId, heroId);
+    const hero = this.byId(heroId), company = this.byId(companyId);
+    if (this.locked || hero.side !== company.side || hero.scale !== 'hero' || company.scale === 'hero' || this.isAttached(heroId) || this.attached.has(companyId)) throw new Error('随队关系非法或已经占用');
+    this.attached.set(companyId, heroId); setFormation(hero, formationNode(company)); return;
   }
 
   /** 执行一个完整回合：冲锋 → 近战 → 齐射 → 支援 → 士气 → 疲劳 */
   resolveRound(expectedRound = this.round): void {
-    if (this.rules.resolutionVersion === 'v2') {
-      const before = structuredClone(this.toSnapshot());
-      const previousDamage = new Map(this.damageTaken);
-      try { this.resolveV2Round(expectedRound); }
-      catch (error) {
-        const restored = MassBattle.fromSnapshot(before, { traitRegistry: this.traitRegistry, summonUnit: this.summonUnit });
-        // 保留外部引用与自定义执行器；种子状态、账本和整轮事实一同撤回。
-        const originalUnits = this.combatants;
-        const oldRng = this.rng;
-        const unitsById = new Map(originalUnits.map((u) => [u.id, u]));
-        originalUnits.splice(0, originalUnits.length, ...restored.combatants.map((u) => {
-          const original = unitsById.get(u.id);
-          if (!original) return u;
-          for (const key of Object.keys(original)) if (!(key in u)) delete (original as unknown as Record<string, unknown>)[key];
-          return Object.assign(original, u);
-        }));
-        if (oldRng instanceof SeededRng && typeof before.rngState === 'number') oldRng.setState(before.rngState);
-        Object.assign(this, restored, { combatants: originalUnits, rng: oldRng, damageTaken: previousDamage, conditions: this.conditions });
-        throw error;
-      }
-      return;
+    const before = structuredClone(this.toSnapshot());
+    const previousDamage = new Map(this.damageTaken);
+    try { this.executeRound(expectedRound); }
+    catch (error) {
+      const restored = MassBattle.fromSnapshot(before, { traitRegistry: this.traitRegistry, summonUnit: this.summonUnit });
+      // 保留外部引用与自定义执行器；种子状态、账本和整轮事实一同撤回。
+      const originalUnits = this.combatants;
+      const oldRng = this.rng;
+      const unitsById = new Map(originalUnits.map((u) => [u.id, u]));
+      originalUnits.splice(0, originalUnits.length, ...restored.combatants.map((u) => {
+        const original = unitsById.get(u.id);
+        if (!original) return u;
+        for (const key of Object.keys(original)) if (!(key in u)) delete (original as unknown as Record<string, unknown>)[key];
+        return Object.assign(original, u);
+      }));
+      if (oldRng instanceof SeededRng && typeof before.rngState === 'number') oldRng.setState(before.rngState);
+      Object.assign(this, restored, { combatants: originalUnits, rng: oldRng, damageTaken: previousDamage, conditions: this.conditions });
+      throw error;
     }
-    if (!this.started) throw new Error('会战尚未开始');
-    this.damageTaken.clear();
-    // 回合开始：装填递减（上一回合发射的重武器，reload=1 即隔回合开火）
-    for (const [id, rl] of [...this.reloadCd]) {
-      if (rl <= 1) this.reloadCd.delete(id);
-      else this.reloadCd.set(id, rl - 1);
-    }
-    const routedThisRound = new Set<string>();
-
-    const chargeOrders = [...this.orders.values()].filter((o) => o.type === 'charge');
-    const meleeOrders = [...this.orders.values()].filter((o) => o.type === 'attack');
-    const volleyOrders = [...this.orders.values()].filter((o) => o.type === 'volley');
-    const retreatOrders = [...this.orders.values()].filter((o) => o.type === 'retreat');
-    const braced = new Set([...this.orders.values()].filter((o) => o.type === 'brace').map((o) => o.unitId));
-    const maneuverOrders = [...this.orders.values()].filter((o) =>
-      o.type === 'shift-left' || o.type === 'shift-right' || o.type === 'rank-forward' || o.type === 'rank-back',
-    );
-
-    // ---- 机动与变阵阶段 ----
-    for (const o of maneuverOrders) this.resolveManeuver(o);
-
-    // ---- 冲锋阶段 ----
-    for (const o of chargeOrders) {
-      const u = this.byId(o.unitId);
-      if (u.status !== 'ready' || !o.targetId) continue;
-      const t = this.byId(o.targetId);
-      if (t.status !== 'ready') continue;
-      // 骑射反击齐射：目标未接战、具射击资格且机动/游击 → 冲锋落地前先吃一轮箭
-      if (
-        t.engagedWith.length === 0 &&
-        isRangedCapable(t) &&
-        (mobileUnit(t) || activeTraitIds(t).includes('skirmisher'))
-      ) {
-        const owMods = this.stanceMods(t, u, {});
-        const ow = this.resolveAttackWithEnvironment({
-          attacker: t, defender: u, rng: this.rng, rules: this.rules,
-          conditionDefs: this.conditionMap(), traitRegistry: this.traitRegistry,
-          extraMods: owMods, defenderMods: this.defModsFor(u), ranged: true,
-        });
-        this.recordAttack(t, u, ow, '骑射反击');
-        if (u.status !== 'ready') continue; // 冲锋者被射垮
-      }
-      const mods = this.stanceMods(u, t, { charge: true, braced: braced.has(t.id) });
-      // 冲锋落地即近战：射击单位按近战上下文结算——有副武器换刀剑（免罚），无则主武器挥击吃 -2
-      const res = this.resolveAttackWithEnvironment({
-        attacker: u, defender: t, rng: this.rng, rules: this.rules,
-        conditionDefs: this.conditionMap(), traitRegistry: this.traitRegistry,
-        extraMods: mods, defenderMods: this.defModsFor(t), charge: true,
-        ranged: false, weaponOverride: u.sidearm && !isRangedWeapon(u.sidearm) ? u.sidearm : undefined,
-      });
-      this.recordAttack(u, t, res, '冲锋·' + (tbWeaponShortName(isRangedCapable(u) && u.sidearm && !isRangedWeapon(u.sidearm) ? u.sidearm : u.weapon) || '武器'));
-      this.engage(u, t);
-    }
-
-    // ---- 近战阶段（速射武器多段结算） ----
-    for (const o of meleeOrders) {
-      const u = this.byId(o.unitId);
-      if (u.status !== 'ready' || !o.targetId) continue;
-      const t = this.byId(o.targetId);
-      if (t.status !== 'ready') continue;
-      const mods = this.stanceMods(u, t, { braced: braced.has(t.id) });
-      // 近战按近战上下文结算：射击单位换副武器（免罚）或主武器挥击吃 -2（远近双全豁免）；
-      // 多段数随实际挥舞的武器
-      const useSide = isRangedCapable(u) && !!u.sidearm && !isRangedWeapon(u.sidearm);
-      const swingWeapon = useSide ? u.sidearm : u.weapon;
-      const times = Math.max(1, swingWeapon?.attacks ?? 1);
-      const meleeLabel = '近战·' + (tbWeaponShortName(swingWeapon) || '武器');
-      for (let i = 0; i < times && t.status === 'ready'; i++) {
-        const res = this.resolveAttackWithEnvironment({
-          attacker: u, defender: t, rng: this.rng, rules: this.rules,
-          conditionDefs: this.conditionMap(), traitRegistry: this.traitRegistry,
-          extraMods: mods, defenderMods: this.defModsFor(t),
-          ranged: false, weaponOverride: u.sidearm,
-        });
-        this.recordAttack(u, t, res, times > 1 ? `${meleeLabel} ${i + 1}/${times}` : meleeLabel);
-      }
-      this.engage(u, t);
-    }
-
-    // ---- 齐射阶段（重炮装填中则跳过；速射多段） ----
-    for (const o of volleyOrders) {
-      const u = this.byId(o.unitId);
-      if (u.status !== 'ready' || !o.targetId) continue;
-      if (u.engagedWith.length > 0) continue; // 被贴身失效
-      const rl = this.reloadCd.get(u.id) ?? 0;
-      if (rl > 0) {
-        this.recordEvent({ round: this.round, kind: 'attack', participants: [u.id], text: `${u.name} 装填中（剩 ${rl} 回合），本回合无法齐射` });
-        continue;
-      }
-      const t = this.byId(o.targetId);
-      if (t.status !== 'ready') continue;
-      const mods = this.stanceMods(u, t, {});
-      const times = Math.max(1, u.weapon?.attacks ?? 1);
-      for (let i = 0; i < times && t.status === 'ready'; i++) {
-        const res = this.resolveAttackWithEnvironment({
-          attacker: u, defender: t, rng: this.rng, rules: this.rules,
-          conditionDefs: this.conditionMap(), traitRegistry: this.traitRegistry,
-          extraMods: mods, defenderMods: this.defModsFor(t), ranged: true,
-        });
-        this.recordAttack(u, t, res, times > 1 ? `齐射${i + 1}/${times}` : '');
-      }
-      const reload = u.weapon?.reload ?? 0;
-      if (reload > 0) this.reloadCd.set(u.id, reload + 1); // +1 缓冲：回合开始的递减在下一回合才生效
-    }
-
-    // ---- 支援阶段（跨刻度技能：轨道炮/舰炮/魔法——自动释放无消耗的进攻性技能） ----
-    this.autoSupport();
-
-    // ---- 撤退 ----
-    for (const o of retreatOrders) {
-      const u = this.byId(o.unitId);
-      if (u.status !== 'ready') continue;
-      for (const eid of [...u.engagedWith]) {
-        const e = this.byId(eid);
-        e.engagedWith = e.engagedWith.filter((x) => x !== u.id);
-      }
-      u.engagedWith = [];
-      this.recordEvent({ round: this.round, kind: 'morale', participants: [u.id], text: `${u.name} 脱离接战，后撤重整` });
-    }
-    for (const o of this.orders.values()) {
-      if (o.type === 'hold') this.recordEvent({ round: this.round, kind: 'move', text: `${this.byId(o.unitId).name} 原地待命` });
-      if (o.type === 'brace') this.recordEvent({ round: this.round, kind: 'move', text: `${this.byId(o.unitId).name} 在前线固守` });
-    }
-
-    // ---- 士气阶段 ----
-    // 触发条件：单回合重伤亡 / 累计伤亡过三成 / 濒临崩溃；多条件叠加 DC 更高
-    for (const u of this.combatants) {
-      if (u.status !== 'ready' || u.scale !== 'company') continue;
-      const taken = this.damageTaken.get(u.id) ?? 0;
-      const hpPct = u.hp / Math.max(1, u.base.hpMax);
-      const heavyLoss = taken >= u.base.hpMax * 0.15;
-      const cumulative = 1 - hpPct >= 0.3;
-      const nearBreak = hpPct <= this.rules.morale.breakAt / 100;
-      if (heavyLoss || cumulative || nearBreak) {
-        const causes = [heavyLoss ? '重伤亡' : '', cumulative ? '累计伤亡' : '', nearBreak ? '濒临崩溃' : '']
-          .filter(Boolean)
-          .join('且');
-        // 多因叠加 DC 更高（baseDC 由规则包定义，默认 10）
-        const dc = causes.includes('且') ? this.rules.morale.baseDC + 2 : this.rules.morale.baseDC;
-        if (this.moraleCheck(u, dc, causes)) {
-          routedThisRound.add(u.id);
-        }
-      }
-    }
-    // 溃逃连锁：邻近（同区或相邻区）且累计受损过三成的同阵营单位追加检定
-    // —— 主检定通过不代表稳住：目睹友军崩溃是独立的士气压力源
-    const chained = new Set<string>();
-    for (const rid of routedThisRound) {
-      const routed = this.byId(rid);
-      for (const u of this.combatants) {
-        if (u.side !== routed.side || u.id === rid || chained.has(u.id)) continue;
-        if (u.status !== 'ready' || u.scale !== 'company') continue;
-        if (u.hp / Math.max(1, u.base.hpMax) > 0.7) continue;
-        if (!this.isNear(u, routed)) continue;
-        chained.add(u.id);
-        if (this.moraleCheck(u, this.rules.morale.baseDC + 2, `目睹${routed.name}溃逃`)) {
-          routedThisRound.add(u.id);
-        }
-      }
-    }
-
-    // ---- 疲劳与重整 ----
-    for (const u of this.combatants) {
-      if (u.status !== 'ready') continue;
-      if (u.engagedWith.length > 0) {
-        const resist = this.flagValue(u, 'fatigue-resist') ?? 1;
-        u.fatigue = Math.min(4, u.fatigue + (resist < 1 ? 0.5 : 1));
-        this.applyFatigue(u);
-      } else if (u.fatigue > 0) {
-        u.fatigue = Math.max(0, u.fatigue - 1); // 脱战恢复
-        this.applyFatigue(u);
-      }
-    }
-    // 溃逃单位的重整尝试：DC 随溃逃次数递增，溃散三次即彻底退出战场
-    for (const u of this.combatants) {
-      if (u.status !== 'routing') continue;
-      const cnt = this.routCounts.get(u.id) ?? 1;
-      if (cnt >= 3) {
-        u.status = 'fled';
-        this.recordEvent({ round: this.round, kind: 'morale', participants: [u.id], text: `${u.name} 彻底溃散，退出战场` });
-        continue;
-      }
-      const dc = this.rules.morale.baseDC + 2 + (cnt - 1) * 3;
-      const roll = rollDice(`1d${displayNumber(this.rules.morale.dieMax)}`, this.rng);
-      if (roll.total + Math.floor((u.morale ?? 0) / 10) >= dc) {
-        u.status = 'ready';
-        this.recordEvent({ round: this.round, kind: 'morale', participants: [u.id], text: `${u.name} 重整旗鼓，重返战线` });
-      } else {
-        this.recordEvent({ round: this.round, kind: 'morale', participants: [u.id], text: `${u.name} 仍在溃逃` });
-      }
-    }
-
-    this.orders.clear();
-    // 技能冷却递减
-    for (const u of this.combatants) for (const s of u.abilityState) if (s.cdLeft > 0) s.cdLeft -= 1;
-    this.round += 1;
-      for (const unit of this.combatants) beginLifestealRound(unit, this.round);
-    this.refreshCp();
-    this.recordEvent({ round: this.round, kind: 'round', text: `—— 第 ${this.round} 回合 ——` });
-  }
-
-  /** 支援阶段：自动释放无消耗技能。
-   *  进攻技能集火血量比最低的敌军；治疗技能在友军重伤（血量比<50%）时支援
-   *  最重伤员；召唤只受技能本身的冷却/次数约束，不再额外掷一个隐藏概率。 */
-  private autoSupport(): void {
-    for (const u of this.combatants) {
-      if (u.status !== 'ready') continue;
-      for (const a of u.abilities) {
-        if (a.cost) continue; // 军团无资源池，消耗型技能不自动释放
-        const dmg = a.effects.some((e) => e.op === 'damage');
-        const heal = a.effects.some((e) => e.op === 'heal');
-        const summon = a.effects.some((e) => e.op === 'summon');
-        if (!dmg && !heal && !summon) continue;
-        const st = u.abilityState.find((s) => s.abilityId === a.id) ?? { abilityId: a.id, cdLeft: 0, used: 0 };
-        if (!u.abilityState.some((s) => s.abilityId === a.id)) u.abilityState.push(st);
-        if (st.cdLeft > 0) continue;
-        if (a.usesPerBattle !== undefined && abilityUsed(u,a) >= abilityUseLimit(u,a)) continue;
-        if (dmg) {
-          const foes = this.readyUnits(u.side === 'ally' ? 'enemy' : 'ally');
-          if (!foes.length) continue;
-          const tgt = [...foes].sort(
-            (x, y) => x.hp / Math.max(1, x.base.hpMax) - y.hp / Math.max(1, y.base.hpMax),
-          )[0]!;
-          this.useAbility(u.id, a.id, tgt.id);
-        } else if (heal) {
-          // 治疗/补充兵员：优先最重伤员（血量比<50%）；全员健康则不浪费冷却位
-          if (a.target === 'self') {
-            if (u.hp / Math.max(1, u.base.hpMax) >= 0.5) continue;
-            this.useAbility(u.id, a.id, undefined);
-          } else {
-            const wounded = this.combatants
-              .filter((c) => !combatHostile(c, u, this.combatants) && c.status === 'ready' && c.hp / Math.max(1, c.base.hpMax) < 0.5)
-              .sort((x, y) => x.hp / Math.max(1, x.base.hpMax) - y.hp / Math.max(1, y.base.hpMax));
-            if (!wounded.length) continue;
-            this.useAbility(u.id, a.id, wounded[0]!.id);
-          }
-        } else {
-          this.useAbility(u.id, a.id, undefined);
-        }
-      }
-    }
+    return;
   }
 
   /** 军团技能（支援阶段自动 / 面板手动）：伤害走统一管线，士气/治疗/状态直接结算 */
   useAbility(unitId: string, abilityId: string, targetId?: string): { ok: boolean; reason?: string } {
-    if (this.rules.resolutionVersion === 'v2') {
-      const host = [...this.attached].find(([, hero]) => hero === unitId)?.[0] ?? unitId;
-      return this.issue({ unitId: host, type: 'ability', abilityActorId: unitId, abilityId, targetId });
-    }
-    const u = this.byId(unitId);
-    if (u.status !== 'ready') return { ok: false, reason: `${u.name} 无法行动（${u.status}）` };
-    const ability = u.abilities.find((a) => a.id === abilityId);
-    if (!ability) return { ok: false, reason: `${u.name} 没有技能 ${abilityId}` };
-    const chosenTarget = ability.target === 'self' ? u : targetId ? this.byId(targetId) : ability.target === 'ally' ? u : undefined;
-    const unavailable = abilityUsabilityReason(u, ability);
-    if (unavailable) return { ok: false, reason: unavailable };
-    const invalidTarget = abilityTargetReason({
-      space: 'mass',
-      actor: u,
-      ability,
-      target: chosenTarget,
-      distance: chosenTarget ? this.abilityDistance(u, chosenTarget) : undefined,
-    });
-    if (invalidTarget) return { ok: false, reason: invalidTarget };
-
-    // 所有合法性检查完成后才创建状态、扣资源，非法施法不会污染存档。
-    const cost = abilityCost(u, ability);
-    if (cost) u.resources[cost.resource] = u.resourceModel && cost.resource === 'SP' ? resourceRound((u.resources[cost.resource] ?? 0) - cost.amount) : (u.resources[cost.resource] ?? 0) - cost.amount;
-    spendAbility(u, ability);
-
-    const logBits = [`${this.zoneOf(u)}｜${u.name} 发动【${ability.name}】`];
-    for (const eff of healingEffectGroups(ability)) {
-      const t = chosenTarget;
-      switch (eff.op) {
-        case 'damage': {
-          if (!t || t.status !== 'ready') break;
-          const cast = (def: Combatant) =>
-            this.resolveAttackWithEnvironment({
-              attacker: u, defender: def, rng: this.rng, rules: this.rules,
-              conditionDefs: this.conditionMap(), traitRegistry: this.traitRegistry,
-              abilityDamage: { baseDice: eff.baseDice, apDice: eff.apDice, channel: ability.channel, penetration: ability.penetration },
-              extraMods: this.stanceMods(u, def, {}), defenderMods: this.defModsFor(def),
-              ranged: eff.tag === 'ranged' ? true : undefined,
-            });
-          const res = cast(t);
-          // 伤害文本不进技能条目：recordAttack 已单独记 attack 条目（含完整结算），
-          // 此处重复会让结算卡双重显示、回合纪要重复计数
-          this.recordAttack(u, t, res, '支援');
-          // 覆盖形态：蔓延到同侧另一支敌军（威力已按 0.8 档校准）
-          if (eff.shape === 'burst') {
-            const others = this.readyUnits(t.side as 'ally' | 'enemy').filter((f) => f.id !== t!.id);
-            if (others.length) {
-              const res2 = cast(others[0]!);
-              this.recordAttack(u, others[0]!, res2, '支援·覆盖');
-            }
-          }
-          break;
-        }
-        case 'morale': {
-          const mt = t ?? u;
-          if (mt.morale !== undefined) {
-            const before = mt.morale;
-            changeMorale(mt, eff.amount);
-            logBits.push(`${mt.name} 士气 ${displayNumber(before)}→${displayNumber(mt.morale)}`);
-          }
-          break;
-        }
-        case 'heal': {
-          const ht = t ?? u;
-          const amount = eff.amount ?? rollDice(eff.dice!, this.rng).total;
-          const before = ht.hp;
-          ht.hp = Math.min(ht.base.hpMax, ht.hp + amount);
-          logBits.push(`${ht.name} 补充兵力 ${displayNumber(before)}→${displayNumber(ht.hp)}`);
-          break;
-        }
-        case 'condition': {
-          const ct = t ?? u;
-          ct.conditions.push({ id: eff.conditionId, dur: eff.dur });
-          logBits.push(`${ct.name} 获得【${eff.conditionId}】${eff.dur}回合`);
-          break;
-        }
-        case 'summon': {
-          // 召唤落地：面板注入的 summonUnit 回调生成单位并加入会战，分配战区。
-          const tmpl = eff.templateId;
-          if (this.summonUnit) {
-            const count = Math.max(1, eff.count || 1);
-            for (let n = 0; n < count; n++) {
-              const spawned = this.summonUnit(tmpl, u.side);
-              if (!spawned) {
-                logBits.push(`（召唤失败：模板 ${tmpl} 无可用单位）`);
-                break;
-              }
-              spawned.status = 'ready';
-              // 分配战区：默认中军，随召唤者侧就近
-              const zone = this.zoneOf(this.byId(u.id));
-              if (this.zones && !spawned.tags.some((x) => x.startsWith('zone:'))) {
-                spawned.tags = [...spawned.tags, `zone:${zone}`];
-              }
-              spawned.engagedWith = [];
-              spawned.nonLethal=this.nonLethal;this.combatants.push(spawned);
-              logBits.push(`【召唤】${spawned.name} 加入战场（${displayNumber(spawned.hp)}/${displayNumber(spawned.base.hpMax)} 兵力）`);
-            }
-          } else {
-            logBits.push(`（召唤请求：${tmpl}×${eff.count}）`);
-          }
-          break;
-        }
-        default:
-          break; // resource 由面板层处理
-      }
-    }
-
-    this.recordEvent({ round: this.round, kind: 'ability', text: logBits.join('\n') });
-    return { ok: true };
-  }
-
-  /** 将翼位映射成技能射程使用的离散距离；未启用翼位系统时视为同一战区。 */
-  private abilityDistance(a: Combatant, b: Combatant): number {
-    if (this.rules.resolutionVersion === 'v2') return formationDistance(a, b);
-    if (!this.zones?.length) return 0;
-    const ai = this.zones.indexOf(this.zoneOf(a));
-    const bi = this.zones.indexOf(this.zoneOf(b));
-    if (ai < 0 || bi < 0) return 0;
-    return Math.abs(ai - bi);
+    const host = [...this.attached].find(([, hero]) => hero === unitId)?.[0] ?? unitId;
+    return this.issue({ unitId: host, type: 'ability', abilityActorId: unitId, abilityId, targetId });
   }
 
   /** 组装态势修正：克制矩阵、疲劳、固守反制、英雄嵌入、战场环境 */
@@ -2379,66 +1934,8 @@ export class MassBattle {
     if (heroId && this.byId(heroId).status === 'ready') {
       mods.push({ source: 'hero', name: `将领·${this.byId(heroId).name}`, kind: 'atk', type: 'flat', value: 1 });
     }
-    if (this.rules.resolutionVersion !== 'v2') mods.push(...fieldModsFor(u, this.fieldTags, this.traitRegistry).filter((m) => m.kind === 'atk'));
+
     return mods;
-  }
-
-  private legacyManeuverCapacityReason(order: Order): string | undefined {
-    if (this.formationSlots === undefined || !['shift-left', 'shift-right', 'rank-forward', 'rank-back'].includes(order.type)) return;
-    const unit = this.byId(order.unitId), from = formationNode(unit);
-    const wing = order.type === 'shift-left' || order.type === 'shift-right'
-      ? this.zones?.[this.zones.indexOf(from.wing) + (order.type === 'shift-left' ? -1 : 1)] : from.wing;
-    const rank = order.type === 'rank-forward' || order.type === 'rank-back'
-      ? RANKS[RANKS.indexOf(from.rank) + (order.type === 'rank-forward' ? -1 : 1)] : from.rank;
-    const target = FORMATION_NODES.find(n => n.side === unit.side && n.wing === wing && n.rank === rank);
-    return target && !formationCanOccupy(this.combatants, unit, target, this.attached, this.formationSlots)
-      ? `目标阵位容量已满（每层${this.formationSlots}张）` : undefined;
-  }
-
-  private resolveManeuver(o: Order): void {
-    const u = this.byId(o.unitId);
-    if (u.status !== 'ready' || u.engagedWith.length) return;
-    const capacity = this.legacyManeuverCapacityReason(o);
-    if (capacity) { this.recordEvent({ round: this.round, kind: 'move', participants: [u.id], text: `${u.name} 变阵未执行：${capacity}` }); return; }
-    if (o.type === 'shift-left' || o.type === 'shift-right') {
-      if (!this.zones?.length) return;
-      const from = this.zoneOf(u);
-      const idx = this.zones.indexOf(from);
-      const next = idx + (o.type === 'shift-left' ? -1 : 1);
-      if (idx < 0 || next < 0 || next >= this.zones.length) {
-        this.recordEvent({ round: this.round, kind: 'move', participants: [u.id], text: `${u.name} 尝试转移战区，但已在边翼` });
-        return;
-      }
-      const to = this.zones[next]!;
-      u.tags = [...u.tags.filter((t) => !t.startsWith('zone:')), `zone:${to}`];
-      if (this.formationSlots !== undefined && u.rulesVersion === 'v2' && u.formationPosition !== undefined) {
-        const target = FORMATION_NODES.find(n=>n.side===u.side && n.wing===to && n.rank===this.rankOf(u));
-        if (target) u.formationPosition=target.id;
-      }
-      this.recordEvent({ round: this.round, kind: 'move', participants: [u.id], text: `${u.name} 转移战区：${from}→${to}` });
-      return;
-    }
-    const before = this.rankOf(u);
-    const ranks = ['front', 'rear', 'reserve'] as const;
-    const idx = ranks.indexOf(before);
-    const next = idx + (o.type === 'rank-forward' ? -1 : 1);
-    if (next < 0 || next >= ranks.length) {
-      this.recordEvent({ round: this.round, kind: 'move', participants: [u.id], text: `${u.name} 无法继续${o.type === 'rank-forward' ? '前移' : '后撤'}变阵` });
-      return;
-    }
-    const after = ranks[next]!;
-    u.tags = [...u.tags.filter((t) => !t.startsWith('rank:')), `rank:${after}`];
-    if (this.formationSlots !== undefined && u.rulesVersion === 'v2' && u.formationPosition !== undefined) {
-      const target=FORMATION_NODES.find(n=>n.side===u.side && n.wing===this.zoneOf(u) && n.rank===after);
-      if (target) u.formationPosition=target.id;
-    }
-    const label = { front: '前排', rear: '后排', reserve: '预备队' } as const;
-    this.recordEvent({ round: this.round, kind: 'move', participants: [u.id], text: `${u.name} 变阵：${label[before]}→${label[after]}` });
-  }
-
-  /** 防御方战场环境修正（守城工事 def 类等） */
-  private defModsFor(t: Combatant): import('../bonus.js').Modifier[] {
-    return this.rules.resolutionVersion === 'v2' ? [] : fieldModsFor(t, this.fieldTags, this.traitRegistry).filter((m) => m.kind === 'def');
   }
 
   private applyLifesteal(attacker: Combatant, target: Combatant, lifeDamage: number): void {
@@ -2456,10 +1953,10 @@ export class MassBattle {
       resolution: res,
     });
     if (res.finalDamage > 0) {
-      this.damageTaken.set(t.id, (this.damageTaken.get(t.id) ?? 0) + (this.rules.resolutionVersion === 'v2' ? res.hpBefore - res.hpAfter : res.finalDamage));
+      this.damageTaken.set(t.id, (this.damageTaken.get(t.id) ?? 0) + ((res.hpBefore - res.hpAfter)));
     }
-    if (this.rules.resolutionVersion === 'v2' && res.hit) this.applyLifesteal(u, t, res.hpBefore - res.hpAfter);
-    if (this.rules.resolutionVersion === 'v2') {
+    if (res.hit) this.applyLifesteal(u, t, res.hpBefore - res.hpAfter);
+    {
       applyWeaponConditions(t, res.onHitConditions);
       if (res.onHitConditions?.some((condition) => this.conditions.get(condition.id)?.skipTurn || this.conditions.get(condition.id)?.preventMove)) this.flightCauses.set(t.id, u.id);
     }
@@ -2480,7 +1977,7 @@ export class MassBattle {
     return texts.join('；');
   }
   private defeatUnit(t: Combatant, u?: Combatant): void {
-    if(this.rules.resolutionVersion==='v2') {
+    {
       const earned=casualtyXp(t,this.xpMinimum);
       if(t.side==='enemy')this.xpGained+=earned;
       const owner=u?.summonerId??u?.transportOrigin??u?.id;
@@ -2492,16 +1989,11 @@ export class MassBattle {
       return;
     }
     if (t.hp <= 0 && t.status !== 'dead' && !(this.nonLethal && t.status === 'dying')) {
-      if(this.rules.resolutionVersion==='v2')this.defeatedIds.add(t.id);
+      this.defeatedIds.add(t.id);
       t.status = this.nonLethal ? 'dying' : 'dead';
       settleWoundedOnDeath(t);
-      this.recordEvent({ round: this.round, kind: 'death', participants: [t.id], text: `${t.name} ${this.nonLethal ? '濒死，非致命失能' : this.rules.resolutionVersion === 'v2' && t.scale === 'hero' ? '阵亡' : '全军覆没'}` });
-      if (this.rules.resolutionVersion !== 'v2' && t.side === 'enemy' && !this.defeatedIds.has(t.id) ) {
-        this.defeatedIds.add(t.id);
-        this.xpGained += t.xpValue ?? 0;
-        const owner = u?.id;
-        if (owner) this.xpByUnit.set(owner, (this.xpByUnit.get(owner) ?? 0) + (t.xpValue ?? 0));
-      }
+      this.recordEvent({ round: this.round, kind: 'death', participants: [t.id], text: `${t.name} ${this.nonLethal ? '濒死，非致命失能' : (t.scale === 'hero') ? '阵亡' : '全军覆没'}` });
+
       this.checkCommanderLost(t);
       for (const eid of [...t.engagedWith]) {
         const e = this.byId(eid);
@@ -2519,100 +2011,20 @@ export class MassBattle {
    * 返回成功下达的指令数。
    */
   autoOrders(side: 'ally' | 'enemy', reserved: readonly string[] = []): number {
-    if (this.rules.resolutionVersion === 'v2') return this.autoV2Orders(side, reserved);
-    let issued = 0;
-    const units = this.readyUnits(side);
-    units.forEach((u, i) => {
-      if (this.orders.has(u.id)) return;
-      const rank = this.rankOf(u);
-      if (rank === 'reserve' || (rank === 'rear' && !isRangedCapable(u))) {
-        if (this.issue({ unitId: u.id, type: 'rank-forward' }).ok) issued += 1;
-        return;
-      }
-      const foeSide = side === 'ally' ? 'enemy' : 'ally';
-      const foes = this.readyUnits(foeSide);
-      if (!foes.length) return;
-      const engaged = u.engagedWith
-        .map((id) => this.byId(id))
-        .filter((t) => t.status === 'ready');
-      // 默认目标：优先已接战对手 → 同翼/相邻翼 → 轮转（远景兜底，仅远程可及若无可及目标）
-      const prefer0: Order['type'] = isRangedCapable(u) ? 'volley' : mobileUnit(u) ? 'charge' : 'attack';
-      const meleeTargets = foes.filter((f) => this.canMeleeReach(u, f));
-      if (prefer0 !== 'volley' && !engaged.length && !meleeTargets.length) {
-        // 与敌军隔着一个翼位时，自动军令先横移接近；没有翼位系统则原地待命。
-        if (this.zones?.length) {
-          const from = this.zones.indexOf(this.zoneOf(u));
-          const closest = foes
-            .map((f) => this.zones!.indexOf(this.zoneOf(f)))
-            .filter((idx) => idx >= 0)
-            .sort((a, b) => Math.abs(a - from) - Math.abs(b - from))[0];
-          const shift = closest !== undefined && closest < from ? 'shift-left' : closest !== undefined && closest > from ? 'shift-right' : undefined;
-          if (shift && this.issue({ unitId: u.id, type: shift }).ok) issued += 1;
-          else if (this.issue({ unitId: u.id, type: 'hold' }).ok) issued += 1;
-        } else if (this.issue({ unitId: u.id, type: 'hold' }).ok) {
-          issued += 1;
-        }
-        return;
-      }
-      const near = prefer0 !== 'volley' ? meleeTargets : foes;
-      let t = engaged[0] ?? near[i % Math.max(1, near.length)] ?? foes[i % foes.length]!;
-      let prefer: Order['type'] = prefer0;
-      // 机动载具的冲锋倾向：未接战的机动+射击单位四成概率弃齐射、借机动冲锋砸阵
-      // ——打破全远程编制站桩对射，并触发骑射反击与接战缠斗；指挥点不足时退回齐射
-      if (prefer === 'volley' && mobileUnit(u) && engaged.length === 0 && this.rng.next() < 0.4) {
-        prefer = 'charge';
-      }
-      const r = this.issue({ unitId: u.id, type: prefer, targetId: t.id });
-      if (r.ok) {
-        issued += 1;
-        return;
-      }
-      const fallback: Order['type'] = prefer === 'charge' && isRangedCapable(u) ? 'volley' : 'attack';
-      if (this.issue({ unitId: u.id, type: fallback, targetId: t.id }).ok) issued += 1;
-    });
-    return issued;
+    return this.planOrders(side, reserved);
   }
 
   /** 主指挥阵亡/溃逃：标记并施加指挥点惩罚（面板据此切换自动军令） */
   private checkCommanderLost(u: Combatant): void {
-    if (this.rules.resolutionVersion === 'v2') {
-      if (u.id !== this.commanderId) return;
-      const hostId = [...this.attached].find(([, id]) => id === u.id)?.[0];
-      this.commanderLost = u.status !== 'ready' || !!hostId && this.byId(hostId).status !== 'ready'; return;
-    }
-    if (this.commanderLost || !this.commanderId || u.id !== this.commanderId) return;
-    if (u.status === 'dead' || u.status === 'dying' || u.status === 'routing' || u.status === 'fled') {
-      this.commanderLost = true;
-      this.recordEvent({
-        round: this.round,
-        kind: 'morale',
-        text: `主帅 ${u.name} 倒下——我军失去统一指挥，指挥点减半，军令转为自行其是`,
-      });
-      this.refreshCp();
-    }
-  }
-
-  private engage(a: Combatant, b: Combatant): void {
-    if (a.tags.includes('flying') || b.tags.includes('flying')) return; // 飞行不占线
-    if (!a.engagedWith.includes(b.id)) a.engagedWith.push(b.id);
-    if (!b.engagedWith.includes(a.id)) b.engagedWith.push(a.id);
-  }
-
-  private isNear(a: Combatant, b: Combatant): boolean {
-    if (!this.zones) return true;
-    const za = this.zoneOf(a);
-    const zb = this.zoneOf(b);
-    if (za === zb) return true;
-    const adj = ZONE_ADJACENCY_DEFAULT[za] ?? [];
-    return adj.includes(zb);
+    if (u.id !== this.commanderId) return;
+    const hostId = [...this.attached].find(([, id]) => id === u.id)?.[0];
+    this.commanderLost = u.status !== 'ready' || !!hostId && this.byId(hostId).status !== 'ready'; return;
   }
 
   /** 临时增减益只改变当前有效士气，不烘焙到长期档案。 */
   effectiveMorale(u: Combatant): number {
     if (u.moraleLocked) return Math.min(100, u.base.moraleMax ?? 100);
-    if (this.rules.resolutionVersion === 'v2') return moraleProfile(this.observationContext(), u, this.traitRegistry).effective;
-    const flat = resolveStack(collectMods(u, {}, this.conditionMap(), [...this.auraModsFor(u), ...fieldModsFor(u, this.fieldTags, this.traitRegistry)], this.traitRegistry), 'morale', {}, { maxFlat: 100 }).flatTotal;
-    return Math.max(0, Math.min(100, (u.morale ?? 0) + flat));
+    return moraleProfile(this.observationContext(), u, this.traitRegistry).effective;
   }
 
   /** 士气检定：d20 + 士气/10 + 修正 vs DC。返回是否溃逃。 */
@@ -2621,16 +2033,9 @@ export class MassBattle {
       this.recordEvent({ round: this.round, kind: 'morale', participants: [u.id], text: `${u.name} 不溃——无视士气检定（${cause}）` });
       return false;
     }
-    const legacyMods = [
-      ...traitRuntimeMods(u.traits, this.traitRegistry, u),
-      ...this.auraModsFor(u),
-      ...fieldModsFor(u, this.fieldTags, this.traitRegistry).filter((m) => m.kind === 'morale'),
-    ];
-    const flat = u.rulesVersion === 'v2'
-      ? resolveStack(collectMods(u, {}, this.conditionMap(), [...this.auraModsFor(u), ...fieldModsFor(u, this.fieldTags, this.traitRegistry)], this.traitRegistry), 'morale', {}, { maxFlat: 100 }).flatTotal
-      : legacyMods.filter((m) => m.kind === 'morale' && m.type === 'flat').reduce((s, m) => s + m.value, 0);
+    const flat = resolveStack(collectMods(u, {}, this.conditionMap(), [...this.auraModsFor(u), ...fieldModsFor(u, this.fieldTags, this.traitRegistry)], this.traitRegistry), 'morale', {}, { maxFlat: 100 }).flatTotal;
     const r = rollDice(`1d${displayNumber(this.rules.morale.dieMax)}`, this.rng);
-    const total = r.total + (u.rulesVersion === 'v2' ? Math.floor(Math.max(0, (u.morale ?? 0) + flat) / 10) : Math.floor((u.morale ?? 0) / 10) + flat);
+    const total = r.total + Math.floor(Math.max(0, (u.morale ?? 0) + flat) / 10);
     if (total < dc) {
       u.status = 'routing';
       this.routCounts.set(u.id, (this.routCounts.get(u.id) ?? 0) + 1);
@@ -2651,25 +2056,7 @@ export class MassBattle {
 
   /** 恐惧/恐怖/统率光环对该单位的士气修正 */
   private auraModsFor(u: Combatant): import('../bonus.js').Modifier[] {
-    if (this.rules.resolutionVersion === 'v2') return moraleProfile(this.observationContext(), u, this.traitRegistry).auraMods;
-    const out: import('../bonus.js').Modifier[] = [];
-    for (const other of this.combatants) {
-      if (other.id === u.id || other.status === 'dead' || other.status === 'routing') continue;
-      for (const id of activeTraitIds(other)) {
-        const t = getTrait(id, this.traitRegistry);
-        if (!t) continue;
-        for (const e of t.effects) {
-          if (e.kind !== 'moraleAura') continue;
-          const applies =
-            (e.scope === 'enemySide' && combatHostile(other, u, this.combatants)) ||
-            (e.scope === 'side' && !combatHostile(other, u, this.combatants));
-          if (applies) {
-            out.push({ source: 'stance', name: `${t.name}·${other.name}`, kind: 'morale', type: 'flat', value: e.value });
-          }
-        }
-      }
-    }
-    return out;
+    return moraleProfile(this.observationContext(), u, this.traitRegistry).auraMods;
   }
 
   private hasTraitEffect(u: Combatant, kind: string): boolean {
@@ -2678,24 +2065,6 @@ export class MassBattle {
       if (t?.effects.some((e) => e.kind === kind)) return true;
     }
     return false;
-  }
-
-  private flagValue(u: Combatant, flag: string): number | undefined {
-    for (const id of activeTraitIds(u)) {
-      const t = getTrait(id, this.traitRegistry);
-      for (const e of t?.effects ?? []) {
-        if (e.kind === 'flag' && e.flag === flag) return e.value ?? 1;
-      }
-    }
-    return undefined;
-  }
-
-  /** 疲劳等级同步为状态条件（走既有加成管线，含防御端） */
-  private applyFatigue(u: Combatant): void {
-    const tier = Math.min(4, Math.floor(u.fatigue));
-    const want = FATIGUE_COND[tier]!;
-    u.conditions = u.conditions.filter((c) => !c.id.startsWith('fat-'));
-    if (want) u.conditions.push({ id: want, dur: 99 });
   }
 
   forcedWinner?: 'ally' | 'enemy' | 'draw';
@@ -2721,22 +2090,18 @@ export class MassBattle {
       text: on ? '改为非致命：此后双方生命归零只会濒死失能，编队减员算可救伤兵' : '改为致命：此后生命归零按阵亡结算，已经濒死的单位保持濒死' });
   }
   private remainingUnits(side: 'ally' | 'enemy'): Combatant[] {
-    return this.combatants.filter((u) => u.side === side && (u.status === 'ready' || this.rules.resolutionVersion === 'v2' && u.status === 'routing'));
+    return this.combatants.filter((u) => u.side === side && (u.status === 'ready' || (u.status === 'routing')));
   }
   isOver(): boolean {
     if (this.forcedWinner) return true;
-    if (this.rules.resolutionVersion === 'v2') return this.round > this.roundLimit || (['ally', 'enemy'] as const).some((side) => !this.remainingUnits(side).some((u) => !this.isAttached(u.id)));
-    for (const side of ['ally', 'enemy'] as const) {
-      if (this.remainingUnits(side).length === 0) return true;
-    }
-    return false;
+    return this.round > this.roundLimit || (['ally', 'enemy'] as const).some((side) => !this.remainingUnits(side).some((u) => !this.isAttached(u.id)));
   }
 
   winner(): 'ally' | 'enemy' | 'draw' | undefined {
     if (this.forcedWinner) return this.forcedWinner;
     if (!this.isOver()) return undefined;
-    const a = this.remainingUnits('ally').filter((u) => this.rules.resolutionVersion !== 'v2' || !this.isAttached(u.id)).length;
-    const e = this.remainingUnits('enemy').filter((u) => this.rules.resolutionVersion !== 'v2' || !this.isAttached(u.id)).length;
+    const a = this.remainingUnits('ally').filter((u) => !this.isAttached(u.id)).length;
+    const e = this.remainingUnits('enemy').filter((u) => !this.isAttached(u.id)).length;
     if (a > 0 && e > 0) return 'draw';
     if (a > 0) return 'ally';
     if (e > 0) return 'enemy';
@@ -2745,7 +2110,7 @@ export class MassBattle {
 
   endingReason(): 'round-limit' | 'forces-broken' | undefined {
     if (!this.isOver()) return undefined;
-    return this.rules.resolutionVersion === 'v2' && this.round > this.roundLimit
+    return (this.round > this.roundLimit)
       && (['ally', 'enemy'] as const).every((side) => this.readyUnits(side).some((u) => !this.isAttached(u.id)))
       ? 'round-limit' : 'forces-broken';
   }
@@ -2788,7 +2153,7 @@ export class MassBattle {
       reloadCd: [...this.reloadCd],
       zones: this.zones,
       intel: this.intel,
-      ...(isCommandV2(this.rules) ? { commandRounds: this.commandRounds } : {}),
+      ...({ commandRounds: this.commandRounds }),
       started: this.started,
     };
   }
@@ -2798,25 +2163,17 @@ export class MassBattle {
     snap: Record<string, any>,
     opts: { traitRegistry?: Map<string, Trait>; summonUnit?: (templateId: string, side: Side) => Combatant | null } = {},
   ): MassBattle {
+    requireCurrentBattle('mass', snap);
     const lifeBefore = new Map((snap.combatants as Combatant[]).map(unit => [unit.id, {
       hp: unit.hp, maximum: unit.scale === 'hero' ? unit.base.hpMax : unit.formation?.memberHp, pressure: unit.moraleState?.damagePenalty,
     }]));
-    // 掷骰可复现：快照带 rngState（种子源）时逐步还原；旧快照/crypto 源退真随机
-    const rng: Rng =
-      typeof snap.rngState === 'number'
-        ? (() => {
-            const r = new SeededRng(typeof snap.seed === 'string' ? snap.seed : 'replay');
-            r.setState(snap.rngState as number);
-            return r;
-          })()
-        : liveRng();
+    const rng = restoreBattleRng(snap.seed, snap.rngState);
     const b = new MassBattle({
       nonLethal: snap.nonLethal === true,
       combatants: snap.combatants,
       roundLimit: snap.roundLimit ?? 20,
       formationSlots: snap.formationSlots,
-      rules: rulesById(snap.rulesId),
-      seed: snap.seed ?? randomSeed(),
+      seed: snap.seed,
       rng,
       traitRegistry: opts.traitRegistry,
       zones: snap.zones,
@@ -2837,7 +2194,7 @@ export class MassBattle {
     b.log = [...(snap.log ?? [])];
     if (snap.aiRevision === undefined) b.log.push({ round: b.round, kind: 'rule', text: 'AI 已更新（修订 1）：工事中失联会继续搜索，推定敌人只用看见时的情报，会战攻击会避开已被确定击倒的目标' });
     b.intel = restoreIntel(snap.intel, undefined, new Set(FORMATION_NODES.map((n) => n.id)));
-    if (isCommandV2(b.rules)) b.commandRounds = readCommandRounds(snap.commandRounds);
+    b.commandRounds = readCommandRounds(snap.commandRounds);
     for (const unit of b.combatants) {
       const before = lifeBefore.get(unit.id), maximum = unit.scale === 'hero' ? unit.base.hpMax : unit.formation?.memberHp;
       if (before?.maximum !== undefined && before.maximum !== maximum) b.recordEvent({ round: b.round, kind: 'condition', participants: [unit.id],

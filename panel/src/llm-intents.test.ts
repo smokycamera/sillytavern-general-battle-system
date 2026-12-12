@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { generateUnit, SmallBattle, standardField, V24_OVERFLOW_D20, MassBattle, V24_OVERFLOW_TW, createStructure, sendPlayerLetter } from '../../engine/src/index.js';
+import { generateUnit, SmallBattle, standardField, MassBattle, MASS_RULES, createStructure, sendPlayerLetter } from '../../engine/src/index.js';
 import { LlmCommandController, commandObservation, commanderTool, emptyCommandMemory, type CommanderState } from './llm-command.js';
 import { COMMAND_PROMPTS } from './llm-command-prompts.js';
 import { LlmIntentPlanner, intentForces } from './llm-intents.js';
@@ -13,7 +13,7 @@ function fixture() {
     const u = generateUnit({ name: '队'+i, side: side as 'ally'|'enemy', scale: i === 1 ? 'hero' : 'company', hpMax: 40, rulesVersion: 'v2', level: 4, weaponClass: 'rifle', weaponLevel: 4, armorTier: 1, traits: [] }, { seed: 'planner'+i, noVariance: true }).unit;
     u.id='u'+i; return u;
   });
-  const b=new SmallBattle({combatants,battlefield:field,rules:V24_OVERFLOW_D20,seed:'planner'}); b.start(); combatants.forEach((u,i)=>u.pos=[78,14,15,16,21,22][i]);
+  const b=new SmallBattle({combatants,battlefield:field,seed:'planner'}); b.start(); combatants.forEach((u,i)=>u.pos=[78,14,15,16,21,22][i]);
   b.turnOrder=['u2','u3','u1','u4','u5','u0'];b.turnIndex=0;
   const state:CommanderState={battleSeed:b.seed,side:'enemy',brief:{name:'守备官',persona:'谨慎',known:[],mission:'保持阵地'},memory:emptyCommandMemory()};
   return {b,state};
@@ -252,7 +252,7 @@ it('regression: preparation retries keep the original messages and include the r
   expect([bodies[1].messages.slice(0,2),JSON.parse(bodies[1].messages[2].content)]).toEqual([bodies[0].messages,{previousAnswer:{name:'缺少人设',model:'fixture'},retryErrors:['指挥官简报格式无效']}]);
 });
 it('regression: observations and tools omit command styles and abilities in small and mass battles',()=>{
-  const {b,state}=fixture();const m=new MassBattle({combatants:structuredClone(b.combatants.slice(0,3)),rules:V24_OVERFLOW_TW,seed:'mass'});m.start();
+  const {b,state}=fixture();const m=new MassBattle({combatants:structuredClone(b.combatants.slice(0,3)),rules:MASS_RULES,seed:'mass'});m.start();
   for(const battle of [b,m]) { battle.log.push({round:1,kind:'rule',text:'指挥：我方 大师·渗透'});battle.commanderProfiles.ally={ability:'master',style:'infiltration'}; }
   expect([b,m].map(battle=>JSON.stringify({observation:commandObservation(battle),unit:commanderTool('commander_unit',{unitId:'u0'},battle,undefined,state),map:commanderTool('commander_map',{},battle,undefined,state)})).join('')).not.toMatch(/大师|渗透|infiltration|commanderProfiles/);
 });

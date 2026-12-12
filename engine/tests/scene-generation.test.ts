@@ -1,6 +1,7 @@
 import { describe,it,expect } from 'vitest';
-import { generatedLayeredField,prepareGridDeployment,generateUnit,SmallBattle,V11_OVERFLOW_D20,gridDistance,groundBlocked,
-  normalizeSceneIntent,validateSceneFacts,retreatCells,type SceneIntent,type SceneEntity,type Combatant } from '../src/index.js';
+import { generatedLayeredField,prepareGridDeployment,generateUnit,SmallBattle,gridDistance,groundBlocked,
+  normalizeSceneIntent,validateSceneFacts,retreatCells,type SceneIntent,type SceneEntity,type Combatant
+} from '../src/index.js';
 import { geometrySignature,measureMap } from '../src/small/map-metrics.js';
 
 export function sceneUnit(id:string,side:'ally'|'enemy',body:'human'|'vehicle'='human'):Combatant {
@@ -45,7 +46,7 @@ describe('scene constraints and actual deployment',()=>{
       expect(prepared.filter(u=>u.side==='ally').every(u=>u.pos!%field.width>bridge)).toBe(true);
       expect(prepared.filter(u=>u.side==='enemy').every(u=>u.pos!%field.width<bridge)).toBe(true);
       expect(field.scene!.fulfilled.some(text=>text.includes('高于'))).toBe(true);
-      const battle=new SmallBattle({rules:V11_OVERFLOW_D20,battlefield:field,combatants:structuredClone(roster),seed});battle.start();
+      const battle=new SmallBattle({battlefield:field,combatants:structuredClone(roster),seed});battle.start();
       expect(battle.combatants.map(u=>u.pos)).toEqual(prepared.map(u=>u.pos));
       const restored=SmallBattle.fromSnapshot(structuredClone(battle.toSnapshot()));expect(restored.toSnapshot()).toEqual(battle.toSnapshot());
     }

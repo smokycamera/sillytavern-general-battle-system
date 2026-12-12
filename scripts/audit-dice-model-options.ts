@@ -3,8 +3,9 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { performance } from 'node:perf_hooks';
 import assert from 'node:assert/strict';
 import { generateUnit, SmallBattle, standardField, traitRegistry, standardConditionMap, compileItem, gearItem, skillDefinitionId, skillAttack,
-  previewAttack, resolveAttack, combatWeapon, V41_OVERFLOW_D20, V41_OVERFLOW_TW, SeededRng, memberHealth, grantBarrier, prepareArmsModel,
-  type Combatant, type GenerateInput, type AttackOpts, type RulePack, type MemberDamagePlan } from '../engine/src/index.js';
+  previewAttack, resolveAttack, combatWeapon, SMALL_RULES, SeededRng, memberHealth, grantBarrier,
+  type Combatant, type GenerateInput, type AttackOpts, type MemberDamagePlan
+} from '../engine/src/index.js';
 import { diceDistribution } from '../engine/src/probability.js';
 import { damageFactors } from '../engine/src/damage-policy.js';
 import { UNIFIED_WOUNDS } from '../engine/src/balance.js';
@@ -13,7 +14,7 @@ import { applyDamagePlan, regenerationAmount, settleRegeneration } from '../engi
 import { wornItemEffects } from '../engine/src/gear-bonuses.js';
 
 const out='artifacts/dice-model-options-20261028';mkdirSync(out,{recursive:true});
-const registry=traitRegistry(),conditionDefs=standardConditionMap(),rules=V41_OVERFLOW_D20,field=standardField();field.tiles.fill('open');
+const registry=traitRegistry(),conditionDefs=standardConditionMap(),rules=SMALL_RULES,field=standardField();field.tiles.fill('open');
 const save=(file:string,data:unknown)=>writeFileSync(out+'/'+file+'.json',JSON.stringify(data,null,2)+'\n');
 type Model='current'|'pure-pool'|'anchored-matched'|'anchored-source';
 const models:Model[]=['current','pure-pool','anchored-matched','anchored-source'];

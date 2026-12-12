@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { attachCarriedItems, compileItem, createStructure, generateUnit, MassBattle, SmallBattle, standardField, V43_OVERFLOW_D20, V24_OVERFLOW_D20, V24_OVERFLOW_TW, sendPlayerLetter } from '../../engine/src/index.js';
+import { attachCarriedItems, compileItem, createStructure, generateUnit, MassBattle, SmallBattle, standardField, SMALL_RULES, MASS_RULES, sendPlayerLetter } from '../../engine/src/index.js';
 import { COMMAND_PROMPTS } from './llm-command-prompts.js';
 import { commanderTool, emptyCommandMemory, commandObservation, LlmCommandController, smallCommandChoices,
   updateCommandMemory, CommandCancelled, type CommandChoice, type CommanderState } from './llm-command.js';
@@ -22,7 +22,7 @@ function units() {
 }
 function small() {
   const field = standardField(7, 13); field.tiles.fill('open'); field.layerVersion = 1; field.structures = field.tiles.map(() => null);
-  const b = new SmallBattle({ combatants: units(), battlefield: field, rules: V24_OVERFLOW_D20, seed: 'command-small' });
+  const b = new SmallBattle({ combatants: units(), battlefield: field, rules: SMALL_RULES, seed: 'command-small' });
   b.start(); b.turnOrder = ['u1', 'u2', 'u0']; b.turnIndex = 0;
   b.combatants.forEach((u, i) => { u.pos = [78, 15, 16][i]; });
   return b;
@@ -139,7 +139,7 @@ describe('atomic LLM command execution', () => {
     field.structures[16] = createStructure('gate', 2, { owner: 'enemy' });
     field.structures[8] = createStructure('cover', 2); field.structures[43] = createStructure('wall', 2);
     field.groundHeight[22] = 2; field.heightTransitions = [{ from: 15, to: 22, kind: 'stairs' }];
-    const b = new SmallBattle({ combatants: [actor, ...others], battlefield: field, rules: V24_OVERFLOW_D20, seed: 'command-small' }); b.start();
+    const b = new SmallBattle({ combatants: [actor, ...others], battlefield: field,  seed: 'command-small' }); b.start();
     b.turnOrder = ['u1', 'u0']; b.turnIndex = 0; b.byId('u1').pos = 15; b.byId('u0').pos = 71; b.byId('u2').pos = 72;
     let s = state(); s.memory = updateCommandMemory(b, s.memory);
     const map = commanderTool('commander_map', {}, b, 'u1', s, []) as { cells: any[] };
@@ -310,7 +310,7 @@ describe('atomic LLM command execution', () => {
   });
 
   it('cancels mass command without blocking local round resolution and restores LLM availability next round', async () => {
-    const b = new MassBattle({ combatants: units(), rules: V24_OVERFLOW_TW, seed: 'pause-mass' }); b.start();
+    const b = new MassBattle({ combatants: units(), rules: MASS_RULES, seed: 'pause-mass' }); b.start();
     const s = state(b.seed), request = vi.fn(() => new Promise<Response>(() => {})) as unknown as typeof fetch;
     const c = new LlmCommandController(COMMAND_PROMPTS, () => {}, request);
     const pending = c.mass(b, s, settings, () => true);
@@ -324,7 +324,7 @@ describe('atomic LLM command execution', () => {
     b.round++;expect(c.available(b, settings, s)).toBe(true);
   });
   it.each([false,true])('includes unread letters in direct commands and commits the cursor only with a valid result (mass=%s)',async mass=>{
-    const b=mass?new MassBattle({combatants:units(),rules:V24_OVERFLOW_TW,seed:'letters-mass'}):small();if(mass)b.start();
+    const b=mass?new MassBattle({combatants:units(),rules:MASS_RULES,seed:'letters-mass'}):small();if(mass)b.start();
     sendPlayerLetter(b,['enemy'],'  保留原话与空格。  ');const s=state(b.seed),before=structuredClone(b.toSnapshot());
     const request:typeof fetch=async(_url,init)=>{
       const d=initial(init);expect(d.letters).toEqual([{id:1,round:1,from:'opponent-1',text:'  保留原话与空格。  '}]);
@@ -338,7 +338,7 @@ describe('atomic LLM command execution', () => {
   });
 
   it('orders every mass formation in one request, hides player orders, and preserves external orders through master AI and worker replay', async () => {
-    const b = new MassBattle({ combatants: units(), rules: V24_OVERFLOW_TW, seed: 'command-mass' }); b.start();
+    const b = new MassBattle({ combatants: units(), rules: MASS_RULES, seed: 'command-mass' }); b.start();
     b.commanderProfiles.enemy = { ability: 'master', style: 'aggressive', scoring: 'tactical-v2' };
     b.orders.set('u0', { unitId: 'u0', type: 'hold', targetId: 'player-private-order' });
     const before = structuredClone(b.toSnapshot());
@@ -371,7 +371,7 @@ it('executes the third listed weapon through commander_act and through a built-i
   actor.weapon = actor.equipmentBatches[0]!.mechanics.value as typeof actor.weapon;
   delete actor.sidearm;
   const field = standardField(7,13); field.tiles.fill('open'); field.layerVersion = 1; field.structures = field.tiles.map(()=>null);
-  const b = new SmallBattle({combatants:raw,battlefield:field,rules:V43_OVERFLOW_D20,seed:'third-weapon'});
+  const b = new SmallBattle({combatants:raw,battlefield:field,seed:'third-weapon'});
   b.start(); actor.pos=38; raw[0]!.pos=59; b.turnOrder=[actor.id,raw[0]!.id]; b.turnIndex=0;
   const request: typeof fetch = async (_url, init) => {
     const choices = initial(init).choices;

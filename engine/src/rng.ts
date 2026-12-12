@@ -82,3 +82,12 @@ export function liveRng(): Rng {
     return new SeededRng(randomSeed());
   }
 }
+
+/** 自定义随机源没有游标。面板读档会另外检查可重放性。 */
+export function restoreBattleRng(seed: string, state?: number): Rng {
+  if (state === undefined) return liveRng();
+  if (!Number.isInteger(state) || typeof seed !== 'string') throw Error('战斗随机状态损坏');
+  const rng = new SeededRng(seed);
+  rng.setState(state);
+  return rng;
+}

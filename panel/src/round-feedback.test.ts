@@ -1,3 +1,4 @@
+import { abilityCost } from '../../engine/src/resources.js';
 import { describe, expect, it } from 'vitest';
 import { SmallBattle, SeededRng, traitRegistry } from '../../engine/src/index.js';
 import { tacticalFixture } from '../../scripts/p4-tactical-fixture.js';
@@ -12,6 +13,7 @@ function fresh(configure: (b: SmallBattle) => void = () => {}) {
 describe('真实回合变化摘要', () => {
   it('范围副目标损失进入摘要，跨轮与重开保留；查询不改事实，旧快照不虚构历史', () => {
     const b = fresh(), a = b.byId('a'), target = b.byId('d'), beforeHp = target.hp;
+    delete b.byId('b').armor;
     (b.rng as SeededRng).setState(1);
     const fire = a.abilities.find((a) => a.definitionId === 'bp-firestorm')!;
     const result = b.useAbility('a', fire.id, 'b');
@@ -20,7 +22,7 @@ describe('真实回合变化摘要', () => {
     expect(b.roundFeedback()[0]?.changes.find((c) => c.id === 'd')?.lost).toBe(beforeHp - target.hp);
     b.endTurn();
     expect(b.activationFeedback()?.actorName).toBe('前锋术士');
-    expect(b.activationFeedback()?.changes.find((c) => c.id === 'a')?.resources.SP?.delta).toBe(-fire.cost!.amount);
+    expect(b.activationFeedback()?.changes.find((c) => c.id === 'a')?.resources.SP?.delta).toBeCloseTo(-abilityCost(a, fire)!.amount + .67);
     for (let i = 0; i < 4; i++) b.endTurn();
     expect(b.round).toBe(2);
     const previous = b.roundFeedback().find((r) => r.round === 1)!;
@@ -40,7 +42,7 @@ describe('真实回合变化摘要', () => {
     const b = fresh((b) => {
       b.byId('a').traits.push('regen');
       b.byId('b').suppression = 1;
-      b.byId('c').traitSources = [{ id: 'gift', name: '短暂行军祝福', kind: 'blessing', traitIds: ['fast'], duration: { kind: 'rounds', count: 1 }, remaining: 1 }];
+      b.byId('c').traitSources = [{ id: 'gift', name: '短暂行军祝福', kind: 'blessing', traitIds: ['medic'], duration: { kind: 'rounds', count: 1 }, remaining: 1 }];
     });
     const hp = b.byId('a').hp;
     b.byId('e').hp = 1;

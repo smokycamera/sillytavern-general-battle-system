@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyDiplomacy, generateUnit, incomingDiplomacy, MassBattle, observedLog, SmallBattle, standardField, V24_OVERFLOW_D20, V24_OVERFLOW_TW, sendPlayerLetter, playerLetters, type Side } from '../src/index.js';
+import { applyDiplomacy, generateUnit, incomingDiplomacy, MassBattle, observedLog, SmallBattle, standardField, sendPlayerLetter, playerLetters, type Side } from '../src/index.js';
 import { decideMorale } from '../src/morale.js';
 
 function fixture(three = false, mass = false) {
@@ -9,8 +9,8 @@ function fixture(three = false, mass = false) {
     u.id = side; return u;
   });
   const field = standardField(7, 13); field.tiles.fill('open');
-  const b = mass ? new MassBattle({ combatants: units, formationSlots: 3, rules: V24_OVERFLOW_TW, seed: 'diplomacy-mass' })
-    : new SmallBattle({ combatants: units, battlefield: field, rules: V24_OVERFLOW_D20, seed: 'diplomacy-small' });
+  const b = mass ? new MassBattle({ combatants: units, formationSlots: 3,  seed: 'diplomacy-mass' })
+    : new SmallBattle({ combatants: units, battlefield: field,  seed: 'diplomacy-small' });
   b.start(); units.forEach((u, i) => { u.pos = 35 + i * 2; }); return b;
 }
 describe('bilateral surrender and withdrawal', () => {

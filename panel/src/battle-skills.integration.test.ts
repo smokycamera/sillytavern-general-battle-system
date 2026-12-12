@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, expect, it, vi } from 'vitest';
-import { SmallBattle, MassBattle, traitRegistry, standardField, V7_OVERFLOW_D20, V7_OVERFLOW_TW, type Combatant } from '../../engine/src/index.js';
+import { SmallBattle, MassBattle, traitRegistry, standardField, type Combatant } from '../../engine/src/index.js';
 import { nativeFixture } from '../../runtime/tests/native-fixture.js';
 import { buildUnit, newUnitDraft } from './unit-builder.js';
 import { unitRecordFromCombatant } from './unit-state.js';
@@ -26,8 +26,8 @@ it('saves battle skill changes from battle and loadout, preserves live ledgers a
       u.id = id; u.preparedAbilityIds = u.abilities.slice(0, 5).map(a => a.id); return u;
     });
     const field = standardField(7, 13); field.tiles.fill('open');
-    const b = mode === 'small' ? new SmallBattle({ rules: V7_OVERFLOW_D20, combatants: units, battlefield: field, seed: 'live-skills' })
-      : new MassBattle({ rules: V7_OVERFLOW_TW, combatants: units, seed: 'live-skills' }); b.start();
+    const b = mode === 'small' ? new SmallBattle({  combatants: units, battlefield: field, seed: 'live-skills' })
+      : new MassBattle({  combatants: units, seed: 'live-skills' }); b.start();
     const actor = b.byId('a'), ids = actor.abilities.map(a => a.id);
     actor.resources.SP = 3;
     const oldOrder = { unitId: 'a', type: 'ability' as const, abilityId: ids[0], abilityActorId: 'a', targetId: 'enemy' };

@@ -9,13 +9,13 @@ import { displayNumber } from './display-number.js';
 import { formatDisplayText } from './display-text.js';
 import { resolveHealingBudget } from './healing.js';
 import { isWoundModel } from './balance.js';
-import { instanceMultiplier, validateInstanceVariance } from './instance-variance.js';
+import { validateInstanceVariance } from './instance-variance.js';
 import { activeTraitIds } from './trait-sources.js';
 import type { Combatant, RulePack } from './types.js';
 import { BODY, bodyProfile } from './body.js';
 import { limitCombatantLife, singleLifeLimit } from './health-limits.js';
 import { curveAt, ARCHETYPE_MODS } from './data/curves.js';
-import { MEMBER_HEALTH_MODEL, initializeMemberHealth, validateMemberHealth, resizeMemberHealth, memberHealth, memberHealthMax, memberNoun, type MemberHealthGroup } from './member-health.js';
+import { MEMBER_HEALTH_MODEL, initializeMemberHealth, validateMemberHealth, resizeMemberHealth, memberNoun, type MemberHealthGroup } from './member-health.js';
 export const COHORT_MODEL = 'cohort-v1' as const;
 export const COHORT_REFERENCE = 50;
 /** 人数是权威量；hp/base.hpMax仅保留为旧存档/协议和通用控件的兼容投影。 */
@@ -69,7 +69,7 @@ export function prepareCombatModel(u: Combatant, rules: RulePack, memberHp?:numb
   if(!rules.combatModel)return;
   for(const c of u.conditions)if(c.affectedMembers!==undefined&&(!Number.isFinite(c.affectedMembers)||c.affectedMembers<0||c.affectedMembers>1e9))throw Error('状态波及人数损坏');
   if(u.combatModel!==undefined||u.formation!==undefined)validateCombatModel(u);
-  // 旧快照依旧版本运行；只有显式进入V4才创建成员生命，不能在恢复时重置伤损。
+  // 恢复成员生命时必须保留原伤损。
   if (u.damageModel === 'wounds-v2' && rules.damageModel !== 'wounds-v2') throw Error('单位与战斗规则不一致，无法转换');
   if (rules.damageModel === 'wounds-v2') upgradeUnifiedLife(u);
   if (gradedNumbers(rules)) prepareNumericModel(u);
@@ -85,12 +85,11 @@ export function upgradeUnifiedLife(u: Combatant): void {
   if (u.damageModel === 'wounds-v2') return;
   const oldLimit = singleLifeLimit(u.damageModel);
   const oldNominal = nominalLife(u), oldMax = u.scale === 'hero' ? u.base.hpMax : u.formation?.memberHp;
-  const traitHp = u.scale === 'hero' ? (u.traits.includes('elite') ? 8 : 0) : 0;
   u.damageModel = 'wounds-v2';
   const nextNominal = nominalLife(u);
   // Custom maxima stay explicit. A generated default follows the new curve.
-  if (oldMax !== undefined && oldMax === Math.min(oldLimit, oldNominal + traitHp)) {
-    const nextMax = nextNominal + traitHp;
+  if (oldMax !== undefined && oldMax === Math.min(oldLimit, oldNominal)) {
+    const nextMax = nextNominal;
     const preserveWounds = (hp: number) => hp === 0 ? 0 : Math.max(1, Math.min(nextMax, nextMax - (oldMax - hp)));
     if (u.scale === 'hero') { u.base.hpMax = nextMax; u.hp = preserveWounds(u.hp); }
     else if (u.formation) {
@@ -105,11 +104,10 @@ export function prepareNumericModel(u: Combatant): void {
   if (gradedNumbers(u)) return;
   const oldNominal = nominalLife(u), oldMaximum = u.scale === 'hero' ? u.base.hpMax : u.formation?.memberHp;
   const oldSpeed = unitStep(u, 'speed'), oldMorale = unitStep(u, 'morale');
-  const traitHp = u.scale === 'hero' && u.traits.includes('elite') ? 8 : 0;
   u.numericModel = NUMERIC_MODEL;
   const nextNominal = nominalLife(u);
-  if (oldMaximum === oldNominal + traitHp) {
-    const next = nextNominal + traitHp;
+  if (oldMaximum === oldNominal) {
+    const next = nextNominal;
     const preserve = (hp: number) => hp <= 0 ? 0 : Math.max(1, Math.min(next, next - (oldMaximum! - hp)));
     if (u.scale === 'hero') { u.base.hpMax = next; u.hp = preserve(u.hp); }
     else if (u.formation) { u.formation.memberHp = next; if (u.formation.health) u.formation.health = u.formation.health.map(g => ({ ...g, hp: preserve(g.hp) })); }

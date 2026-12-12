@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { standardField, SmallBattle, V11_OVERFLOW_D20, generateUnit, createStructure, compileGenericSkill, reportsHeights, type BattlefieldSpec, type BattleLogEntry } from '../src/index.js';
+import { standardField, SmallBattle, generateUnit, createStructure, compileGenericSkill, reportsHeights, type BattlefieldSpec, type BattleLogEntry } from '../src/index.js';
 import { compactEvents, roundDigest, smallStateSummary } from '../src/inject/format.js';
 
 function sceneUnit(id: string, side: 'ally' | 'enemy', ranged = false) {
@@ -13,7 +13,7 @@ function reliefField(): BattlefieldSpec {
 }
 function battleOn(f: BattlefieldSpec, ally = sceneUnit('a', 'ally'), enemy = sceneUnit('b', 'enemy'), at: [number, number] = [28, 34]) {
   f.deploymentZones = [{ side: 'ally', cells: [at[0]] }, { side: 'enemy', cells: [at[1]] }];
-  const b = new SmallBattle({ rules: V11_OVERFLOW_D20, battlefield: f, combatants: [ally, enemy], seed: 'report-heights' });
+  const b = new SmallBattle({  battlefield: f, combatants: [ally, enemy], seed: 'report-heights' });
   b.start(); b.turnOrder = [ally.id, enemy.id]; b.turnIndex = 0; return b;
 }
 

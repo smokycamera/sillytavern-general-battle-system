@@ -7,7 +7,6 @@ import { it } from 'vitest';
 import { SmallBattle } from '../src/small/battle';
 import { generateUnit } from '../src/gen/generator';
 import { traitRegistry } from '../src/data/traits';
-import { SYSTEM_PACKS } from '../src/rules';
 import type { Combatant, GenerateInput, Side } from '../src/types';
 
 const reg = traitRegistry();
@@ -40,7 +39,7 @@ it('① 战锤40K 3v3：找最长局并解剖伤害涓流', () => {
     gen(name, side, scale, {
       era: 'scifi', archetype: 'infantry', level: lv,
       ...(scale === 'hero'
-        ? { loadout: 'melee' as const, weaponId: 'wpn-chainsword', armorId: 'arm-terminator', armorTier: 4 as const, traits: ['elite'] }
+        ? { loadout: 'melee' as const, weaponId: 'wpn-chainsword', armorId: 'arm-terminator', armorTier: 4 as const, traits: [] }
         : { loadout: 'ranged' as const, weaponId: 'wpn-lasgun', armorTier: 1 as const }),
     });
 
@@ -51,7 +50,7 @@ it('① 战锤40K 3v3：找最长局并解剖伤害涓流', () => {
       mk40k('我方队长', 'ally', 'hero', 5), mk40k('我方兵1', 'ally', 'mook', 1), mk40k('我方兵2', 'ally', 'mook', 1),
       mk40k('敌方队长', 'enemy', 'hero', 5), mk40k('敌兵1', 'enemy', 'mook', 1), mk40k('敌兵2', 'enemy', 'mook', 1),
     ];
-    const b = new SmallBattle({ combatants: units, seed, rules: SYSTEM_PACKS.w40k!.small, traitRegistry: reg });
+    const b = new SmallBattle({ combatants: units, seed,  traitRegistry: reg });
     drive(b);
     if (b.round > worst.rounds) worst = { seed, rounds: b.round };
   }
@@ -62,7 +61,7 @@ it('① 战锤40K 3v3：找最长局并解剖伤害涓流', () => {
     mk40k('我方队长', 'ally', 'hero', 5), mk40k('我方兵1', 'ally', 'mook', 1), mk40k('我方兵2', 'ally', 'mook', 1),
     mk40k('敌方队长', 'enemy', 'hero', 5), mk40k('敌兵1', 'enemy', 'mook', 1), mk40k('敌兵2', 'enemy', 'mook', 1),
   ];
-  const b = new SmallBattle({ combatants: units, seed: worst.seed, rules: SYSTEM_PACKS.w40k!.small, traitRegistry: reg });
+  const b = new SmallBattle({ combatants: units, seed: worst.seed,  traitRegistry: reg });
   drive(b);
   const dmgByRound = new Map<number, { dmg: number; hits: number; misses: number }>();
   for (const e of b.log) {
@@ -106,7 +105,7 @@ it('② DND 1v10：法师败因解剖', () => {
   const mkMage = (name: string, side: Side, lv: number) =>
     gen(name, side, 'hero', {
       era: 'medieval', archetype: 'ranged', level: lv, loadout: 'ranged',
-      weaponId: 'wpn-staff', armorTier: 0, traits: ['veteran'],
+      weaponId: 'wpn-staff', armorTier: 0, traits: [],
       abilityIds: ['fireball'], persona: ['火焰', '法师'],
     });
   const mkMook = (name: string, side: Side) =>
@@ -115,7 +114,7 @@ it('② DND 1v10：法师败因解剖', () => {
   // 典型败局 r0
   const units = [mkMage('我方传奇', 'ally', 8)];
   for (let i = 1; i <= 10; i++) units.push(mkMook(`敌兵${i}`, 'enemy'));
-  const b = new SmallBattle({ combatants: units, seed: 'dnd-1v10-r0', rules: SYSTEM_PACKS.dnd!.small, traitRegistry: reg });
+  const b = new SmallBattle({ combatants: units, seed: 'dnd-1v10-r0',  traitRegistry: reg });
   drive(b);
   console.log(`r0 局：${b.round} 回合，胜者 ${b.winner()}，法师 HP ${units[0]!.hp}/${units[0]!.base.hpMax} 状态 ${units[0]!.status}`);
   console.log(`法师技能：${units[0]!.abilities.map((a) => `${a.name}(cd${a.cooldown ?? 0})`).join('、')}`);

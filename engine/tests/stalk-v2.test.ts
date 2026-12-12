@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { generateUnit, SmallBattle, MassBattle, standardField, traitRegistry, V2_D20, V2_TW, type Combatant } from '../src/index.js';
+import { generateUnit, SmallBattle, MassBattle, standardField, traitRegistry, type Combatant } from '../src/index.js';
 import { unitRecordFromCombatant, materializeUnitRecord } from '../../panel/src/unit-state.js';
 const registry = traitRegistry();
 function unit(id: string, side: Combatant['side'], traits: string[] = []) {
@@ -8,17 +8,17 @@ function unit(id: string, side: Combatant['side'], traits: string[] = []) {
 function small() {
   const a = unit('a', 'ally'), b = unit('b', 'enemy', ['stalk']);
   const field = standardField(); field.tiles.fill('open');
-  const battle = new SmallBattle({ rules: V2_D20, combatants: [a, b], battlefield: field, seed: 'stalk', rng: { seed: 'miss', next: () => 0.99, d: () => 1 } });
-  battle.start(); battle.turnOrder = [b.id, a.id]; battle.turnIndex = 0; a.pos = 31; b.pos = 10;
+  const battle = new SmallBattle({  combatants: [a, b], battlefield: field, seed: 'stalk', rng: { seed: 'miss', next: () => 0.99, d: () => 1 } });
+  battle.start(); battle.turnOrder = [b.id, a.id]; battle.turnIndex = 0; a.pos = 45; b.pos = 10;
   return { a, b, battle };
 }
 describe('潜伏与暴露', () => {
-  it('AI把合法掩护休整作为真实行动选择，两模式都能重新潜伏', () => {
+  it('两种模式在掩护中休整后都能重新潜伏', () => {
     const { b, battle } = small(); b.tacticalRevealed = true; b.weapon = undefined; b.sidearm = undefined; b.abilities = [];
     battle.battlefield!.tiles[b.pos!] = 'forest'; battle.battlefield!.objective.cell = b.pos!;
-    battle.autoAction(b.id); expect(b.tacticalRevealed).toBeUndefined(); expect(battle.actedThisTurn.has(b.id)).toBe(false);
+    battle.endTurn(); expect(b.tacticalRevealed).toBeUndefined(); expect(battle.actedThisTurn.has(b.id)).toBe(false);
     const a = unit('a', 'ally'), c = unit('c', 'enemy', ['stalk']); c.tags.push('rank:rear'); c.weapon = undefined; c.abilities = [];
-    const mass = new MassBattle({ rules: V2_TW, combatants: [a, c], field: { tags: ['forest'] }, seed: 'stalk-ai' }); mass.start(); c.tacticalRevealed = true;
+    const mass = new MassBattle({  combatants: [a, c], field: { tags: ['forest'] }, seed: 'stalk-ai' }); mass.start(); c.tacticalRevealed = true;
     mass.autoOrders('enemy'); expect(mass.orders.get(c.id)?.type).toBe('hold'); mass.issue({ unitId: a.id, type: 'hold' }); mass.resolveRound(1);
     expect(c.tacticalRevealed).toBeUndefined();
   });
@@ -58,7 +58,7 @@ describe('潜伏与暴露', () => {
   it('会战隐匿不复制随队专长，宿主隐匿覆盖随队显示，开火与掩护休整在阶段中真实生效', () => {
     const a = unit('a', 'ally'), b = unit('b', 'enemy', ['stalk']), hero = unit('hero', 'enemy'); hero.scale = 'hero';
     b.tags.push('rank:rear'); hero.tags.push('rank:rear');
-    const battle = new MassBattle({ rules: V2_TW, combatants: [a, b, hero], field: { tags: ['forest'] }, seed: 'mass-stalk' }); battle.start();
+    const battle = new MassBattle({  combatants: [a, b, hero], field: { tags: ['forest'] }, seed: 'mass-stalk' }); battle.start();
     expect(battle.attached.get(b.id)).toBe(hero.id); expect(battle.visibleCombatants('ally')).not.toContain(b); expect(battle.visibleCombatants('ally')).not.toContain(hero);
     battle.issue({ unitId: a.id, type: 'hold' }); battle.issue({ unitId: b.id, type: 'volley', targetId: a.id }); battle.resolveRound(1);
     expect(b.tacticalRevealed).toBe(true); expect(battle.visibleCombatants('ally')).toContain(b);

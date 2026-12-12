@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { generatedField, MAP_DESIGN_OPTIONS, validMapDesign, type MapDesign, type BattlefieldSpec, neighbors, SmallBattle, generateUnit, V11_OVERFLOW_D20 } from '../src/index.js';
+import { generatedField, MAP_DESIGN_OPTIONS, validMapDesign, type MapDesign, type BattlefieldSpec, neighbors, SmallBattle, generateUnit, SMALL_RULES } from '../src/index.js';
 
 const design: MapDesign = { layout: 'lanes', orientation: 'longitudinal', relief: 'dense', cover: 'balanced', obstacles: 'dense', route: 'winding', breadth: 'normal', feature: 'none', featureZone: 'center' };
 function flood(field: BattlefieldSpec, blocked = -1) {
@@ -61,7 +61,7 @@ describe('bounded contextual map director', () => {
     const units = (['ally', 'enemy'] as const).map(side => generateUnit({ name: side, side, scale: 'company', level: 3, hpMax: 5, rulesVersion: 'v2', traits: [] }, { seed: side }).unit);
     const plan = structuredClone(design), field = generatedField('frozen', 7, 13, ['urban'], { design: plan, roster: units });
     field.objective = { kind: 'escape', unitId: units[1]!.id, cell: 87, limit: 60, defenderWins: true };
-    const battle = new SmallBattle({ combatants: structuredClone(units), rules: V11_OVERFLOW_D20, seed: 'frozen', battlefield: field });
+    const battle = new SmallBattle({ combatants: structuredClone(units), rules: SMALL_RULES, seed: 'frozen', battlefield: field });
     battle.start(); const snap = structuredClone(battle.toSnapshot());
     plan.layout = 'broken'; generatedField('another', 7, 13, ['forest']);
     const restored = SmallBattle.fromSnapshot(structuredClone(snap));

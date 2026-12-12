@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { generateUnit, SmallBattle, standardField, traitRegistry, V34_OVERFLOW_D20, type BattlefieldSpec } from '../src/index.js';
+import { generateUnit, SmallBattle, standardField, traitRegistry, type BattlefieldSpec } from '../src/index.js';
 import { restoreOutdoorWallPlatforms } from '../src/small/outdoor-wall-platforms.js';
 import { buildEnterableBuilding } from '../src/small/region-layout.js';
 import { canClimbFrom, groundBlocked, type FieldStructure } from '../src/small/layers.js';
@@ -17,7 +17,7 @@ function field(): BattlefieldSpec {
 }
 function battle(f = field()) {
   const unit = (id: string, side: 'ally' | 'enemy') => { const u = generateUnit({ name: id, side, scale: 'hero', level: 3, rulesVersion: 'v2', traits: [] }, { seed: id, registry, noVariance: true }).unit; u.id = id; return u; };
-  const a = unit('a', 'ally'), e = unit('e', 'enemy'), b = new SmallBattle({ combatants: [a, e], battlefield: f, rules: V34_OVERFLOW_D20, seed: 'saved-walls' });
+  const a = unit('a', 'ally'), e = unit('e', 'enemy'), b = new SmallBattle({ combatants: [a, e], battlefield: f,  seed: 'saved-walls' });
   b.start(); b.turnOrder = ['a', 'e']; b.turnIndex = 0; e.pos = 566;
   return { a, b };
 }

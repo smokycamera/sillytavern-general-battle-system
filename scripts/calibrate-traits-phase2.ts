@@ -1,7 +1,7 @@
 /** P2：48个配对种子的机械对照，随后独立运行关键地图的完整AI。只写诊断/报告。 */
 import { mkdirSync,writeFileSync,readFileSync } from 'node:fs';
 import { generateUnit, prepareCombatModel,prepareTraitModel,prepareTraitLevelModel,prepareItemModel,prepareSkillModel,
-  V17_OVERFLOW_D20,V17_OVERFLOW_TW,SeededRng,resolveAttack,previewAttack,standardConditionMap,traitRegistry,
+  SMALL_RULES,MASS_RULES,SeededRng,resolveAttack,previewAttack,standardConditionMap,traitRegistry,
   memberHealth,applyRecovery,recoveryCapacity,healingYield,regenerationAmount,settleRegeneration,compileSkill,
   parseSkillMechanism,skillMechanismId,prepareCondition,applySkillCondition,beginControlActivation,finishControlActivation,
   controlPolicy,SmallBattle,MassBattle,standardField,upgradeCombatSkills, type Combatant,type RulePack,
@@ -9,7 +9,7 @@ import { generateUnit, prepareCombatModel,prepareTraitModel,prepareTraitLevelMod
 const defs=standardConditionMap(),reg=traitRegistry(),levels=[1,5,8,10],samples=48;
 type Mode='small'|'mass';
 function make(id:string,mode:Mode,L:number,traits:string[]=[],armorLevel=3,hero=false):Combatant {
-  const rules=mode==='small'?V17_OVERFLOW_D20:V17_OVERFLOW_TW;
+  const rules=mode==='small'?SMALL_RULES:MASS_RULES;
   const u=generateUnit({name:id,side:id.startsWith('a')?'ally':'enemy',scale:mode==='small'||hero?'hero':'company',level:5,hpMax:mode==='mass'&&!hero?30:undefined,
     rulesVersion:'v2',damageModel:'wounds-v2',traits,traitLevels:Object.fromEntries(traits.map(t=>[t,L])),weaponClass:traits.includes('sharpshooter')?'rifle':'sword',weaponLevel:5,armorTier:1,armorLevel}, {seed:id,noVariance:true}).unit;
   u.id=id;prepareCombatModel(u,rules);prepareTraitModel(u,rules);prepareItemModel(u,rules);prepareTraitLevelModel(u,rules);prepareSkillModel(u,rules);
@@ -27,7 +27,7 @@ if(!skipMechanical)for(const mode of ['small','mass'] as const)for(const scenari
   for(let seed=0;seed<samples;seed++) {
     const a=make('a',mode,L,scenario==='近战协作'?['melee-master','berserk']:scenario==='恢复组合'?['regen','medic','guardian']:[]);
     const e=make('e',mode,L,scenario==='守护防御'?['guardian']:[],scenario==='实物护甲对照'?L:3);
-    const rules:RulePack=mode==='small'?V17_OVERFLOW_D20:V17_OVERFLOW_TW,rng=new SeededRng('p2-pair:'+seed);
+    const rules:RulePack=mode==='small'?SMALL_RULES:MASS_RULES,rng=new SeededRng('p2-pair:'+seed);
     const opts=(s:Combatant,t:Combatant)=>({attacker:s,defender:t,rules,conditionDefs:defs,traitRegistry:reg,distance:1,ranged:false});
     if(!seed)preview=previewAttack(opts(a,e)).expectedDamage;
     let outgoing=0,incoming=0,healing=0,n=0,used=0,sp=0;
@@ -62,7 +62,7 @@ for(const mode of (['small','mass'] as const).filter(m=>!onlyMode||m===onlyMode)
   }
   const field=standardField();field.tiles.fill('open');field.objective={...field.objective,kind:'annihilation'};
   if(map==='地形恢复编队') {for(let c=14;c<35;c++)field.tiles[c]=c%2?'forest':'rough';field.environment=['forest'];}
-  const rules=mode==='small'?V17_OVERFLOW_D20:V17_OVERFLOW_TW;
+  const rules=mode==='small'?SMALL_RULES:MASS_RULES;
   const b=mode==='small'?new SmallBattle({combatants:units,battlefield:field,rules,seed:'p2-ai:'+seed}):new MassBattle({combatants:units,rules,field:{tags:map==='地形恢复编队'?['forest']:[]},formationSlots:3,seed:'p2-ai:'+seed});
   b.start();
   if(b instanceof SmallBattle){units[0]!.pos=37;units[1]!.pos=38;units[2]!.pos=23;units[3]!.pos=24;}

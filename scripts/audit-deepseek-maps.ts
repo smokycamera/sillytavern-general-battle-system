@@ -1,7 +1,7 @@
 /** Explicit, opt-in live audit. Credentials are read at runtime and never written to the report. */
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { LlmContextController, type LlmEncounterContext } from '../panel/src/llm-context.js';
-import { generatedLayeredField, generateUnit, SmallBattle, V11_OVERFLOW_D20, type BattlefieldSpec, type BattlefieldScene } from '../engine/src/index.js';
+import { generatedLayeredField, generateUnit, SmallBattle, SMALL_RULES, type BattlefieldSpec, type BattlefieldScene } from '../engine/src/index.js';
 import { prepareBattleObjective } from '../panel/src/battle-setup.js';
 import type { InteriorUse, InteriorPattern } from '../engine/src/small/interior-plan.js';
 import { geometrySignature } from '../engine/src/small/map-metrics.js';
@@ -90,7 +90,7 @@ async function run(s:Scenario, repeat:number) {
     result=await new LlmContextController(request).select({roster,setup:{mode:'small',field:'plains',lighting:'day',mapLayout:'standard',objectiveMode:'auto',siegeAttacker:'ally'},messages:[{id:'scene',role:'assistant',text:s.text,completed:true}],scope:seed},settings,()=>true,r=>{
       field=generatedLayeredField(seed,7,13,[r.field],{roster,plan:r.battlefieldPlan,attackingSide:r.siegeAttacker,unitBindings:r.unitBindings});
       field=prepareBattleObjective(field,roster,r.objectiveMode,undefined,r.siegeAttacker,r.vipId);
-      const battle=new SmallBattle({battlefield:field,combatants:structuredClone(roster),rules:V11_OVERFLOW_D20,seed});battle.start();
+      const battle=new SmallBattle({battlefield:field,combatants:structuredClone(roster),rules:SMALL_RULES,seed});battle.start();
       const snap=battle.toSnapshot();
       if(JSON.stringify(SmallBattle.fromSnapshot(structuredClone(snap)).toSnapshot())!==JSON.stringify(snap)) throw Error('Snapshot restore differed');
       field=battle.battlefield;

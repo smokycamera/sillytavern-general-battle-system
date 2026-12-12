@@ -1,21 +1,15 @@
+import { prepareRosterUnit } from './roster-preparation.js';
 import { parsePlatform, platformText, validatePlatform } from '../../engine/src/platforms.js';
 import { validateEnhancements, type Enhancements } from '../../engine/src/enhancements.js';
 import { rebaseUnitStats } from './unit-set.js';
-import { prepareTraitLevelModel } from '../../engine/src/trait-level-model.js';
-import { V11_OVERFLOW_D20, V12_OVERFLOW_D20, V23_OVERFLOW_D20, V33_OVERFLOW_D20, V34_OVERFLOW_D20, V36_OVERFLOW_D20 } from '../../engine/src/rules.js';
-import { prepareSkillModel } from '../../engine/src/skill-model.js';
-import { prepareItemModel } from '../../engine/src/item-model.js';
-import { prepareArmsModel } from '../../engine/src/arms.js';
-import { prepareTraitModel } from '../../engine/src/trait-model.js';
-import { spCapacity, prepareResourceModel } from '../../engine/src/resources.js';
+import { SMALL_RULES } from '../../engine/src/rules.js';
+import { spCapacity } from '../../engine/src/resources.js';
 import { prepareCombatModel,nominalLife } from '../../engine/src/combat-model.js';
 import { prepareArmorWearModel } from '../../engine/src/armor-wear.js';
 import { prepareRegenerationModel } from '../../engine/src/regeneration-model.js';
 import { capSingleLife } from '../../engine/src/health-limits.js';
 import {setMemberMaximum} from '../../engine/src/member-health.js';
-import { upgradeCombatSkills } from '../../engine/src/skill-upgrade.js';
-import { V5_D20, V6_D20 } from '../../engine/src/rules.js';
-import { BODY } from '../../engine/src/body.js';
+
 import { skillDefinitionKnown, skillDefinitionName } from '../../engine/src/skill-catalog.js';
 import { generateUnit, compileItem, equipmentReason, validateMount, learnAbilities, normalizeBakedTraitStats, narrativeTraitList, isGradedTrait, ABILITY_BLUEPRINTS, abilityPower, type Combatant, type GenerateInput, type Trait, type ItemMechanics } from '../../engine/src/index.js';
 import { equipmentDraft, equipmentSpecification, type EquipmentDraft } from './equipment-form.js';
@@ -91,10 +85,10 @@ function setGear(u: Combatant, d: UnitDraft, oldDraft?: UnitDraft): void {
 export function buildUnit(d: UnitDraft, registry: Map<string, Trait>, seed: string): Combatant {
   const input = identityInput(d), weapon = d.primaryEnabled === false ? undefined : equipmentSpecification(d.primary), armor = equipmentSpecification(d.armor);
   if (weapon && weapon.kind !== 'weapon' || armor.kind !== 'armor') throw Error('装备类型无效');
-  let unit = generateUnit({ ...input, unarmed: !weapon, weaponClass: weapon?.mechanism, weaponLevel: weapon?.power, armorTier: armor.tier, armorLevel: armor.power, preparedAbilityIds: [] }, { seed, registry, skillModel: 'skills-v4' }).unit;
+  let unit = generateUnit({ ...input, unarmed: !weapon, weaponClass: weapon?.mechanism, weaponLevel: weapon?.power, armorTier: armor.tier, armorLevel: armor.power, preparedAbilityIds: [] }, { seed, registry, skillModel: SMALL_RULES.skillModel }).unit;
   setGear(unit, d); unit = learnAbilities(unit, [], { prepared: d.autoPrepare ? undefined : d.skills.filter((s) => s.prepared).map((s) => unit.abilities.find((a) => a.id === s.instanceId || a.definitionId === s.id && a.name === (s.name.trim() || skillDefinitionName(s.id)))?.id ?? s.id) });
-  prepareSkillModel(unit, V23_OVERFLOW_D20); prepareCombatModel(unit,d.numericModel ? V33_OVERFLOW_D20 : V6_D20,(d.memberHp??'').trim()?capSingleLife(integer(d.memberHp!,1,Number.MAX_SAFE_INTEGER,'成员最大生命'), d.damageModel):undefined); upgradeCombatSkills(unit);
-  prepareResourceModel(unit, V11_OVERFLOW_D20); prepareArmsModel(unit, V34_OVERFLOW_D20); prepareTraitModel(unit, V23_OVERFLOW_D20); prepareItemModel(unit, V23_OVERFLOW_D20); prepareTraitLevelModel(unit, V36_OVERFLOW_D20);
+  const memberHp = d.memberHp?.trim() ? capSingleLife(integer(d.memberHp, 1, Number.MAX_SAFE_INTEGER, '成员最大生命'), d.damageModel) : undefined;
+  prepareRosterUnit(unit, memberHp);
   unit.resources.SP = spCapacity(unit); normalizeBakedTraitStats(unit, registry); return unit;
 }
 /** 只编译变更的配方；名称、体型和训练显示不重掷其他实物。 */
@@ -135,9 +129,9 @@ export function editUnitBuild(previous: UnitRecord, d: UnitDraft, registry: Map<
   }
   unit.platform = input.platform; unit.seats = input.seats;
   unit.body = input.body; unit.mount = input.mount; unit.speedTier = input.speedTier; validateMount(unit); validatePlatform(unit);
-  prepareCombatModel(unit,unit.damageModel==='wounds-v2'?V6_D20:V5_D20);
-  prepareArmorWearModel(unit,d.numericModel ? V33_OVERFLOW_D20 : {});
-  prepareRegenerationModel(unit,d.numericModel ? V33_OVERFLOW_D20 : {});
+  prepareCombatModel(unit,SMALL_RULES);
+  prepareArmorWearModel(unit,SMALL_RULES);
+  prepareRegenerationModel(unit,SMALL_RULES);
   if (unit.formation && d.memberHp?.trim() && (!bonusesChanged || d.memberHp !== oldDraft.memberHp)) {
     setMemberMaximum(unit, integer(d.memberHp, 1, Number.MAX_SAFE_INTEGER, '成员最大生命'));
   }

@@ -4,15 +4,14 @@
 import { mkdirSync, readFileSync, appendFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
-import { generateUnit, SmallBattle, MassBattle, generatedField, rulesById,
+import { generateUnit, SmallBattle, MassBattle, generatedField, CURRENT_BATTLE_RULES,
   traitRegistry, memberHealth, memberHealthMax, validateMemberHealth, skillDefinitionId, grantBarrier,
   type Combatant, type GenerateInput } from '../engine/src/index.js';
 const arg=(key:string,fallback:string)=>process.argv.find(a=>a.startsWith('--'+key+'='))?.split('=').slice(1).join('=')??fallback;
 const label=arg('label','bands'),out=arg('out','artifacts/instance-variance'),phase=arg('phase','discovery');
 const only=arg('only',''),production=arg('production','false')==='true';
-const ruleVersion=arg('rules','v11');
-if(!['v9','v10','v11'].includes(ruleVersion))throw Error('Unknown audit rules');
-const smallRules=rulesById(ruleVersion+'-overflow-d20'),massRules=rulesById(ruleVersion+'-overflow-tw');
+const { small: smallRules, mass: massRules } = CURRENT_BATTLE_RULES;
+const ruleVersion = smallRules.id;
 const limit=Number(arg('limit','999999')),offset=Number(arg('offset',phase==='holdout'?'104729':'0'));
 const shard=Number(arg('shard','0')),shards=Number(arg('shards','1'));
 mkdirSync(out,{recursive:true});

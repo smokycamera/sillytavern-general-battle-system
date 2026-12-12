@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyXp, xpProgress, generateUnit, prepareCombatModel, V23_OVERFLOW_D20, traitRegistry,
+import { applyXp, xpProgress, generateUnit, prepareCombatModel, SMALL_RULES, traitRegistry,
   compileWornEffects, anchoredWeaponLabel, type Ability, type Combatant } from '../../engine/src/index.js';
 import { narrativeProjection } from './narrative-controller.js';
 import { unitRecordFromCombatant } from './unit-state.js';
@@ -12,7 +12,7 @@ function unit(scale: 'hero' | 'company'): Combatant {
   const u = generateUnit({ name: scale, scale, side: 'ally', rulesVersion: 'v2', damageModel: 'wounds-v2',
     level: 1, hpMax: 10, hp: 6, weaponClass: 'sword', weaponLevel: 1, armorTier: 0, traits: [] },
   { registry, seed: scale, noVariance: true }).unit;
-  u.id = scale; prepareCombatModel(u, V23_OVERFLOW_D20);
+  u.id = scale; prepareCombatModel(u, SMALL_RULES);
   return u;
 }
 

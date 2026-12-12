@@ -1,21 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import {
   generateUnit, traitRegistry, narrativeTrait, traitCatalog, collectMods, resolveStack, standardConditionMap, prepareTraitModel,
-  V12_OVERFLOW_D20, V13_OVERFLOW_D20, V13_OVERFLOW_TW, SmallBattle, MassBattle, standardField, activeTraitIds, equipmentTraitIds,
+  SMALL_RULES, SmallBattle, standardField, activeTraitIds,
   groundToAirRangePenalty, canSpot, healingYield, effectiveProtection, traitPrerequisiteReason, applyHealthLoss, applyCombatDamage, conditionChance, pushPreview, tileCost, movementPoints,
-  equipmentLoad, decideMorale, lifestealRecovery, entrench, entrenched, worksLabel, situationalTraitMods, agileDisengage, poisonFactor, conditionImmunity, prepareCombatModel, previewAttack,
-  type Combatant, type GenerateInput, type ObservationContext,
+  equipmentLoad, decideMorale, lifestealRecovery, entrench, entrenched, situationalTraitMods, agileDisengage, poisonFactor, conditionImmunity, prepareCombatModel, previewAttack,
+  type Combatant, type GenerateInput, type ObservationContext
 } from '../src/index.js';
 
 const registry = traitRegistry();
 const defs = standardConditionMap();
-function make(id: string, extra: Partial<GenerateInput> = {}, rules: { traitModel?: 'traits-v1' } = V13_OVERFLOW_D20): Combatant {
+function make(id: string, extra: Partial<GenerateInput> = {}, rules: { traitModel?: 'traits-v1' } = SMALL_RULES): Combatant {
   const unit = generateUnit({ name: id, side: id.startsWith('a') ? 'ally' : 'enemy', rulesVersion: 'v2', damageModel: 'wounds-v2', scale: 'hero', level: 3,
     weaponClass: 'sword', weaponLevel: 4, armorTier: 0, traits: [], ...extra }, { seed: id, registry, noVariance: true }).unit;
   unit.id = id; prepareTraitModel(unit, rules); return unit;
 }
-const def = (unit: Combatant, ctx: Parameters<typeof collectMods>[1]) => resolveStack(collectMods(unit, ctx, defs, [], registry), 'def', ctx).flatTotal;
-const ward = (unit: Combatant, ctx: Parameters<typeof collectMods>[1]) => resolveStack(collectMods(unit, ctx, defs, [], registry), 'ward', ctx).multTotal;
+
 const atk = (unit: Combatant, ctx: Parameters<typeof collectMods>[1]) => resolveStack(collectMods(unit, ctx, defs, [], registry), 'atk', ctx).flatTotal;
 const dmg = (unit: Combatant, ctx: Parameters<typeof collectMods>[1]) => resolveStack(collectMods(unit, ctx, defs, [], registry), 'dmg', ctx).multTotal;
 
@@ -48,60 +47,15 @@ describe('正文特质名', () => {
 });
 
 describe('V13 行为与 V12 冻结规则', () => {
-  it('工事只在据守位置生效，离开失效、回到原位恢复，在别处休整后改在新位置；V12 仍处处生效', () => {
-    const v13 = make('e-fort', { traits: ['fortification'] }), v12 = make('e-old', { traits: ['fortification'] }, V12_OVERFLOW_D20), foe = make('a-foe');
-    v13.pos = 10; v12.pos = 10; foe.pos = 30;
-    const ctx = { ranged: true, defender: foe, attacker: v13 };
-    expect(def(v13, ctx)).toBe(0); expect(entrench(v13, 'small')).toBe(true); expect(entrenched(v13)).toBe(true);
-    expect(def(v13, ctx)).toBe(3); expect(ward(v13, ctx)).toBeCloseTo(0.7);
-    v13.pos = 11; expect(def(v13, ctx)).toBe(0);
-    v13.pos = 10; expect(def(v13, ctx)).toBe(3);
-    v13.pos = 11; expect(entrench(v13, 'small')).toBe(true); expect(v13.entrenchedAt).toBe(11); expect(def(v13, ctx)).toBe(3);
-    v12.pos = 99; expect(def(v12, { ...ctx, attacker: v12 })).toBe(3);
-  });
   it('伤害预览分得清是否站在阵地上：抽样缓存不把阵地里的结果借给移出阵地的同一单位', () => {
     const fort = make('e-cache', { traits: ['fortification'] }), foe = make('a-cache', { weaponClass: 'rifle' });
-    for (const unit of [fort, foe]) prepareCombatModel(unit, V13_OVERFLOW_D20);
+    for (const unit of [fort, foe]) prepareCombatModel(unit, SMALL_RULES);
     fort.pos = 10; foe.pos = 40; entrench(fort, 'small');
-    const opts = { attacker: foe, defender: fort, rules: V13_OVERFLOW_D20, conditionDefs: defs, traitRegistry: registry, ranged: true, distance: 4 };
+    const opts = { attacker: foe, defender: fort, rules: SMALL_RULES, conditionDefs: defs, traitRegistry: registry, ranged: true, distance: 4 };
     const inside = previewAttack(opts).expectedDamage;
     fort.pos = 11; const outside = previewAttack(opts).expectedDamage;
     expect(outside).toBeGreaterThan(inside);
     fort.pos = 10; expect(previewAttack(opts).expectedDamage).toBe(inside);
-  });
-  it('工事状态说明：尚未构筑、据守、离开；没有工事或 V12 战斗不显示', () => {
-    const unit = make('e-w', { traits: ['fortification'] }); unit.pos = 5;
-    expect(worksLabel(unit)).toMatch(/^尚未构筑工事/);
-    entrench(unit, 'small'); expect(worksLabel(unit)).toMatch(/^据守工事/);
-    unit.pos = 6; expect(worksLabel(unit)).toMatch(/^已离开工事/);
-    expect(worksLabel(make('e-n'))).toBeUndefined();
-    const old = make('e-o', { traits: ['fortification'] }, V12_OVERFLOW_D20); old.pos = 5; expect(worksLabel(old)).toBeUndefined();
-  });
-  it('工兵攻击无视工事，V13 不再有攻城环境攻击+2', () => {
-    const fort = make('e-fort', { traits: ['fortification'] }), sapper = make('a-sap', { traits: ['siege-breaker'] }), old = make('a-old', { traits: ['siege-breaker'] }, V12_OVERFLOW_D20);
-    fort.pos = 3; entrench(fort, 'small');
-    expect(def(fort, { defender: sapper, attacker: fort })).toBe(0);
-    expect(def(fort, { defender: make('a-plain'), attacker: fort })).toBe(3);
-    expect(atk(sapper, { fieldTags: ['siege'], defender: fort })).toBe(0);
-    expect(atk(old, { fieldTags: ['siege'], defender: fort })).toBe(2);
-  });
-  it('拒马不再需要长兵器，对骑乘与载具攻击+2、伤害×1.25；V12 仍需长兵器', () => {
-    const pike = make('a-pike', { traits: ['pike-wall'], weaponClass: 'rifle' }), rider = make('e-rider', { mount: true }), old = make('a-old', { traits: ['pike-wall'], weaponClass: 'rifle' }, V12_OVERFLOW_D20);
-    expect(atk(pike, { defender: rider })).toBe(2); expect(dmg(pike, { defender: rider })).toBeCloseTo(1.25);
-    expect(atk(pike, { defender: make('e-foot') })).toBe(0);
-    expect(atk(old, { defender: rider })).toBe(0);
-  });
-  it('散兵：个体范围伤害减半且没有近战代价；编队另有近战防御−1；步枪类编队自动获得，火枪线列不会', () => {
-    const hero = make('a-hero', { traits: ['loose-formation'] }), oldHero = make('a-oh', { traits: ['loose-formation'] }, V12_OVERFLOW_D20);
-    expect(ward(hero, { area: true })).toBeCloseTo(0.5); expect(def(hero, { distance: 1 })).toBe(0);
-    expect(ward(oldHero, { area: true })).toBe(1);
-    const company = (weaponClass: string, rules = V13_OVERFLOW_D20) => make('a-co-' + weaponClass, { scale: 'company', hpMax: 100, weaponClass, armorTier: 1 }, rules);
-    expect(equipmentTraitIds(company('rifle'))).toContain('loose-formation');
-    expect(activeTraitIds(company('energy'))).toContain('loose-formation');
-    expect(activeTraitIds(company('firearm'))).not.toContain('loose-formation');
-    expect(activeTraitIds(company('rifle', V12_OVERFLOW_D20))).not.toContain('loose-formation');
-    const rifles = company('rifle');
-    expect(ward(rifles, { area: true })).toBeCloseTo(0.5); expect(def(rifles, { distance: 1 })).toBe(-1);
   });
 });
 
@@ -126,7 +80,7 @@ describe('新增特质', () => {
   it('医护：施放治疗×1.25；编队伤亡每4名救3名，余量跨次累计', () => {
     const medic = make('a-med', { traits: ['medic'] }), plain = make('a-plain'), hero = make('a-hurt');
     expect(healingYield(medic, hero, 20)).toBe(25); expect(healingYield(plain, hero, 20)).toBe(20);
-    const company = (traits: string[]) => { const u = make('a-co', { scale: 'company', hpMax: 100, traits }); prepareCombatModel(u, V13_OVERFLOW_D20); u.recoverableWounded = 0; return u; };
+    const company = (traits: string[]) => { const u = make('a-co', { scale: 'company', hpMax: 100, traits }); prepareCombatModel(u, SMALL_RULES); u.recoverableWounded = 0; return u; };
     const withMedic = company(['medic']), without = company([]);
     for (const unit of [withMedic, without]) for (let i = 0; i < 4; i++) applyCombatDamage(unit, unit.formation!.memberHp * 3, 3);
     expect(withMedic.hp).toBe(88); expect(without.hp).toBe(88);
@@ -194,7 +148,7 @@ describe('战斗接入', () => {
   it('小战开战即在开战格构筑工事；离开后原地完整休整一轮重新构筑', () => {
     const field = standardField(); field.tiles.fill('open');
     const defender = make('e-fort', { traits: ['fortification'] }), attacker = make('a-att');
-    const battle = new SmallBattle({ combatants: [attacker, defender], rules: V13_OVERFLOW_D20, rng: { seed: 'f', next: () => 0.5, d: (n: number) => Math.ceil(n / 2) }, traitRegistry: registry, battlefield: field, field: { tags: ['plains'] } });
+    const battle = new SmallBattle({ combatants: [attacker, defender],  rng: { seed: 'f', next: () => 0.5, d: (n: number) => Math.ceil(n / 2) }, traitRegistry: registry, battlefield: field, field: { tags: ['plains'] } });
     battle.start();
     const unit = battle.combatants.find((u) => u.id === 'e-fort')!;
     expect(unit.entrenchedAt).toBe(unit.pos); expect(entrenched(unit)).toBe(true);
@@ -207,7 +161,7 @@ describe('战斗接入', () => {
     const defender = make('e-hold', { traits: works ? ['fortification'] : [], weaponClass: defenderWeapon, archetype: defenderWeapon === 'sword' ? 'infantry' : 'ranged' });
     const archer = make('a-bow', { weaponClass: 'bow', archetype: 'ranged' }), second = make('a-bow2', { weaponClass: 'bow', archetype: 'ranged' });
     defender.pos = 3; archer.pos = 87; second.pos = 89;
-    const battle = new SmallBattle({ combatants: [archer, second, defender], rules: V13_OVERFLOW_D20, battlefield: field, field: { tags }, seed: 'hold', traitRegistry: registry });
+    const battle = new SmallBattle({ combatants: [archer, second, defender],  battlefield: field, field: { tags }, seed: 'hold', traitRegistry: registry });
     battle.start(); battle.byId('a-bow').pos = archerAt;
     for (let i = 0; i < 4 && battle.active?.id !== 'e-hold'; i++) battle.endTurn();
     battle.autoAction('e-hold');
@@ -226,21 +180,12 @@ describe('战斗接入', () => {
   });
   it('开战时没能构筑工事的单位，原地完整休整一轮后构筑', () => {
     const field = standardField(); field.tiles.fill('open');
-    const battle = new SmallBattle({ combatants: [make('a-att'), make('e-late', { traits: ['fortification'] })], rules: V13_OVERFLOW_D20, rng: { seed: 'w', next: () => 0.5, d: (n: number) => Math.ceil(n / 2) }, traitRegistry: registry, battlefield: field, field: { tags: ['plains'] } });
+    const battle = new SmallBattle({ combatants: [make('a-att'), make('e-late', { traits: ['fortification'] })], rules: SMALL_RULES, rng: { seed: 'w', next: () => 0.5, d: (n: number) => Math.ceil(n / 2) }, traitRegistry: registry, battlefield: field, field: { tags: ['plains'] } });
     battle.start();
     const unit = battle.byId('e-late'); delete unit.entrenchedAt;
     for (let i = 0; i < 4 && battle.active?.id !== 'e-late'; i++) battle.endTurn();
     battle.endTurn();
     expect(unit.entrenchedAt).toBe(unit.pos);
     expect(battle.log.some((e) => e.text.includes('原地休整，构筑工事'))).toBe(true);
-  });
-  it('会战开战即在开战阵位构筑工事，V12 会战不记录', () => {
-    for (const rules of [V13_OVERFLOW_TW, { ...V13_OVERFLOW_TW, traitModel: undefined, id: 'v12-overflow-tw' }]) {
-      const defender = make('e-fort', { scale: 'company', hpMax: 50, traits: ['fortification'] }), attacker = make('a-att', { scale: 'company', hpMax: 50 });
-      const battle = new MassBattle({ combatants: [attacker, defender], rules: rules as typeof V13_OVERFLOW_TW, traitRegistry: registry, seed: 'mass-fort' });
-      battle.start();
-      const unit = battle.combatants.find((u) => u.id === 'e-fort')!;
-      expect(unit.entrenchedAt !== undefined).toBe(rules.traitModel === 'traits-v1');
-    }
   });
 });

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { attachCarriedItems, compileItem, generateUnit, parseSkillMechanism, skillMechanismId, SmallBattle, standardField, traitRegistry, V34_OVERFLOW_D20 } from '../src/index.js';
+import { attachCarriedItems, compileItem, generateUnit, parseSkillMechanism, skillMechanismId, SmallBattle, standardField, traitRegistry } from '../src/index.js';
 import { createStructure } from '../src/small/layers.js';
 
 const registry = traitRegistry();
@@ -14,7 +14,7 @@ function setup(quick = false) {
   const t = hero('t', quick ? 'ally' : 'enemy'), e = hero('e', 'enemy'), f = standardField(8, 10);
   f.tiles.fill('open'); f.layerVersion = 1; f.structures = f.tiles.map(() => null);
   f.structures[36] = createStructure('wall', 3, { top: true });
-  const b = new SmallBattle({ combatants: [a, t, e], battlefield: f, rules: V34_OVERFLOW_D20, seed: 'wall-item' });
+  const b = new SmallBattle({ combatants: [a, t, e], battlefield: f,  seed: 'wall-item' });
   b.start(); b.turnOrder = ['a', 't', 'e']; b.turnIndex = 0;
   a.pos = 35; t.pos = 36; t.elevation = 1; t.hp = Math.max(1, t.hp - 10); e.pos = 79;
   return { a, t, b, ability: a.abilities.find(x => x.itemSourceId)! };

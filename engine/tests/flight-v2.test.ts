@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { generateUnit, SmallBattle, standardField, traitRegistry, V2_D20, LITE_D20, type Combatant } from '../src/index.js';
+import { generateUnit, SmallBattle, standardField, traitRegistry, type Combatant } from '../src/index.js';
 import { unitRecordFromCombatant, materializeUnitRecord } from '../../panel/src/unit-state.js';
 const registry = traitRegistry();
 function unit(id: string, side: Combatant['side'], traits: string[] = [], weaponClass: 'sword' | 'bow' = 'sword') {
@@ -7,15 +7,10 @@ function unit(id: string, side: Combatant['side'], traits: string[] = [], weapon
 }
 function battle() {
   const a = unit('a', 'ally', ['flying']), b = unit('b', 'enemy'); const field = standardField(); field.tiles.fill('open');
-  const battle = new SmallBattle({ rules: V2_D20, combatants: [a, b], battlefield: field, seed: 'flight' }); battle.start(); battle.turnOrder = ['a', 'b']; battle.turnIndex = 0;
+  const battle = new SmallBattle({  combatants: [a, b], battlefield: field, seed: 'flight' }); battle.start(); battle.turnOrder = ['a', 'b']; battle.turnIndex = 0;
   a.pos = 31; b.pos = 10; return { a, b, battle, field: battle.battlefield! };
 }
 describe('有限飞行与真实空地状态', () => {
-  it('进行中的旧规则不自动获得新版飞行，空中状态要求V2二维战场', () => {
-    const a = unit('a', 'ally', ['flying']), b = unit('b', 'enemy');
-    const legacy = new SmallBattle({ rules: LITE_D20, combatants: [a, b], battlefield: standardField(), seed: 'legacy-flight' }); legacy.start(); expect(a.airborne).toBeUndefined();
-    a.airborne = true; expect(() => new SmallBattle({ rules: V2_D20, combatants: [a, b], seed: 'no-map' })).toThrow('二维');
-  });
   it('起飞触发地面借机且只花同一反应预算，移动耗尽后拒绝起落', () => {
     const { a, b, battle: battle0 } = battle(); b.pos = 24;
     battle0.changeFlight(a.id, false); battle0.changeFlight(a.id, true); expect(battle0.reactionSpent.has(b.id)).toBe(true);
@@ -25,7 +20,7 @@ describe('有限飞行与真实空地状态', () => {
   });
   it('警戒控制击落后立即终止旧飞行路径，不继续穿墙或重复移动', () => {
     const { a, b, battle: battle0, field } = battle(); field.tiles[24] = 'wall';
-    b.weapon = unit('gunner', 'enemy', [], 'bow').weapon; b.weapon!.range = 5; b.base.atk = 100;
+    b.weapon = unit('gunner', 'enemy', [], 'bow').weapon; b.weapon!.range = 5; b.base.atk = 100; delete a.armor;
     battle0.traitRegistry.set('grounding-shot', { id: 'grounding-shot', name: '震慑射击', desc: '仅用于控制反应测试', effects: [{ kind: 'onHitCondition', conditionId: 'stunned', dur: 2 }] }); b.traits.push('grounding-shot');
     battle0.overwatch.add(b.id); battle0.moveTo(a.id, 17);
     expect(a.airborne).toBe(false); expect(a.conditions.some((c) => c.id === 'stunned')).toBe(true);
@@ -82,10 +77,10 @@ describe('有限飞行与真实空地状态', () => {
     const restored = SmallBattle.fromSnapshot(JSON.parse(JSON.stringify(battle0.toSnapshot()))); expect(restored.byId(a.id).hp).toBe(a.hp);
   });
   it('致死技能先记录技能再记录阵亡，死亡飞行单位不再生成零伤迫降事件', () => {
-    const { a, b, battle: battle0 } = battle(); a.hp = 1; a.pos = 31; b.pos = 24; b.base.atk = 100;
+    const { a, b, battle: battle0 } = battle(); a.hp = 1; a.pos = 31; b.pos = 24; b.base.atk = 100; delete a.armor;
     b.abilities = [{ id: 'execute', name: '斩落', target: 'enemy', range: { metric: 'grid', min: 0, max: 5 }, effects: [{ op: 'damage', baseDice: '100d100' }] }];
     b.preparedAbilityIds = ['execute']; battle0.turnOrder = ['b', 'a']; battle0.turnIndex = 0;
-    expect(battle0.useAbility(b.id, 'execute', a.id).ok).toBe(true);
+    battle0.rng.d = n => n; expect(battle0.useAbility(b.id, 'execute', a.id).ok).toBe(true);
     const abilityAt = battle0.log.findIndex((e) => e.kind === 'ability' && e.text.startsWith('b 使用【斩落】'));
     const deathAt = battle0.log.findIndex((e) => e.kind === 'death' && e.participants?.includes(a.id));
     expect(abilityAt).toBeGreaterThanOrEqual(0); expect(deathAt).toBeGreaterThan(abilityAt);

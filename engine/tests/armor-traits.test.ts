@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { activeTraitIds, equipmentTraitIds, traitStatAdjustments, grantTraitSource, expireTraitSources, generateUnit, traitRegistry,
-  standardConditionMap, collectMods, resolveStack, SmallBattle, MassBattle, V4_D20, V4_TW, standardField, anchoredProtection,
-  applyXp, type Combatant } from '../src/index.js';
+  standardConditionMap, collectMods, resolveStack, SmallBattle, MassBattle, standardField, anchoredProtection,
+  applyXp, type Combatant
+} from '../src/index.js';
 import { trainingEdge } from '../src/enhancements.js';
 import { materializeUnitRecord, unitRecordFromCombatant } from '../../panel/src/unit-state.js';
 import { createInventoryItem, prepareInventoryTransaction, prepareInventoryState, type InventorySave } from '../../panel/src/inventory-state.js';
@@ -64,8 +65,8 @@ describe('装备自动重装特质', () => {
     for (const tier of [3, 4] as const) {
       const a = unit(0, [], 'a'), d = unit(tier), rng = { seed: 'hit', next: () => 0, d: (n: number) => n };
       const field = standardField(); field.tiles.fill('open');
-      const b = mode === 'small' ? new SmallBattle({ combatants: [a, d], rules: V4_D20, battlefield: field, rng, traitRegistry: registry })
-        : new MassBattle({ combatants: [a, d], rules: V4_TW, rng, traitRegistry: registry });
+      const b = mode === 'small' ? new SmallBattle({ combatants: [a, d],  battlefield: field, rng, traitRegistry: registry })
+        : new MassBattle({ combatants: [a, d],  rng, traitRegistry: registry });
       b.start();
       expect(resolveStack(collectMods(d, {}, conditionDefs, [], registry), 'spd', {}).flatTotal).toBe(-(tier - 2));
       let preview, result;

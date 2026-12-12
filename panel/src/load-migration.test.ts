@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { generateUnit, SmallBattle, V25_OVERFLOW_D20, type Combatant } from '../../engine/src/index.js';
+import { generateUnit, SmallBattle, SMALL_RULES, type Combatant } from '../../engine/src/index.js';
 import { compileItem, type ItemSpecification } from '../../engine/src/items.js';
 import { equipmentCapacity, equipmentLoad } from '../../engine/src/equipment-load.js';
 import { movementPoints } from '../../engine/src/tactics.js';
@@ -62,7 +62,7 @@ it('车载护甲、机炮、弩、法杖、能量盾与重量修正按各自原�
 it('进行中完全跳过；结算只更新档案，原战斗快照和战报保持逐字相同', () => {
   const save = oldLoadSave(), unit = save.storage![0]!.snapshot!;
   const enemy = generateUnit({ name: '敌', side: 'enemy', scale: 'company', level: 4, rulesVersion: 'v2', traits: [] }, { seed: 'enemy' }).unit;
-  const battle = new SmallBattle({ combatants: [unit, enemy], seed: 'frozen', rules: V25_OVERFLOW_D20 }); battle.start();
+  const battle = new SmallBattle({ combatants: [unit, enemy], seed: 'frozen', rules: SMALL_RULES }); battle.start();
   const active = { ...save, battle: { kind: 'small' as const, snap: battle.toSnapshot() }, reports: [{ old: '原战报' }] };
   const snapshot = JSON.stringify(active.battle);
   expect(migrateOutOfBattleLoads(active)).toBe(active);

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { generateUnit, SmallBattle, MassBattle, standardField, traitRegistry, V2_D20, V2_TW, type Combatant } from '../src/index.js';
+import { generateUnit, SmallBattle, MassBattle, standardField, traitRegistry, type Combatant } from '../src/index.js';
 import { movementPoints } from '../src/tactics.js';
 import { formationNode } from '../src/mass/formation.js';
 const registry=traitRegistry();
@@ -10,7 +10,7 @@ const make=(id:string, side:'ally'|'enemy'='ally')=>{
 function small(side:'ally'|'enemy'='ally') {
  const a=make('a',side), b=make('b',side==='ally'?'enemy':'ally');
  const field=standardField();field.tiles.fill('open');
- const battle=new SmallBattle({combatants:[a,b],rules:V2_D20,battlefield:field,traitRegistry:registry,seed:'routing'});battle.start();
+ const battle=new SmallBattle({combatants:[a,b],battlefield:field,traitRegistry:registry,seed:'routing'});battle.start();
  a.pos=side==='ally'?10:52;b.pos=side==='ally'?0:62;a.morale=0;
  const settle=()=> (battle as unknown as {settleMorale(u:Combatant):void}).settleMorale(a);
  return {a,b,battle,settle};
@@ -35,7 +35,7 @@ it('routing adds one effective speed tier, capped at five, without modifying sto
  a.status='ready';expect(movementPoints(a)).toBe(1);a.speedTier=5;a.status='routing';expect(movementPoints(a)).toBe(5);
 });
 it('mass battle continues from rear to reserve after a failed rally',()=>{
- const a=make('a'),b=make('b','enemy');const battle=new MassBattle({combatants:[a,b],rules:V2_TW,traitRegistry:registry,seed:'rout-mass'});battle.start();a.morale=0;
+ const a=make('a'),b=make('b','enemy');a.speedTier=3;const battle=new MassBattle({combatants:[a,b],traitRegistry:registry,seed:'rout-mass',rng:{seed:'fail-rally',next:()=>.99,d:()=>1}});battle.start();a.morale=0;
  const next=()=>{for(const u of battle.combatants.filter(u=>u.status==='ready'))battle.issue({unitId:u.id,type:'hold'});battle.resolveRound(battle.round);};
  next();expect(a.status).toBe('routing');expect(formationNode(a).rank).toBe('rear');next();expect(formationNode(a).rank).toBe('reserve');expect(a.moraleState!.attempts).toBe(1);
 });

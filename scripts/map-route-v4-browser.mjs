@@ -10,7 +10,7 @@ mkdirSync(app, { recursive: true });
 const styles = [...readFileSync('panel/index.html', 'utf8').matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map(m => m[1]).join('\n');
 writeFileSync(path.join(app, 'index.html'), '<!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>' + styles + '</style></head><body><div id="app"></div><script type="module" src="/main.ts"></script></body></html>');
 writeFileSync(path.join(app, 'main.ts'), `
-import { generatedField, generateUnit, SmallBattle, V11_OVERFLOW_D20, terrainName } from '../../../engine/src/index.js';
+import { generatedField, generateUnit, SmallBattle, SMALL_RULES, terrainName } from '../../../engine/src/index.js';
 import { smallStateSummary } from '../../../engine/src/inject/format.js';
 import { renderTacticalBattle, selectTacticalElement } from '../../../panel/src/tactical-view.js';
 import { TavernJevAdapter } from '../../../panel/src/jev-adapter.js';
@@ -20,7 +20,7 @@ let b,view;
 window.loadMap=async(env='urban')=>{
  const design={layout:'lanes',orientation:'diagonal',relief:'dense',cover:'balanced',obstacles:'dense',route:'winding',breadth:'normal',feature:'hill',featureZone:'enemy_left',landmarkLabel:'废弃钟楼',landmarkScale:'major',topology:'braid'};
  const f=generatedField('browser-map-v4',7,13,[env],{design});
- b=new SmallBattle({battlefield:f,combatants:[make('ally'),make('enemy')],rules:V11_OVERFLOW_D20,seed:'browser'});b.start();b.turnOrder=['ally','enemy'];b.turnIndex=0;
+ b=new SmallBattle({battlefield:f,combatants:[make('ally'),make('enemy')],rules:SMALL_RULES,seed:'browser'});b.start();b.turnOrder=['ally','enemy'];b.turnIndex=0;
  view={mode:'weapon',selectedId:'ally',inspectedCell:f.generation.landmark.cells[0]};
  const snapshot=JSON.stringify(b.toSnapshot());const restored=SmallBattle.fromSnapshot(JSON.parse(snapshot));
  document.getElementById('app').innerHTML=renderTacticalBattle(b,view);

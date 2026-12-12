@@ -1,10 +1,9 @@
 // @vitest-environment happy-dom
 import { afterEach, expect, it, vi } from 'vitest';
 import { nativeFixture } from '../../runtime/tests/native-fixture.js';
-import { generateUnit, SmallBattle, standardField, V11_OVERFLOW_D20 } from '../../engine/src/index.js';
+import { generateUnit, SmallBattle, standardField, SMALL_RULES } from '../../engine/src/index.js';
 import { unitRecordFromCombatant } from './unit-state.js';
 import { McpPlayerUi } from './mcp-ui.js';
-import type { LlmEncounterContext } from './llm-context.js';
 
 vi.mock('./panel-runtime.js', async () => import('../../extension/src/panel-runtime.js'));
 // MCP is hidden in releases; this suite exercises the restored controls.
@@ -18,7 +17,7 @@ it('plays through production buttons, honors player fog and chat changes, and st
     u.id = 'u' + i; u.morale = u.base.moraleMax = 100; return u;
   });
   const field = standardField(7,13); field.tiles.fill('open');
-  const battle = new SmallBattle({ combatants: units, battlefield: field, field: { tags: ['night'] }, rules: V11_OVERFLOW_D20, seed: 'mcp-integration' });
+  const battle = new SmallBattle({ combatants: units, battlefield: field, field: { tags: ['night'] }, rules: SMALL_RULES, seed: 'mcp-integration' });
   battle.start(); battle.turnOrder = ['u0','u1']; battle.turnIndex = 0; battle.byId('u0').pos = 79; battle.byId('u1').pos = 9;
   const saved = { schemaVersion: 2 as const, storage: units.map(u => unitRecordFromCombatant(u)), rosterIds: units.map(u => u.id), protagonistId: 'u0', autoTurn: false };
   await f.service.transact(() => ({ ...saved, battle: { kind: 'small', snap: battle.toSnapshot() } }));

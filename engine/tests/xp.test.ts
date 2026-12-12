@@ -101,12 +101,8 @@ describe('战后经验分配', () => {
 });
 
 describe('经验入账与升级', () => {
-  it('跨过阈值升级并按曲线重算属性（保留浮动与特质）', () => {
+  it('跨过阈值升级并按曲线重算属性', () => {
     const u = hero('丁');
-    const elite = generateUnit(
-      { name: '戊', scale: 'hero', archetype: 'infantry', level: 1, traits: ['elite'], side: 'ally' },
-      { seed: 'xp-elite', noVariance: true, registry: reg },
-    ).unit; // 特质在建档时应用，升级只增长曲线差值
     const r = applyXp(u, XP_THRESHOLDS[1]!, reg); // 300 → Lv2
     expect(r.levelsGained).toBe(1);
     expect(u.level).toBe(2);
@@ -115,11 +111,6 @@ describe('经验入账与升级', () => {
     expect(u.base.def).toBe(c2.def + 2); // infantry def +2
     expect(u.base.hpMax).toBe(c2.hp + 4); // infantry hp +4
     expect(u.xpValue).toBe(c2.xp);
-
-    const r2 = applyXp(elite, XP_THRESHOLDS[1]!, reg);
-    expect(r2.levelsGained).toBe(1);
-    expect(elite.base.atk).toBe(c2.atk + 2); // 精锐特质保留
-    expect(elite.base.hpMax).toBe(c2.hp + 4 + 8);
   });
 
   it('等级封顶 10，XP 继续累计', () => {

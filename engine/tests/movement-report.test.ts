@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { generateUnit, SmallBattle, standardField, V2_D20, type Terrain } from '../src/index.js';
+import { generateUnit, SmallBattle, standardField, type Terrain } from '../src/index.js';
 import { compactEvents } from '../src/inject/format.js';
 
 function movementBattle() {
@@ -9,7 +9,7 @@ function movementBattle() {
     u.id = side; return u;
   });
   const field = standardField(); field.tiles.fill('open');
-  const b = new SmallBattle({ combatants: units, battlefield: field, rules: V2_D20, seed: 'terrain-report' });
+  const b = new SmallBattle({ combatants: units, battlefield: field,  seed: 'terrain-report' });
   b.start(); b.turnOrder = ['ally', 'enemy']; b.turnIndex = 0;
   b.byId('ally').pos = 42; b.byId('enemy').pos = 7;
   return b;

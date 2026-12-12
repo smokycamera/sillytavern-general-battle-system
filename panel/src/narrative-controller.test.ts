@@ -2,7 +2,7 @@ import { PROMPT_SECTIONS, selectPromptEntries } from './prompt-settings.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createAdapter } from './tavern.js';
 import { NarrativeController, narrativeProjection } from './narrative-controller.js';
-import { generateUnit, grantTraitSource, resolveTraitId, traitRegistry, SmallBattle, standardField, V2_D20 } from '../../engine/src/index.js';
+import { generateUnit, grantTraitSource, resolveTraitId, traitRegistry, SmallBattle, standardField, SMALL_RULES } from '../../engine/src/index.js';
 import { unitRecordFromCombatant, commitBattleOutcome, migratePanelUnits } from './unit-state.js';
 import { prepareBattleItems } from './battle-items.js';
 import type { NarrativeSave } from './narrative-state.js';
@@ -16,7 +16,7 @@ it('开局检查点在战中保持不变，内存进度切聊天后丢弃，结�
     const unit = generateUnit({ name: side, side: side as 'ally' | 'enemy', scale: 'hero', level: 3, rulesVersion: 'v2', traits: [] }, { seed: side }).unit;
     unit.id = 'session' + i; return unit;
   });
-  const b = new SmallBattle({ combatants: units, battlefield: standardField(), rules: V2_D20, seed: 'legacy-session' }); b.start();
+  const b = new SmallBattle({ combatants: units, battlefield: standardField(), rules: SMALL_RULES, seed: 'legacy-session' }); b.start();
   const initial: NarrativeSave = { schemaVersion: 2, factRevision: 0, storage: units.map(u => unitRecordFromCombatant(u)), rosterIds: units.map(u => u.id), battle: { kind: 'small', snap: b.toSnapshot() } };
   const { controller, stores, ctx, emit } = setup(structuredClone(initial));
   const stage = () => { const before = controller.snapshot(); return controller.persistPanel({ ...before, battle: { kind: 'small', snap: b.toSnapshot() } }, before.factRevision ?? 0, { memoryOnly: true }); };
@@ -69,13 +69,13 @@ describe('常驻宿主生命周期与故障', () => {
     const unit = generateUnit({ name: '原队伍', side: 'ally', scale: 'company', hp: 20, hpMax: 40, level: 3,
       rulesVersion: 'v2', damageModel: 'wounds-v2', weaponClass: 'sword', armorTier: 1, traits: [] }, { seed: 'all-auto-events' }).unit;
     unit.id = 'automatic-company';
-    grantTraitSource(unit, { id: 'old-bless', name: '旧祝福', kind: 'blessing', traitIds: [resolveTraitId('快速')!], duration: { kind: 'permanent' } });
+    grantTraitSource(unit, { id: 'old-bless', name: '旧祝福', kind: 'blessing', traitIds: [resolveTraitId('身法')!], duration: { kind: 'permanent' } });
     grantTraitSource(unit, { id: 'old-curse', name: '旧诅咒', kind: 'effect', traitIds: [], conditionIds: ['cursed'], duration: { kind: 'battles', count: 2 } });
     const { controller, generate } = setup({ schemaVersion: 2, factRevision: 1, autoApprove: true, storySync: true, storage: [unitRecordFromCombatant(unit)],
       inventory: [{ id: 'herb', name: '药草', qty: 2, lootType: 'material' }], rosterIds: [] });
     await generate(`<tb><field env="forest" light="night"/><unit_update id="${unit.id}" hp="18"/><unit_set id="${unit.id}" name="已改名"/>
       <learn id="${unit.id}" skills="治疗L3"/><add item="药剂" type="consumable" spec="治疗L2" qty="2"/><take id="herb"/>
-      <reforge id="${unit.weapon!.id}" spec="剑L6+穿甲"/><bless id="${unit.id}" name="新祝福" traits="快速" permanent="true"/>
+      <reforge id="${unit.weapon!.id}" spec="剑L6+穿甲"/><bless id="${unit.id}" name="新祝福" traits="身法" permanent="true"/>
       <affect id="${unit.id}" name="新诅咒" effects="诅咒" battles="2"/><unbless id="${unit.id}" source="old-bless"/><unaffect id="${unit.id}" source="old-curse"/>
       <deploy id="${unit.id}"/><spawn name="增援" side="enemy" scale="hero"/></tb>`);
     const saved = controller.snapshot();
@@ -283,7 +283,7 @@ describe('常驻宿主生命周期与故障', () => {
     stores.a!.panel = { schemaVersion: 2, factRevision: 1, storage: units.map((u) => unitRecordFromCombatant(u)), rosterIds: units.map((u) => u.id),
       inventory: [{ ...createInventoryItem('dose', '药剂', { kind: 'item', form: 'single', power: 3, active: 'generic:buff:heal' }, 'dose', 3), assignedTo: 'ally' }] };
     emit('CHAT_CHANGED');
-    const b = new SmallBattle({ rules: V2_D20, battlefield: standardField(), combatants: prepareBattleItems(units, controller.snapshot()), seed: 'battle-items', traitRegistry: reg });
+    const b = new SmallBattle({  battlefield: standardField(), combatants: prepareBattleItems(units, controller.snapshot()), seed: 'battle-items', traitRegistry: reg });
     b.start(); while (b.active?.id !== 'ally') b.endTurn();
     const write = () => controller.persistPanel({ ...controller.snapshot(), battle: { kind: 'small', snap: b.toSnapshot() } }, controller.snapshot().factRevision!);
     expect(write().receipt.status).not.toBe('failed');

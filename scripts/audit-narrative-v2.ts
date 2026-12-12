@@ -1,6 +1,6 @@
 /** Read-only probes for the 2026-09-05 narrative/skin review; no chat or save writes. */
 import { parseSuggestionTags } from '../panel/src/tags.js';
-import { generateUnit, getSkin, getSystemPack, armorDR } from '../engine/src/index.js';
+import { generateUnit, getSkin, SMALL_RULES, armorDR } from '../engine/src/index.js';
 
 const report = (probe: string, observed: unknown) => console.log(JSON.stringify({ probe, observed }, null, 2));
 report('N01 tag outside wrapper', parseSuggestionTags('这是格式说明：<xp amount="50"/>，不是入账请求。'));
@@ -23,5 +23,5 @@ const { unit } = generateUnit({
   traits: [], side: 'ally', armorId: 'arm-plate', armorTier: 3,
 }, { seed: 'narrative-audit', noVariance: true });
 report('N05 system pack changes same armor', ['medieval', 'modern'].map(system => ({
-  system, armor: unit.armor?.name, actualBaseDR: armorDR(unit, getSystemPack(system).small),
+  system, armor: unit.armor?.name, actualBaseDR: armorDR(unit, SMALL_RULES),
 })));

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, expect, it, vi } from 'vitest';
 import { nativeFixture } from '../../runtime/tests/native-fixture.js';
-import { generateUnit, SmallBattle, V11_OVERFLOW_D20 } from '../../engine/src/index.js';
+import { generateUnit, SmallBattle, SMALL_RULES } from '../../engine/src/index.js';
 import { unitRecordFromCombatant } from './unit-state.js';
 vi.mock('./panel-runtime.js', async () => import('../../extension/src/panel-runtime.js'));
 afterEach(()=>{window.dispatchEvent(new Event('pagehide'));vi.unstubAllGlobals();});
@@ -9,7 +9,7 @@ it('native panel starts tactics above 32 cards and mass via the simplified battl
   const f=nativeFixture();await f.service.start();localStorage.clear();
   const units=Array.from({length:65},(_,i)=>{const side=i%2?'enemy':'ally';const u=generateUnit({name:'card'+i,side,scale:'hero',level:3,rulesVersion:'v2',weaponClass:'blunt',traits:[]},{seed:'native-capacity'+i,noVariance:true}).unit;u.id='card'+i;return u;});
   // Materialize current combat/resource specifications without starting or assigning positions.
-  new SmallBattle({combatants:units,rules:V11_OVERFLOW_D20});
+  new SmallBattle({combatants:units,rules:SMALL_RULES });
   Object.assign(window,{__tavernBattleNative:{service:f.service,messages:{}},__TAURITAVERN__:{},SillyTavern:{getContext:()=>f.context}});
   const request=vi.fn(()=>Promise.reject(Error('unexpected model call')));vi.stubGlobal('fetch',request);
   document.body.innerHTML='<div id="app"></div><div id="toast"></div>';

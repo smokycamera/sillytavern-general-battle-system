@@ -1,14 +1,15 @@
+import { standardField } from './spatial.js';
 import { combatWeapon } from '../power-anchors.js';
 import { hasVehicleSize, isVehicleBody } from '../vehicle-size.js';
 import { volleyModes, volleyLabels, allocateVolley, weaponCapacity, isVolleyMode, optionWeaponMode, availableCopies, readyCopies, batchWeapons, weaponModeFor, weaponForMode, startBatchReload, advanceBatchReload, type WeaponMode } from '../equipment-batches.js';
 import { displayNumber } from '../display-number.js';
 import { grantEntryWornBarrier, resetWornBarrier } from '../worn-barrier.js';
 import { prepareRevivalBattle, tryRevive } from '../revival.js';
-import { isArmsV2, armsStatusLabels, shieldUsable, denialReady, denialModifiers, beginArmsActivation, noteArmsFire, armsWeaponReason, validateArmsState, isSprayer, spendSprayerFuel } from '../arms.js';
+import { armsStatusLabels, shieldUsable, denialReady, denialModifiers, beginArmsActivation, noteArmsFire, armsWeaponReason, validateArmsState, isSprayer, spendSprayerFuel } from '../arms.js';
 import { sprayerFear, sprayerTank } from '../sprayer.js';
 import { stackingRevision } from '../progression.js';
 import { progression, GEAR_G } from '../progression.js';
-import { ACTIVATION_CONTROLS, validateBattleControlState, controlReactionAllowed, controlPolicy, beginControlActivation, finishControlActivation, reconcileBattleControls, breakCharmOnDamage } from '../battle-control.js';
+import { ACTIVATION_CONTROLS, controlReactionAllowed, controlPolicy, beginControlActivation, finishControlActivation, reconcileBattleControls, breakCharmOnDamage } from '../battle-control.js';
 import { attackHostile, combatHostile, combatSide, controlActionReason, controlCondition } from '../battle-control.js';
 import { straightGridPath } from '../phase2-traits.js';
 import { healingEffectGroups } from '../healing.js';
@@ -30,9 +31,9 @@ import { tacticalSkillCost, tacticalRestValue } from '../skill-economy.js';
 import { isEnduranceModel, fatiguePenalty, abilityCost, prepareResourceModel, recoverSp, skillExertion, resourceRound } from '../resources.js';
 import { actionPotential } from '../skill-tactics.js';
 import { hasteMagnitude, hasteAttackScale } from '../haste.js';
-import { commanderScores, normalizeCommanderProfiles, type CommanderProfiles, type CommanderProfile } from '../commander-profile.js';
-import { isCommandV2, commandProfile, commandQuality, commandCohesion, commandOpening, beginCommandRound, noteCommandAttack, readCommandRounds, commandAttacked, commandAttackers, COORDINATED_CONTROLS, type CommandRound } from '../command-v2.js';
-import { chooseGridPlan, describePlan, type GridPlan } from './plan-choice.js';
+import { normalizeCommanderProfiles, type CommanderProfiles, type CommanderProfile } from '../commander-profile.js';
+import { commandProfile, commandQuality, commandCohesion, commandOpening, beginCommandRound, noteCommandAttack, readCommandRounds, commandAttacked, commandAttackers, COORDINATED_CONTROLS, type CommandRound } from '../command-v2.js';
+import { chooseGridPlan, type GridPlan } from './plan-choice.js';
 import { coordinatedScores } from './coordinated-scores.js';
 import { killProbability } from '../fire-budget.js';
 import { validateGear, quickItemAction, itemUseAbility, itemEmergency, ITEM_EMERGENCY_DISCOUNT } from '../items.js';
@@ -61,7 +62,7 @@ import { applySkillTrait, isPositiveCondition } from '../skill-effects.js';
 import { chargedAction, skillAttack } from '../skill-attack.js';
 import { moveEffects, movementOnlySkill, hasSkillMovement, moveBlockReason, effectiveMoveReach, type MoveEffect, type MoveMode } from '../skill-movement.js';
 import { prepareCondition, applySkillCondition, dispelCandidates, applyDispel, applyPush, pushPreview, skillEffectLines, areaSkillEffectLines, skillEffectValue, summonValue, conditionChance } from '../skill-effects.js';
-import { applyWeaponConditions, poisonDamage, poisonFactor, conditionDamage, conditionDamageSources } from '../afflictions.js';
+import { applyWeaponConditions, poisonFactor, conditionDamage, conditionDamageSources } from '../afflictions.js';
 import { isRangedWeapon, weaponReloadKey, weaponReloadTurns, meleeWeapon, validateMount, mountedShooting, steadyMovingShot, agileDisengage } from '../loadout.js';
 import { moraleProfile, moraleAttackMods, decideMorale, changeMorale, validateMoraleState, moraleRisk, moraleChangePreview, reconcileDamageMorale, recoverEntryMorale } from '../morale.js';
 import { emptyDiplomacy, restoreDiplomacy } from '../diplomacy.js';
@@ -75,17 +76,17 @@ import {hasMemberHealth,memberHealth,memberHealthMax,MEMBER_HEALTH_MODEL} from '
 import type { BattleLogEntry, Combatant, EffectOp, RulePack, Side, Trait } from '../types.js';
 import type { ConditionDef } from '../types.js';
 import type { Rng } from '../rng.js';
-import { SeededRng, liveRng, randomSeed } from '../rng.js';
+import { SeededRng, restoreBattleRng, randomSeed } from '../rng.js';
 import { cloneData } from '../clone.js';
-import { parseDice, rollDice } from '../dice.js';
-import { resolveAttack, previewAttack, penetrationContext, isRangedCapable, armorDR, qualityGapDR, beginPreviewScope, endPreviewScope, previewScopeEpoch, type AttackResolution, type AttackOpts } from '../damage.js';
+import { rollDice } from '../dice.js';
+import { resolveAttack, previewAttack, penetrationContext, isRangedCapable, beginPreviewScope, endPreviewScope, previewScopeEpoch, type AttackResolution, type AttackOpts } from '../damage.js';
 import { targetWidthLimit } from '../target-width.js';
 import { sharedParticipants } from '../exposure.js';
-import { diceAvg, rebuildDice } from '../data/weapons.js';
+import { diceAvg } from '../data/weapons.js';
 import { ConditionRegistry } from '../conditions.js';
 import { CasualtyRolls } from './casualty-rolls.js';
-import { V42_LITE_D20, counterMod, rulesById } from '../rules.js';
-import { getTrait, hasFlag, fieldModsFor, collectMods, resolveStack } from '../bonus.js';
+import { SMALL_RULES, counterMod, requireCurrentBattle } from '../rules.js';
+import { collectMods, resolveStack } from '../bonus.js';
 import { situationalTraitMods } from '../situational-traits.js';
 import { BattleFeedback, type FeedbackUnit, type RoundFeedback } from '../battle-feedback.js';
 import { activeTraitIds, activeConditionIds, traitSourceActive } from '../trait-sources.js';
@@ -93,7 +94,7 @@ import { movementFraction, bracePose, movementPoints, settleFatigue, addTactical
 import { rangedTargetDistance, isAirborne, sameLayer, flightCapabilityReason, flightMaintenanceReason, fallDamage, validateFlightState } from '../aerial.js';
 import { environmentTags } from '../environment.js';
 import { traitRegistry as defaultTraitRegistry } from '../data/traits.js';
-import { meleeLineBlocker, terrainTacticalValue, canOccupy, cellLabel, reportPlaceLabel, deployOnGrid, findGridPath, reachableGridPaths, gridCostsToGoals, gridDistance, lineOfSight, unitLineOfSight, neighbors, movementNeighbors, movementStepCost, retreatCells, validateField, type BattlefieldSpec, type GridPath } from './spatial.js';
+import { meleeLineBlocker, terrainTacticalValue, canOccupy, cellLabel, reportPlaceLabel, findGridPath, reachableGridPaths, gridCostsToGoals, gridDistance, unitLineOfSight, neighbors, movementNeighbors, movementStepCost, retreatCells, validateField, type BattlefieldSpec, type GridPath } from './spatial.js';
 import { canSpot, concealedUnit, observedUnits, observeEvent, sideViews, observedLog, revealUnit, revealContacts, settleConcealment, canReconceal, validateConcealment, type ObservationContext } from '../observation.js';
 import { noteSightings, noteClue, liveTraces, liveClues, restoreIntel, intelView, CLUE_RANGE, SPREAD_ROUNDS, type IntelBook, type IntelView } from '../intel.js';
 import {
@@ -101,15 +102,13 @@ import {
   abilityRangeDistance,
   abilityHeightReach,
   abilityUsabilityReason,
-  estimateExpectedDamage,
-  estimateHitChance,
   fallbackAbilityRange,
   pointBlankModifier,
   turnEconomy,
   weaponRangeSpec,
   weaponTargetReason,
   type ActionOption,
-  type TurnEconomy,
+  type TurnEconomy
 } from '../actions.js';
 import { baseMechanism } from '../data/weapons.js';
 
@@ -158,11 +157,6 @@ interface WeaponContext {
 /** 走回上次出发格的额外代价，约等于少前进一格（位置评分里每格路程 1.5）。 */
 const BACKTRACK_COST = 1.5;
 /** 开战阵位（一维战场 0~5）：我方左列、敌方右列 */
-const START_POS: Record<'ally' | 'enemy' | 'neutral', Record<string, number>> = {
-  ally: { infantry: 2, mobile: 1, ranged: 0 },
-  enemy: { infantry: 3, mobile: 4, ranged: 5 },
-  neutral: { infantry: 2, mobile: 1, ranged: 0 },
-};
 
 /** 距离带名称：0=接战 1=近距 2~3=中距 4+=远距 */
 export function bandLabel(d: number): string {
@@ -170,11 +164,6 @@ export function bandLabel(d: number): string {
   if (d === 1) return '近距';
   if (d <= 3) return '中距';
   return '远距';
-}
-
-/** 骰面减半重建（溅射威力用）：保持骰型、均值取半 */
-function halveDice(expr: string): string {
-  return rebuildDice(diceAvg(expr) * 0.5, parseDice(expr).sides);
 }
 
 export class SmallBattle {
@@ -189,7 +178,7 @@ export class SmallBattle {
   commanderProfiles: CommanderProfiles = {};
   /** Optional diagnostic observer. Detached values only; never persisted or used by decisions. */
   aiTrace?: (event: Record<string, unknown>) => void;
-  readonly battlefield?: BattlefieldSpec;
+  readonly battlefield: BattlefieldSpec;
   movementSpent = new Map<string, number>();
   reactionSpent = new Set<string>();
   overwatch = new Set<string>();
@@ -289,10 +278,11 @@ export class SmallBattle {
   private feedback?: BattleFeedback;
 
   constructor(opts: SmallBattleOpts) {
+    if (opts.rules && opts.rules.id !== SMALL_RULES.id) throw Error('不支持的战斗规则');
     this.nonLethalRule = opts.nonLethal === true;
-    if (opts.battlefield) validateField(opts.battlefield);
-    this.battlefield = opts.battlefield ? structuredClone(opts.battlefield) : undefined;
-    if (this.battlefield) restoreOutdoorWallPlatforms(this.battlefield);
+    this.battlefield = opts.battlefield ? structuredClone(opts.battlefield) : standardField();
+    validateField(this.battlefield);
+    restoreOutdoorWallPlatforms(this.battlefield);
     this.combatants = opts.combatants;
     this.hasPlatforms = this.combatants.some(u => !!u.platform || !!u.ride);
     this.xpMinimum = initialXpStrength(this.combatants, true);
@@ -304,24 +294,24 @@ export class SmallBattle {
     for (const unit of this.combatants) {
       validateConcealment(unit.tacticalRevealed); validateFlightState(unit.airborne); validateWounded(unit); validateArmsState(unit); validateBarrier(unit.barrier); validateAreas(unit); validateGear(unit); validateMount(unit); validateMoraleState(unit.moraleState);
       if (unit.escapeStepRound !== undefined && (!Number.isSafeInteger(unit.escapeStepRound) || unit.escapeStepRound < 1)) throw Error('脱险回合记录不合法');
-      if (unit.elevation !== undefined && (unit.elevation !== 1 || !this.battlefield?.layerVersion || unit.airborne || unit.pos !== undefined && !intactStructure(this.battlefield, unit.pos)?.top)) throw Error('平台站位数据不合法');
+      if (unit.elevation !== undefined && (unit.elevation !== 1 || !this.battlefield.layerVersion || unit.airborne || unit.pos !== undefined && !intactStructure(this.battlefield, unit.pos)?.top)) throw Error('平台站位数据不合法');
       if (unit.formationPosition !== undefined) throw new Error('实际会战阵位不能放入小战存档记录');
       if (unit.vanguardOrigin !== undefined) throw new Error('会战先锋来源不能放入小战存档记录');
     }
-    this.rules = opts.rules ?? V42_LITE_D20;
+    this.rules = SMALL_RULES;
     for (const unit of this.combatants) { validateSkillModel(unit.skillModel); prepareSkillModel(unit, this.rules); }
-    if(this.rules.combatModel)for(const unit of this.combatants){prepareCombatModel(unit,this.rules);upgradeCombatSkills(unit);reconcileDamageMorale(unit);}
+    for(const unit of this.combatants){prepareCombatModel(unit,this.rules);upgradeCombatSkills(unit);reconcileDamageMorale(unit);}
     for (const unit of this.combatants) { prepareResourceModel(unit, this.rules); prepareArmsModel(unit, this.rules); prepareTraitModel(unit, this.rules); validateTraitModel(unit.traitModel); validateEntrenchment(unit.entrenchedAt); validateTacticalEffort(unit.tacticalEffort, unit.resourceModel); validateItemModel(unit.itemModel); prepareItemModel(unit, this.rules); validateTraitLevelModel(unit.traitLevelModel); prepareTraitLevelModel(unit, this.rules); prepareRevivalBattle(unit); }
-    if (this.combatants.some((u) => u.airborne) && (!this.battlefield || this.rules.resolutionVersion !== 'v2')) throw new Error('空中状态需要二维战场');
+
     this.seed = opts.seed ?? (this.rules.initiativeModel && opts.rng && opts.rng.seed !== 'crypto' ? opts.rng.seed : randomSeed());
     if (this.rules.casualtyModel) this.casualtyRolls = new CasualtyRolls(this.seed, this.rules.rescueAtZero);
-    this.rng = opts.rng ?? (opts.seed || this.rules.resolutionVersion === 'v2' || this.rules.initiativeModel ? new SeededRng(this.seed) : liveRng());
+    this.rng = opts.rng ?? (new SeededRng(this.seed));
     this.conditions = new ConditionRegistry(opts.extraConditions ?? []);
-    const tags = opts.field?.tags ?? this.battlefield?.environment ?? [];
-    this.fieldTags = this.rules.resolutionVersion === 'v2' ? environmentTags(tags) : tags;
+    const tags = opts.field?.tags ?? this.battlefield.environment ?? [];
+    this.fieldTags = environmentTags(tags);
     for (const unit of this.combatants) if (unit.airborne && !unit.ride && flightMaintenanceReason(unit, this.conditions, this)) throw new Error('空中存档记录缺少可维持的飞行能力');
-    this.traitRegistry = opts.traitRegistry ?? (this.rules.resolutionVersion === 'v2' ? defaultTraitRegistry() : new Map());
-    if (this.battlefield && this.rules.resolutionVersion === 'v2') this.battlefield.environment = [...this.fieldTags];
+    this.traitRegistry = opts.traitRegistry ?? (defaultTraitRegistry());
+    this.battlefield.environment = [...this.fieldTags];
     this.summonUnit = opts.summonUnit;
   }
 
@@ -329,19 +319,19 @@ export class SmallBattle {
     return new Map(this.combatants.map((c) => [c.id, c]));
   }
   private environmentContext<T extends Omit<AttackOpts, 'rng'>>(opts: T): T {
-    if (this.rules.resolutionVersion !== 'v2') return opts;
-    opts={...opts,...(['traits-levels-v2', 'traits-items-v1', 'traits-items-v2'].includes(this.rules.traitLevelModel ?? '') ? { moved: opts.moved ?? (this.movedThisTurn.has(opts.attacker.id) || opts.attacker.movedDuringActivation) } : {}),...(this.battlefield?.spatialRulesVersion===2?{heightRules:true,attackerHeight:unitHeight(this.battlefield,opts.attacker),defenderHeight:unitHeight(this.battlefield,opts.defender),heightAdvantage:heightDefense(this.battlefield,opts.defender,opts.attacker)}:{})};
+
+    opts={...opts,moved: opts.moved ?? (this.movedThisTurn.has(opts.attacker.id) || opts.attacker.movedDuringActivation),...(this.battlefield.spatialRulesVersion===2?{heightRules:true,attackerHeight:unitHeight(this.battlefield,opts.attacker),defenderHeight:unitHeight(this.battlefield,opts.defender),heightAdvantage:heightDefense(this.battlefield,opts.defender,opts.attacker)}:{})};
     const units = this.exposedUnits.map((u) => u.id === opts.attacker.id ? opts.attacker : u.id === opts.defender.id ? opts.defender : u), context = this.observationContext(units);
     const situational = situationalTraitMods(context, opts.attacker, opts.defender, { ambush: (opts as { ambush?: boolean }).ambush ?? concealedUnit(context, opts.attacker),
       magic: opts.abilityDamage?.delivery === 'magic', ranged: !!opts.ranged, weapon: opts.weaponOverride ?? opts.attacker.weapon,
-      flanked: () => units.some((u) => !combatHostile(u, opts.attacker, units) && u.id !== opts.attacker.id && u.status === 'ready' && meleeContact(this.battlefield, u, opts.defender) && this.dist(u, opts.defender) <= (this.battlefield ? 1 : 0)) });
-    return { ...opts, extraMods: [...(opts.extraMods ?? []), ...moraleAttackMods(context, opts.attacker, this.traitRegistry, this.observationContext()), ...situational], localTerrain: !!this.battlefield?.layerVersion, defenderMods: [...(opts.defenderMods ?? []), ...(this.battlefield?.layerVersion ? [{ source: 'stance' as const, sourceId: 'structure:def', stackGroup: 'posture:def', category: 'cover' as const, name: '阵地掩护', kind: 'def' as const, type: 'flat' as const, value: structureDefense(this.battlefield, opts.defender, opts.attacker, !!opts.ranged) }] : [])], fieldTags: this.fieldTags, attackerTerrain: standingTerrain(this.battlefield, opts.attacker), defenderTerrain: standingTerrain(this.battlefield, opts.defender), distance: this.dist(opts.attacker, opts.defender),
-      defenderEngaged: this.exposedUnits.some((u) => combatHostile(u, opts.defender, units) && u.status === 'ready' && meleeContact(this.battlefield, u, opts.defender) && this.dist(u, opts.defender) <= (this.battlefield ? 1 : 0)) };
+      flanked: () => units.some((u) => !combatHostile(u, opts.attacker, units) && u.id !== opts.attacker.id && u.status === 'ready' && meleeContact(this.battlefield, u, opts.defender) && this.dist(u, opts.defender) <= (1)) });
+    return { ...opts, extraMods: [...(opts.extraMods ?? []), ...moraleAttackMods(context, opts.attacker, this.traitRegistry, this.observationContext()), ...situational], localTerrain: !!this.battlefield.layerVersion, defenderMods: [...(opts.defenderMods ?? []), ...(this.battlefield.layerVersion ? [{ source: 'stance' as const, sourceId: 'structure:def', stackGroup: 'posture:def', category: 'cover' as const, name: '阵地掩护', kind: 'def' as const, type: 'flat' as const, value: structureDefense(this.battlefield, opts.defender, opts.attacker, !!opts.ranged) }] : [])], fieldTags: this.fieldTags, attackerTerrain: standingTerrain(this.battlefield, opts.attacker), defenderTerrain: standingTerrain(this.battlefield, opts.defender), distance: this.dist(opts.attacker, opts.defender),
+      defenderEngaged: this.exposedUnits.some((u) => combatHostile(u, opts.defender, units) && u.status === 'ready' && meleeContact(this.battlefield, u, opts.defender) && this.dist(u, opts.defender) <= (1)) };
   }
   private resolveAttackWithEnvironment(opts: AttackOpts) {
     // 偷袭看出手前是否仍在潜伏，出手即暴露。
-    const ambush = this.rules.resolutionVersion === 'v2' && concealedUnit(this.observationContext(), this.byId(opts.attacker.id));
-    if (this.rules.resolutionVersion === 'v2' && !(isArmsV2(this.rules.armsModel) && ambush && (opts.weaponOverride ?? opts.attacker.weapon)?.recipe?.mechanism === 'crossbow')) revealUnit(this.observationContext(), this.byId(opts.attacker.id));
+    const ambush = concealedUnit(this.observationContext(), this.byId(opts.attacker.id));
+    if (!(ambush && (opts.weaponOverride ?? opts.attacker.weapon)?.recipe?.mechanism === 'crossbow')) revealUnit(this.observationContext(), this.byId(opts.attacker.id));
     const result = resolveAttack(this.environmentContext({ ...opts, ambush, casualtyRolls: this.casualtyRolls } as AttackOpts)), field = this.battlefield;
     const weapon = opts.weaponOverride ?? opts.attacker.weapon;
     if (opts.defender.platform?.kind === 'transport' && result.hpAfter < result.hpBefore &&
@@ -350,8 +340,8 @@ export class SmallBattle {
     breakCharmOnDamage(this.combatants, opts.defender, opts.attacker, result.hpBefore - result.hpAfter);
     if (reportsHeights(field) && opts.attacker.pos !== undefined && opts.defender.pos !== undefined && !isAirborne(opts.attacker) && !isAirborne(opts.defender))
       Object.assign(result, { attackerHeight: unitHeight(field, opts.attacker), defenderHeight: unitHeight(field, opts.defender) });
-    if (this.rules.resolutionVersion === 'v2' && result.finalDamage > 0) revealUnit(this.observationContext(), this.byId(opts.defender.id));
-    if (this.rules.resolutionVersion === 'v2' && result.hit) this.applyLifesteal(this.byId(opts.attacker.id), opts.defender, result.hpBefore - result.hpAfter);
+    if ((result.finalDamage > 0)) revealUnit(this.observationContext(), this.byId(opts.defender.id));
+    if (result.hit) this.applyLifesteal(this.byId(opts.attacker.id), opts.defender, result.hpBefore - result.hpAfter);
     if (result.spray && result.hpBefore > result.hpAfter) { const fear = sprayerFear(this.observationContext(), opts.defender, result.spray, opts.attacker.id, this.rng); if (fear) result.text += '；' + fear; }
     if (result.hit && result.crit && !opts.autoHit) { const tank = this.ruptureTank(opts.defender, this.byId(opts.attacker.id)); if (tank) result.text += '；' + tank; }
     return result;
@@ -361,7 +351,7 @@ export class SmallBattle {
     const cone = { area: { shape: 'cone', radius: 2, maxTargets: 6 } } as Combatant['abilities'][number];
     return areaTargets({ ...this.observationContext(), units }, attacker, target, cone, u => u.id !== attacker.id && sameLayer(u, target));
   }
-  private sprays(weapon?: Combatant['weapon']): boolean { return isArmsV2(this.rules.armsModel) && !!this.battlefield && isSprayer(weapon); }
+  private sprays(weapon?: Combatant['weapon']): boolean { return isSprayer(weapon); }
   /** R16 油箱爆炸：英雄对自己和1格内所有单位（含友军）结算一次本武器伤害，燃料清零；编队对自身另外波及3个名额，燃料−1。 */
   private ruptureTank(holder: Combatant, cause: Combatant): string | undefined {
     const tank = sprayerTank(holder, this.round); if (!tank) return undefined;
@@ -390,15 +380,18 @@ export class SmallBattle {
 
   /** 开始战斗：布阵、掷先攻并排序 */
   start(): void {
-    for (const unit of this.combatants) delete unit.regenerationRemainder;
     if (this.started) return;
-    for (const unit of this.combatants) { prepareRevivalBattle(unit, true); resetWornBarrier(unit); }
+    for (const unit of this.combatants) {
+      delete unit.regenerationRemainder;
+      prepareRevivalBattle(unit, true);
+      resetWornBarrier(unit);
+    }
     assertBattleCapacity(this.combatants, 'small');
     if (this.hasPlatforms) validateRides(this.combatants,true);
     const plan = this.hasPlatforms ? planTransportDeployment(this.combatants) : undefined;
     const deployed = plan?.deployed ?? this.combatants;
-    if (this.battlefield) {
-      const prepared = prepareGridDeployment(this.battlefield, deployed, this.seed, this.conditions, this.rules.resolutionVersion === 'v2', this);
+    {
+      const prepared = prepareGridDeployment(this.battlefield, deployed, this.seed, this.conditions, true, this);
       deployed.forEach((c, i) => { c.pos = prepared[i]!.pos; c.elevation = prepared[i]!.elevation; if (prepared[i]!.airborne !== undefined) c.airborne = prepared[i]!.airborne; });
     }
     if (plan?.overflow.length) {
@@ -418,7 +411,7 @@ export class SmallBattle {
       this.xpMinimum = initialXpStrength(this.combatants,true);
     }
     this.started = true;
-    if (isArmsV2(this.rules.armsModel)) for (const u of this.combatants) if (u.shield && !shieldUsable(u) && u.shieldDurability?.remaining !== 0) this.recordEvent({round:1,kind:'condition',participants:[u.id],text:u.name+'的'+(u.shield.name??'盾牌')+'挂在背上'});
+    for (const u of this.combatants) if (u.shield && !shieldUsable(u) && u.shieldDurability?.remaining !== 0) this.recordEvent({round:1,kind:'condition',participants:[u.id],text:u.name+'的'+(u.shield.name??'盾牌')+'挂在背上'});
     this.round = 1;
     for (const {foot,carrierId} of plan?.overflow ?? []) {
       const carrier = this.byId(carrierId);
@@ -430,11 +423,6 @@ export class SmallBattle {
       const restored = recoverEntryMorale(unit);
       if (restored) this.recordEvent({ round: 1, kind: 'morale', participants: [unit.id], text: `${unit.name} 开战前整顿，士气 0→${displayNumber(restored)}` });
     }
-    for (const c of this.combatants) {
-      if (c.pos === undefined) {
-        c.pos = START_POS[c.side][c.archetype ?? 'infantry'] ?? 2;
-      }
-    }
     if (this.hasPlatforms) {
       this.platforms.restore();
       for (const rider of this.combatants) {
@@ -442,12 +430,12 @@ export class SmallBattle {
         if (carrier && rider.hp > 0) this.logTransport(rider,'部署时装载至'+carrier.name+'，人数'+unitCount(rider),carrier);
       }
     }
-    if (this.rules.resolutionVersion === 'v2') revealContacts(this.observationContext());
+    revealContacts(this.observationContext());
     // V13 工事：开战位置即阵地。
     for (const unit of this.combatants) entrench(unit, 'small');
     const attached = new Set(this.combatants.flatMap(u => u.hp > 0 && u.ride?.mode === 'mount' ? [u.ride.platformId] : []));
     const ready = this.combatants.filter(c => c.status === 'ready' && !attached.has(c.id));
-    if (this.rules.initiativeModel === 'seeded-ties-v1') {
+    {
       // A seeded permutation gives every ready unit a unique tie rank. Stable sorting below
       // keeps it only for exact ties. The combat RNG still supplies exactly one d20 per unit.
       ready.sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
@@ -468,7 +456,7 @@ export class SmallBattle {
       .sort((a, b) => b.init - a.init || b.die - a.die);
     this.turnOrder = rolls.map((r) => r.id);
     this.turnIndex = 0;
-    if (this.battlefield && this.rules.resolutionVersion === 'v2') { this.feedback = new BattleFeedback(this.round, this.feedbackUnits()); this.beginFeedbackActivation(); }
+    { this.feedback = new BattleFeedback(this.round, this.feedbackUnits()); this.beginFeedbackActivation(); }
     this.recordEvent({
       round: 1,
       kind: 'initiative', participants: this.combatants.map((u) => u.id),
@@ -479,10 +467,10 @@ export class SmallBattle {
       kind: 'move',
       participants: this.combatants.map((u) => u.id), text: `布阵：${this.combatants
         .filter((c) => c.status !== 'dead')
-        .map((c) => this.battlefield && c.pos !== undefined ? `${c.name} ${reportPlaceLabel(this.battlefield, c.pos, c)}` : `${c.name}@${c.pos ?? '?'}`)
+        .map((c) => (c.pos !== undefined) ? `${c.name} ${reportPlaceLabel(this.battlefield, c.pos, c)}` : `${c.name}@${c.pos ?? '?'}`)
         .join('，')}`,
     });
-    if (isCommandV2(this.rules)) {
+    {
       this.commandRounds = beginCommandRound([], 1, this.combatants, u => u.pos);
       for (const text of commandOpening(this.commanderProfiles, [...new Set(this.combatants.map(u => u.side))])) this.recordEvent({ round: 1, kind: 'rule', text });
     }
@@ -514,7 +502,7 @@ export class SmallBattle {
   }
   transportMovementAvailable(actorId: string, passenger = this.byId(actorId)): boolean {
     if (passenger.status !== 'ready' || passenger.conditions.some(c => c.dur > 0 && (this.conditions.get(c.id)?.skipTurn || this.conditions.get(c.id)?.preventMove))) return false;
-    if (!this.battlefield) return !this.movedThisTurn.has(actorId);
+
     if (passenger.escapeStepRound === this.round) return false;
     const foot = passenger.ride ? { ...passenger, ride: undefined, mount: false } : passenger;
     if (!passenger.ride && terrainExposure(this.battlefield,foot.pos,foot)) return this.movementLeft(actorId) >= 1;
@@ -621,10 +609,7 @@ export class SmallBattle {
 
   /** 两单位距离 = 坐标差绝对值 */
   dist(a: Combatant, b: Combatant): number {
-    if (this.battlefield) return Math.max(sameLayer(a, b) ? 0 : 1, gridDistance(this.battlefield, a.pos!, b.pos!));
-    const pa = a.pos ?? START_POS[a.side][a.archetype ?? 'infantry'] ?? 2;
-    const pb = b.pos ?? START_POS[b.side][b.archetype ?? 'infantry'] ?? 2;
-    return Math.abs(pa - pb);
+    return Math.max(sameLayer(a, b) ? 0 : 1, gridDistance(this.battlefield, a.pos!, b.pos!));
   }
 
   /** 与最近存活敌人的距离（无敌人返回 Infinity） */
@@ -639,7 +624,7 @@ export class SmallBattle {
     return turnEconomy({
       isTurn: !this.started || this.isTurnOf(actorId),
       ready: actor.status === 'ready',
-      moved: this.battlefield ? this.movementLeft(actorId) <= 0 : this.movedThisTurn.has(actorId),
+      moved: (this.movementLeft(actorId) <= 0),
       acted: !this.nonSkillActionAvailable(actorId),
     });
   }
@@ -659,7 +644,7 @@ export class SmallBattle {
   flightReason(actorId: string, airborne: boolean): string | undefined {
     const actor = this.byId(actorId);
     if (actor.ride) return '起降须由平台执行';
-    if (!this.battlefield || this.rules.resolutionVersion !== 'v2' || actor.rulesVersion !== 'v2' || actor.status !== 'ready' || !this.isTurnOf(actorId) || this.isOver()) return '当前不能改变空地状态';
+    if ((actor.rulesVersion !== 'v2') || actor.status !== 'ready' || !this.isTurnOf(actorId) || this.isOver()) return '当前不能改变空地状态';
     if (isAirborne(actor) === airborne) return airborne ? '已经在空中' : '已经在地面';
     if (this.movementLeft(actorId) < 1) return '起落需要1点移动';
     if (airborne) {
@@ -672,9 +657,9 @@ export class SmallBattle {
     const reason = this.flightReason(actorId, airborne); if (reason) throw new Error(reason);
     const actor = this.byId(actorId);
     if (!attackMovement) this.activateHasteMovement(actorId);
-    this.movementSpent.set(actorId, (this.movementSpent.get(actorId) ?? 0) + 1); if (['traits-levels-v2', 'traits-items-v1', 'traits-items-v2'].includes(this.rules.traitLevelModel ?? '')) actor.movedDuringActivation = true; this.movedThisTurn.add(actorId); delete actor.tacticalPose;
+    this.movementSpent.set(actorId, (this.movementSpent.get(actorId) ?? 0) + 1); actor.movedDuringActivation = true; this.movedThisTurn.add(actorId); delete actor.tacticalPose;
     if (airborne) for (const foe of [...this.combatants].sort((a, b) => a.id.localeCompare(b.id))) {
-      const weapon = this.rules.resolutionVersion === 'v2' ? meleeWeapon(foe) : foe.sidearm ?? (!isRangedCapable(foe) ? foe.weapon : undefined);
+      const weapon = meleeWeapon(foe);
       if (actor.status !== 'ready' || flightCapabilityReason(actor, this.conditions, this)) break;
       if (!controlReactionAllowed(foe, actor, this.combatants, this.dist(foe,actor)) || !combatHostile(foe, actor, this.combatants) || foe.status !== 'ready' || isAirborne(foe) || this.dist(actor, foe) !== 1 || !weapon || foe.suppression || this.reactionSpent.has(foe.id)) continue;
       const context = this.weaponContext(foe, actor, { weaponMode: weaponModeFor(foe,weapon) }); if (context.reason) continue;
@@ -692,13 +677,13 @@ export class SmallBattle {
     this.checkGridObjective(false);
   }
   private landingOutcome(unit: Combatant, units = this.combatants) {
-    const field = this.battlefield!, origin = unit.pos!, grounded = { ...unit, airborne: false, elevation: undefined };
+    const field = this.battlefield, origin = unit.pos!, grounded = { ...unit, airborne: false, elevation: undefined };
     const cell = field.tiles.map((_, n) => n).filter((n) => gridDistance(field, origin, n) <= 2 && canOccupy(field, units, grounded, n))
       .sort((a, b) => gridDistance(field, origin, a) - gridDistance(field, origin, b) || a - b)[0];
     return { fallDamage: fallDamage(unit), landingCell: cell, forcedExit: cell === undefined };
   }
   private abilityFlightPreview(actor: Combatant, target: Combatant, ability: Combatant['abilities'][number]) {
-    if (!this.battlefield || !isAirborne(target)) return undefined;
+    if (!isAirborne(target)) return undefined;
     const effects = ability.effects.filter((e): e is Extract<EffectOp, { op: 'condition' }> => e.op === 'condition'
       && !!(this.conditions.get(e.conditionId)?.skipTurn || this.conditions.get(e.conditionId)?.preventMove) && conditionChance(target, e) > 0);
     const affected = structuredClone(target);
@@ -713,7 +698,7 @@ export class SmallBattle {
   }
   private flightCauses = new Map<string, string>();
   private resolveFlightStates(): void {
-    const field = this.battlefield; if (!field || this.rules.resolutionVersion !== 'v2') return;
+    const field = this.battlefield; if (!field) return;
     if (this.hasPlatforms) this.platforms.syncLayers();
     for (const unit of this.combatants.filter(u => !u.ride && isAirborne(u))) {
       const reason = flightMaintenanceReason(unit, this.conditions, this); if (!reason) continue;
@@ -734,11 +719,10 @@ export class SmallBattle {
   }
   private recordEvent(entry: BattleLogEntry): void {
     reconcileBattleControls(this.combatants);
-    if (isCommandV2(this.rules)) noteCommandAttack(this.commandRounds, entry, this.combatants, true);
+    noteCommandAttack(this.commandRounds, entry, this.combatants, true);
     for(const result of entry.resolutions?.length?entry.resolutions:[entry.resolution]) if(result&&result.hpAfter<=0) result.defenderStatus=this.nonLethal?'dying':'dead';
     entry.locations ??= Object.fromEntries((entry.participants ?? []).flatMap(id => { const u = this.combatants.find(c => c.id === id); return u?.pos === undefined ? [] : [[id, u.pos]]; }));
-    if (this.rules.resolutionVersion !== 'v2') this.log.push(entry);
-    else {
+    {
       const context = this.observationContext(), views = sideViews(context);
       const observed = observeEvent(context, entry, views);
       if (entry.transport && entry.participants?.length) {
@@ -757,7 +741,7 @@ export class SmallBattle {
   }
   /** 阵营共享敌情：本事件里各阵营看得见的敌军刷新最后目击；看不见来源的命中留下来袭线索。 */
   private noteIntel(entry: BattleLogEntry, views: ReadonlyMap<Side, ReadonlySet<string>>): void {
-    if (!this.battlefield) return;
+
     noteSightings(this.intel, this.combatants, views, entry.round,
       (u) => ({ cell: u.pos, ...(isAirborne(u) ? { layer: 'air' as const } : isElevated(u) ? { layer: 'top' as const } : {}) }), (u) => movementPoints(u, this.fieldTags));
     for (const result of entry.resolutions?.length ? entry.resolutions : [entry.resolution]) {
@@ -790,37 +774,37 @@ export class SmallBattle {
   }
   activationFeedback() { return this.feedback?.activation(); }
   roundFeedback(): RoundFeedback[] { return this.feedback?.rounds() ?? []; }
-  visibleLog(side: Side): BattleLogEntry[] { return this.rules.resolutionVersion === 'v2' ? observedLog(this.log, side) : this.log; }
+  visibleLog(side: Side): BattleLogEntry[] { return observedLog(this.log, side); }
   observationContext(units = this.exposedUnits): ObservationContext { return { units, mode: 'small', fieldTags: this.fieldTags, conditions: this.conditions, battlefield: this.battlefield, rules: this.rules, traitRegistry: this.traitRegistry, reload: this.reloadCd }; }
   visibleCombatants(side: Combatant['side']): Combatant[] {
-    if (this.rules.resolutionVersion !== 'v2') return this.exposedUnits;
+
     const memo = this.observationMemo, known = memo?.get(side) ?? observedUnits(this.observationContext(), side);
     if (!memo) return known;
     memo.set(side, known); return [...known];
   }
   /** 一名不潜伏的地面敌兵站在该格时本阵营能否看见；地图未观察遮罩与AI搜索用同一判定。 */
   cellVisible(side: Side, cell: number): boolean {
-    if (this.rules.resolutionVersion !== 'v2') return true;
+
     const context = this.observationContext(), probe = this.sightProbe(side, cell);
     return context.units.some((u) => u.side === side && u.status === 'ready' && canSpot(context, u, probe));
   }
   /** 整张地图一次算完的 cellVisible。 */
   visibleCells(side: Side): boolean[] {
     const field = this.battlefield; if (!field) return [];
-    if (this.rules.resolutionVersion !== 'v2') return field.tiles.map(() => true);
+
     const context = this.observationContext(), observers = context.units.filter((u) => u.side === side && u.status === 'ready');
     return field.tiles.map((_, cell) => { const probe = this.sightProbe(side, cell); return observers.some((u) => canSpot(context, u, probe)); });
   }
   private sightProbe(side: Side, cell: number): Combatant {
     return makeCombatant({ id: '', name: '', side: side === 'enemy' ? 'ally' : 'enemy', pos: cell, airborne: false,
-      elevation: this.battlefield && intactStructure(this.battlefield, cell)?.top ? 1 : undefined });
+      elevation: intactStructure(this.battlefield, cell)?.top ? 1 : undefined });
   }
   movementLeft(actorId: string, includeHaste = true): number {
     const unit = this.byId(actorId), mover = this.platforms.mover(unit);
     const blocked = (u: Combatant) => u.conditions.some(c => c.dur > 0 && (this.conditions.get(c.id)?.skipTurn || this.conditions.get(c.id)?.preventMove));
     if (unit.escapeStepRound === this.round || mover.escapeStepRound === this.round) return 0;
     if (blocked(unit) || mover !== unit && (mover.status !== 'ready' || blocked(mover) || !this.platforms.canDrive(unit,mover))) return 0;
-    if (this.battlefield && terrainExposure(this.battlefield, mover.pos, mover)) return this.movedThisTurn.has(actorId) ? 0 : 1;
+    if (terrainExposure(this.battlefield, mover.pos, mover)) return this.movedThisTurn.has(actorId) ? 0 : 1;
     return Math.max(0, this.movementBudget(unit.id) + (this.hasteMovement.get(actorId) ?? 0) + (includeHaste && this.hasteSelected.has(actorId) && this.hasteAvailable(actorId) ? this.movementBudget(actorId) : 0) - (this.movementSpent.get(actorId) ?? 0));
   }
   reachableCells(actorId: string): GridPath[] {
@@ -836,7 +820,7 @@ export class SmallBattle {
   private gridPaths(actor: Combatant, budget: number): { paths: GridPath[]; byCell: Map<number, GridPath> } {
     let budgets = this.gridPathsMemo?.get(actor), entry = budgets?.get(budget);
     if (!entry) {
-      const field = this.battlefield!, known = this.visibleCombatants(actor.side);
+      const field = this.battlefield, known = this.visibleCombatants(actor.side);
       const mover = this.platforms.mover(actor);
       const query = movementQuery(field,known,mover,this.fieldTags);
       const paths = reachableGridPaths(field, mover.pos!, budget, query.allowed, query.cost, mover);
@@ -850,19 +834,19 @@ export class SmallBattle {
   }
   /** sight：AI 估算假想落点时由调用方判断谁能在那里看见目标（只用已知单位）；缺省按此刻的实际观测。 */
   private sightReason(actor: Combatant, target: Combatant, indirect = false, sight?: HypotheticalSight): string | undefined {
-    if (this.rules.resolutionVersion === 'v2' && sight) {
+    if (sight) {
       // 攻击者自己看得见就同时满足“阵营已观测”；直射看不见即不能打，只有曲射才需要别的观察者。
       const own = !combatHostile(actor, target, this.combatants) || sight.sees(actor, target);
       if (!own && !indirect) return '当前单位无法观测目标';
       if (!own && !sight.side(actor.side, target)) return '间接火力缺少可见目标的观察者';
-    } else if (this.rules.resolutionVersion === 'v2') {
+    } else {
       const context = this.observationContext();
       if (combatHostile(actor, target, this.combatants) && !this.visibleCombatants(actor.side).some((u) => u.id === target.id)) return '尚未观测到目标';
       if (combatHostile(actor, target, this.combatants) && !canSpot(context, actor, target) && !indirect) return '当前单位无法观测目标';
       if (indirect && !context.units.some((u) => !combatHostile(u, actor, this.combatants) && u.status === 'ready' && canSpot(context, u, target))) return '间接火力缺少可见目标的观察者';
     }
-    if (!this.battlefield || unitLineOfSight(this.battlefield, actor, target)) return undefined;
-    if (indirect && this.combatants.some((u) => !combatHostile(u, actor, this.combatants) && u.status === 'ready' && unitLineOfSight(this.battlefield!, u, target))) return undefined;
+    if (unitLineOfSight(this.battlefield, actor, target)) return undefined;
+    if (indirect && this.combatants.some((u) => !combatHostile(u, actor, this.combatants) && u.status === 'ready' && unitLineOfSight(this.battlefield, u, target))) return undefined;
     return indirect ? '间接火力缺少可见目标的观察者' : '硬遮挡阻断视线';
   }
   private chargePath(actor: Combatant, target: Combatant): GridPath | undefined {
@@ -877,20 +861,20 @@ export class SmallBattle {
   }
   private summonReason(actor: Combatant, ability: Combatant['abilities'][number]): string | undefined {
     if (actor.rulesVersion !== 'v2' || !ability.effects.some((e) => e.op === 'summon')) return undefined;
-    if (!this.battlefield || !this.summonUnit && ability.effects.some((e) => e.op === 'summon' && !conjuredTemplate(e.templateId))) return '当前战场缺少召唤落点适配';
+    if ((!this.summonUnit && ability.effects.some((e) => e.op === 'summon' && !conjuredTemplate(e.templateId)))) return '当前战场缺少召唤落点适配';
     const count = ability.effects.reduce((sum, e) => sum + (e.op === 'summon' ? e.count : 0), 0);
     const alive = this.combatants.filter((u) => u.summonerId === actor.id && u.status === 'ready').length;
     if (!Number.isInteger(count) || count < 1 || count > 2 || alive + count > 2) return '召唤在场上限为2，不能超额创建';
-    if (!neighbors(this.battlefield, actor.pos!).some((cell) => canOccupy(this.battlefield!, this.combatants, actor, cell))) return '没有合法召唤落点';
+    if (!neighbors(this.battlefield, actor.pos!).some((cell) => canOccupy(this.battlefield, this.combatants, actor, cell))) return '没有合法召唤落点';
     return undefined;
   }
   /** R2 拒止：本次移动的起点与这一步的出发格都在2格外、这一步进入2格内。 */
   private denialSources(actor: Combatant, origin: number, from: number, to: number, spent = this.reactionSpent, units = this.visibleCombatants(actor.side)): Combatant[] {
-    if (!this.battlefield || !isArmsV2(this.rules.armsModel) || isAirborne(actor)) return [];
+    if (isAirborne(actor)) return [];
     const arrival = {...actor,pos:to};
     return units.filter(holder => combatHostile(holder,actor,this.combatants) && denialReady(holder,this.conditionDefMap()) && !spent.has(holder.id)
       && !(holder.denialTriggered?.round === this.round && holder.denialTriggered.targets.includes(actor.id))
-      && gridDistance(this.battlefield!,holder.pos!,origin)>2 && gridDistance(this.battlefield!,holder.pos!,from)>2 && gridDistance(this.battlefield!,holder.pos!,to)<=2 && sameLayer(holder,arrival)
+      && gridDistance(this.battlefield,holder.pos!,origin)>2 && gridDistance(this.battlefield,holder.pos!,from)>2 && gridDistance(this.battlefield,holder.pos!,to)<=2 && sameLayer(holder,arrival)
       && canSpot(this.observationContext(),holder,arrival) && !this.weaponContext(holder,arrival,{weaponMode:weaponModeFor(holder,meleeWeapon(holder))}).reason);
   }
   private resolveDenials(actor: Combatant, origin: number, from: number, charging: boolean): void {
@@ -918,7 +902,7 @@ export class SmallBattle {
     if (!path) return { reason: '路径受阻或落点容量不足', risks: [] };
     if (path.cost > this.movementLeft(actorId)) return { reason: '移动点不足', risks: [] };
     const denialSources = new Set<string>();
-    if (isArmsV2(this.rules.armsModel)) for (let i = 1; i < path.cells.length; i++) {
+    for (let i = 1; i < path.cells.length; i++) {
       for (const holder of this.denialSources(actor,path.cells[0]!,path.cells[i-1]!,path.cells[i]!,this.reactionSpent,known)) denialSources.add(holder.id);
     }
     const denialRisks = known.filter(u => denialSources.has(u.id)).map(u => u.name+'可能拒止一次');
@@ -940,7 +924,7 @@ export class SmallBattle {
   /** 沿已规划路线逐格移动，逐格结算区域、目标、侦察与反应。普通移动消耗移动点；技能位移按路线自带格数，
    *  不动用移动点；后撤（opportunity=false）不触发近战借机，仍受警戒。 */
   private walkPath(actorId: string, path: GridPath, opts: { spend: boolean; haste: boolean; opportunity: boolean; charging?: boolean; skill?: { verb: string; phase: 'before' | 'after' } }): void {
-    const actor = this.byId(actorId); const field = this.battlefield!;
+    const actor = this.byId(actorId); const field = this.battlefield;
     const mover = this.platforms.mover(actor);
     let budget = path.cost;
     for (const next of path.cells.slice(1)) {
@@ -957,10 +941,10 @@ export class SmallBattle {
       if (escaping) actor.escapeStepRound = mover.escapeStepRound = this.round;
       actor.pos = next;
       if (opts.spend) this.movementSpent.set(actorId, (this.movementSpent.get(actorId) ?? 0) + stepCost); else budget -= stepCost;
-      if (['traits-levels-v2', 'traits-items-v1', 'traits-items-v2'].includes(this.rules.traitLevelModel ?? '')) actor.movedDuringActivation = true; this.movedThisTurn.add(actorId);
+      actor.movedDuringActivation = true; this.movedThisTurn.add(actorId);
       this.settleAreaEffects(); if (actor.status !== 'ready') break;
       this.checkGridObjective(false);
-      if (this.rules.resolutionVersion === 'v2') revealContacts(this.observationContext());
+      revealContacts(this.observationContext());
       const toHeight = heights ? surfaceHeightAt(field, next, actor) : undefined;
       this.recordEvent({ round: this.round, kind: 'move', participants: [actor.id], move: { from: previous, to: next, ...(heights ? { fromHeight, toHeight } : {}), ...(opts.skill ? { skill: opts.skill.phase } : {}) },
         text: `${actor.name} ${opts.skill ? opts.skill.verb + ' ' : ''}${cellLabel(field, previous)}${fromHeight !== toHeight ? '(高度' + fromHeight + ')' : ''}→${reportPlaceLabel(field, next, actor)}` });
@@ -968,7 +952,7 @@ export class SmallBattle {
       for (const foe of [...this.combatants].sort((a, b) => a.id.localeCompare(b.id))) {
         if (actor.status !== 'ready') break;
         if (!controlReactionAllowed(foe, actor, this.combatants, this.dist(foe,actor)) || !combatHostile(foe, actor, this.combatants) || foe.status !== 'ready' || foe.suppression || this.reactionSpent.has(foe.id) || foe.conditions.some((c) => this.conditions.get(c.id)?.skipTurn || this.conditions.get(c.id)?.preventAttack && baseMechanism(meleeWeapon(foe)) !== 'natural')) continue;
-        const reactionWeapon = this.rules.resolutionVersion === 'v2' ? meleeWeapon(foe) : foe.sidearm ?? (!isRangedCapable(foe) ? foe.weapon : undefined);
+        const reactionWeapon = meleeWeapon(foe);
         const ridingAway = !opts.opportunity || agileDisengage(actor) || mountedShooting(actor) && deploymentDepth(field, actor.side, next) < deploymentDepth(field, actor.side, previous);
         const opportunity = !ridingAway && !!reactionWeapon && meleeContact(field,foe,{...actor,pos:previous}) && gridDistance(field, foe.pos!, previous) === 1 && (gridDistance(field, foe.pos!, next) > 1||!meleeContact(field,foe,actor));
         const watching = this.overwatch.has(foe.id) && !this.weaponContext(foe, actor).reason;
@@ -998,7 +982,7 @@ export class SmallBattle {
   }
   braceReason(actorId: string): string | undefined {
     const actor = this.byId(actorId);
-    if (!this.battlefield || actor.rulesVersion !== 'v2' || !this.isTurnOf(actorId) || actor.status !== 'ready' || this.isOver()) return '当前单位不能固守';
+    if ((actor.rulesVersion !== 'v2') || !this.isTurnOf(actorId) || actor.status !== 'ready' || this.isOver()) return '当前单位不能固守';
     if (!this.nonSkillActionAvailable(actorId)) return '本回合主行动已使用';
     if (isAirborne(actor)) return '空中不能固守，先降落';
     if (actor.suppression || actor.conditions.some((c) => c.dur > 0 && (this.conditions.get(c.id)?.skipTurn || this.conditions.get(c.id)?.preventAttack && baseMechanism(meleeWeapon(actor)) !== 'natural'))) return '受压制或失能时不能维持稳固姿态';
@@ -1013,7 +997,7 @@ export class SmallBattle {
     const actor = this.byId(actorId);
     const threat = this.combatants.filter((u) => combatHostile(u, actor, this.combatants) && u.status === 'ready' && !this.sightReason(actor, u))
       .sort((a, b) => this.dist(actor, a) - this.dist(actor, b) || a.id.localeCompare(b.id))[0];
-    actor.tacticalPose = bracePose(actor, threat, 'small', this.battlefield!.width,this.battlefield!.height);
+    actor.tacticalPose = bracePose(actor, threat, 'small', this.battlefield.width,this.battlefield.height);
     this.spendAction(actorId); this.overwatch.delete(actorId);
     this.recordEvent({ round: this.round, kind: 'condition', participants: [actor.id, ...(threat ? [threat.id] : [])], text: `${actor.name} 固守${threat ? '，面向' + threat.name : ''}` });
   }
@@ -1031,7 +1015,7 @@ export class SmallBattle {
   }
   overwatchReason(actorId: string): string | undefined {
     const actor = this.byId(actorId);
-    if (!this.battlefield || !this.isTurnOf(actorId) || actor.status !== 'ready' || !this.nonSkillActionAvailable(actorId) || this.reactionSpent.has(actorId) || actor.suppression) return '当前没有警戒行动/反应额度';
+    if (!this.isTurnOf(actorId) || actor.status !== 'ready' || !this.nonSkillActionAvailable(actorId) || this.reactionSpent.has(actorId) || actor.suppression) return '当前没有警戒行动/反应额度';
     const weapons = batchWeapons(actor);
     if (!weapons.length) return '没有可用于警戒的武器';
     if (weapons.every(w=>armsWeaponReason(actor,w))) return armsWeaponReason(actor,weapons[0]);
@@ -1052,7 +1036,7 @@ export class SmallBattle {
     if (!target || !combatHostile(target, actor, this.combatants) || target.status !== 'ready') return '选择可压制的敌方目标';
     const controlled = controlActionReason(actor,target,this.combatants,'skill'); if (controlled) return controlled;
     const context = this.weaponContext(actor, target);
-    if (!this.battlefield || !this.isTurnOf(actorId) || actor.status !== 'ready' || !this.nonSkillActionAvailable(actorId) || !context.ranged || context.reason) return context.reason ?? '压制需要合法射击与主行动';
+    if (!this.isTurnOf(actorId) || actor.status !== 'ready' || !this.nonSkillActionAvailable(actorId) || !context.ranged || context.reason) return context.reason ?? '压制需要合法射击与主行动';
     if (actor.conditions.some((c) => this.conditions.get(c.id)?.skipTurn || this.conditions.get(c.id)?.preventAttack)) return '当前状态禁止射击';
     if ((actor.resources.SP ?? 0) < 1) return '压制需要1点战术资源';
     if (isVehicleBody(target.body) && penetrationContext({ attacker: actor, defender: target,rules:this.rules }).factor === 0) return '火力对封闭车体不构成压制威胁';
@@ -1126,7 +1110,7 @@ export class SmallBattle {
   }
   attackStructure(actorId: string, cell: number, mode = 'primary'): void {
     const preview = this.structurePreview(actorId, cell, mode); if (preview.reason) throw Error(preview.reason);
-    const field = this.battlefield!, actor = this.byId(actorId), target = intactStructure(field, cell)!;
+    const field = this.battlefield, actor = this.byId(actorId), target = intactStructure(field, cell)!;
     const ability = mode.startsWith('ability:') ? actor.abilities.find(a => a.id === mode.slice(8)) : undefined;
     const weapon = ability ? ability.damageBasis === 'weapon' ? skillWeapon(actor, ability) : undefined : weaponForMode(actor,mode as WeaponMode);
     const label = STRUCTURE_NAMES[target.kind], before = target.hp;
@@ -1155,7 +1139,7 @@ export class SmallBattle {
   }
   /** Topological access is also used for future route steps; action availability stays in gateReason. */
   private gatePositionReason(actor: Combatant, cell: number, known: Combatant[], occupants = known): string | undefined {
-    const field = this.battlefield!, door = intactStructure(field, cell);
+    const field = this.battlefield, door = intactStructure(field, cell);
     if (!field.layerVersion || door?.kind !== 'gate') return '此处没有可操作的门';
     if (isAirborne(actor) || isElevated(actor) || actor.pos === undefined || gridDistance(field, actor.pos, cell) > 1) return '须在门旁地面操作';
     // Inner-side capture may take control; the exterior cannot remotely unlock a defended closed gate.
@@ -1168,7 +1152,7 @@ export class SmallBattle {
   }
   toggleGate(actorId: string, cell: number): void {
     const reason = this.gateReason(actorId, cell); if (reason) throw Error(reason);
-    const field = this.battlefield!, door = intactStructure(field, cell)!, actor = this.byId(actorId);
+    const field = this.battlefield, door = intactStructure(field, cell)!, actor = this.byId(actorId);
     door.gateState = door.gateState === 'open' ? 'closed' : 'open'; door.owner = actor.side;
     field.terrainRevision = (field.terrainRevision ?? 0) + 1; this.spendAction(actorId);
     this.recordEvent({ round: this.round, kind: 'move', participants: [actorId], gate: { cell, state: door.gateState }, text: `${actor.name} ${door.gateState === 'open' ? '打开' : '关闭'} ${cellLabel(field, cell)}门，消耗主行动` });
@@ -1187,7 +1171,7 @@ export class SmallBattle {
   }
   climb(actorId: string, cell: number): void {
     const reason = this.climbReason(actorId, cell); if (reason) throw Error(reason);
-    const actor = this.byId(actorId), field = this.battlefield!, climbCost = this.climbMovementCost(actorId);
+    const actor = this.byId(actorId), field = this.battlefield, climbCost = this.climbMovementCost(actorId);
     // Hidden occupants stop entry without revealing their identity through previews.
     const arrival: Combatant = { ...actor, pos: cell, elevation: isElevated(actor) ? undefined : 1 };
     if (!canOccupy(field, this.combatants, arrival, cell)) { this.spendAction(actorId); this.movementSpent.set(actorId, (this.movementSpent.get(actorId) ?? 0) + climbCost); this.recordEvent({ round: this.round, kind: 'move', participants: [actorId], text: actor.name + ' 攀登遇到阻挡，未能进入' }); return; }
@@ -1204,7 +1188,7 @@ export class SmallBattle {
       this.resolveClimbReaction(foe, actor, mode, false);
     }
     if (actor.status !== 'ready') return;
-    actor.elevation = arrival.elevation; actor.pos = cell; if (['traits-levels-v2', 'traits-items-v1', 'traits-items-v2'].includes(this.rules.traitLevelModel ?? '')) actor.movedDuringActivation = true; this.movedThisTurn.add(actorId); delete actor.tacticalPose;
+    actor.elevation = arrival.elevation; actor.pos = cell; actor.movedDuringActivation = true; this.movedThisTurn.add(actorId); delete actor.tacticalPose;
     this.recordEvent({ round: this.round, kind: 'move', participants: [actorId], text: `${actor.name} ${isElevated(actor) ? '登上城防平台' : '下至地面'} ${cellLabel(field, cell)}${reportsHeights(field) ? '(高度' + unitHeight(field, actor) + ')' : ''}` });
     this.settleAreaEffects(); revealContacts(this.observationContext());
     for (const foe of [...this.combatants].sort((a, b) => a.id.localeCompare(b.id))) {
@@ -1265,7 +1249,7 @@ export class SmallBattle {
     this.controlReport = next;
     if (previous && previous.cell === next.cell && previous.side === next.side && previous.contested === next.contested && previous.progress === next.progress && previous.required === next.required) return;
     if (!previous && !next.side && !next.contested && !next.progress) return;
-    const point = cellLabel(this.battlefield!, next.cell) + '目标点';
+    const point = cellLabel(this.battlefield, next.cell) + '目标点';
     const side = next.side === 'ally' ? '我方' : next.side === 'enemy' ? '敌方' : '第三方';
     const progress = `连续控制${next.progress}/${next.required}轮`;
     const text = next.contested ? `${point}发生争夺，${next.side ? '暂停计时，' + side + progress : '占领中断，进度重置为0/' + next.required + '轮'}`
@@ -1275,14 +1259,14 @@ export class SmallBattle {
   }
 
   private checkGridObjective(roundEnd: boolean): void {
-    const goal = this.battlefield?.objective; if (!goal || this.objectiveWinner) return;
+    const goal = this.battlefield.objective; if (!goal || this.objectiveWinner) return;
     if (goal.kind === 'escape') {
       const unit = this.combatants.find((u) => u.id === goal.unitId);
       if (unit?.status === 'ready' && !unit.ride?.stranded && !isAirborne(unit) && unit.pos === goal.cell) this.objectiveWinner = unit.side === 'enemy' ? 'enemy' : 'ally';
       else if (goal.defenderWins && unit && (unit.status === 'dead' || unit.status === 'fled' || this.hasRescuableSurvivors(unit) && unit.hp <= 0 || roundEnd && this.round >= goal.limit)) {
         this.objectiveWinner = unit.side === 'enemy' ? 'ally' : 'enemy';
       }
-    } else if (goal.kind === 'control' && goal.cells && goal.attackingSide && this.battlefield?.layerVersion) {
+    } else if (goal.kind === 'control' && goal.cells && goal.attackingSide && this.battlefield.layerVersion) {
       const occupants = this.exposedUnits.filter(u => u.status === 'ready' && !isAirborne(u) && !isElevated(u) && goal.cells!.includes(u.pos!) && !u.conditions.some(c => c.dur > 0 && this.conditions.get(c.id)?.skipTurn));
       const attacker = goal.attackingSide ?? 'ally', hasAttacker = occupants.some(u => u.side === attacker), contested = occupants.some(u => u.side !== attacker);
       if (!hasAttacker) { this.controlRounds = { ally: 0, enemy: 0, neutral: 0 }; this.controlHold = undefined; }
@@ -1298,7 +1282,7 @@ export class SmallBattle {
       const cells = goal.cells ?? [goal.cell];
       const eligible = this.exposedUnits.filter(u=>u.status==='ready'&&!isAirborne(u)&&!isElevated(u)&&!u.conditions.some(c=>c.dur>0&&this.conditions.get(c.id)?.skipTurn));
       const occupants = eligible.filter(u=>cells.includes(u.pos!));
-      const sides = new Set(eligible.filter(u=>cells.some(p=>gridDistance(this.battlefield!,u.pos!,p)<=1)).map(u=>u.side));
+      const sides = new Set(eligible.filter(u=>cells.some(p=>gridDistance(this.battlefield,u.pos!,p)<=1)).map(u=>u.side));
       const owner = (['ally', 'enemy', 'neutral'] as const).find((side) => (!goal.attackingSide || goal.attackingSide === side)
         && occupants.some((u) => u.side === side) && sides.size === 1 && sides.has(side));
       if (!owner) { this.controlRounds = { ally: 0, enemy: 0, neutral: 0 }; this.controlHold = undefined; }
@@ -1329,7 +1313,7 @@ export class SmallBattle {
   ): WeaponContext {
     if (this.platforms.sheltered(actor) || this.platforms.sheltered(target)) return {weapon:undefined,ranged:false,useSidearm:false,pointBlankPenalty:0,reason:'乘员在封闭载具内'};
     const distance = this.dist(actor, target);
-    const primaryRanged = this.rules.resolutionVersion === 'v2' ? isRangedWeapon(actor.weapon) : opts.ranged ?? isRangedCapable(actor);
+    const primaryRanged = isRangedWeapon(actor.weapon);
     const mode = opts.weaponMode ?? 'auto';
     let useSidearm = !!actor.sidearm && (
       mode === 'sidearm' || (mode === 'auto' && primaryRanged && (!!opts.charge || distance === 0))
@@ -1337,19 +1321,19 @@ export class SmallBattle {
     if (mode === 'sidearm' && !actor.sidearm) {
       return { weapon: undefined, ranged: false, useSidearm: false, reason: actor.name + ' 没有副武器', pointBlankPenalty: 0 };
     }
-    if (this.rules.resolutionVersion === 'v2' && mode === 'auto') {
+    if ((mode === 'auto')) {
       if (opts.charge && meleeWeapon(actor)) return this.weaponContext(actor,target,{...opts,weaponMode:weaponModeFor(actor,meleeWeapon(actor))},shieldingUnits,sight);
       else {
-        const adapt = (w: Combatant['weapon']) => this.battlefield ? gridWeapon(w, this.rules.combatModel === MEMBER_HEALTH_MODEL, this.rules.armsModel) : w;
+        const adapt = (w: Combatant['weapon']) => gridWeapon(w, this.rules.combatModel === MEMBER_HEALTH_MODEL, this.rules.armsModel);
         const primaryReason = armsWeaponReason(actor, actor.weapon) ?? weaponTargetReason({ actor, target, units: this.combatants, controlRecipient: opts.controlRecipient, weapon: adapt(actor.weapon), ranged: primaryRanged, distance, reloadLeft: this.reloadCd.get(actor.id) ?? 0, field: this.battlefield });
         const secondaryReason = actor.sidearm && (armsWeaponReason(actor, actor.sidearm) ?? weaponTargetReason({ actor, target, units: this.combatants, controlRecipient: opts.controlRecipient, weapon: adapt(actor.sidearm), ranged: isRangedWeapon(actor.sidearm), distance, reloadLeft: this.reloadCd.get(weaponReloadKey(actor, actor.sidearm)) ?? 0, field: this.battlefield }));
-        useSidearm = !!actor.sidearm && !secondaryReason && (!!primaryReason || primaryRanged && !isRangedWeapon(actor.sidearm) && meleeContact(this.battlefield, actor, target) && distance <= (this.battlefield ? 1 : 0));
+        useSidearm = !!actor.sidearm && !secondaryReason && (!!primaryReason || primaryRanged && !isRangedWeapon(actor.sidearm) && meleeContact(this.battlefield, actor, target) && distance <= (1));
       }
     }
     const originalWeapon = mode === 'auto' ? (useSidearm ? actor.sidearm : actor.weapon) : weaponForMode(actor,mode);
     if (mode.startsWith('batch:') && !originalWeapon) return {weapon:undefined,ranged:false,useSidearm:false,reason:'武器已不可用',pointBlankPenalty:0};
-    const weapon = this.battlefield ? gridWeapon(originalWeapon, this.rules.combatModel === MEMBER_HEALTH_MODEL, this.rules.armsModel) : originalWeapon;
-    const ranged = this.rules.resolutionVersion === 'v2' ? isRangedWeapon(originalWeapon) : useSidearm ? isRangedWeapon(originalWeapon) : primaryRanged;
+    const weapon = gridWeapon(originalWeapon, this.rules.combatModel === MEMBER_HEALTH_MODEL, this.rules.armsModel);
+    const ranged = isRangedWeapon(originalWeapon);
     const blocked = actor.conditions.some((c) => this.conditions.get(c.id)?.skipTurn || this.conditions.get(c.id)?.preventAttack && baseMechanism(weapon) !== 'natural');
     let reason = (blocked ? '当前状态禁止武器攻击' : undefined) ?? armsWeaponReason(actor, originalWeapon) ?? weaponTargetReason({
       actor,
@@ -1362,21 +1346,21 @@ export class SmallBattle {
       charge: !!opts.charge,
       field: this.battlefield,
     });
-    if (this.rules.resolutionVersion === 'v2' && (sight ? opts.charge && !sight.sees(actor, target) && !sight.side(actor.side, target) : !this.visibleCombatants(actor.side).some((u) => u.id === target.id))) reason = opts.charge ? '冲锋目标尚未观测到（视线或距离受限）' : '尚未观测到目标（视线或距离受限）';
+    if ((sight ? opts.charge && !sight.sees(actor, target) && !sight.side(actor.side, target) : !this.visibleCombatants(actor.side).some((u) => u.id === target.id))) reason = opts.charge ? '冲锋目标尚未观测到（视线或距离受限）' : '尚未观测到目标（视线或距离受限）';
     if (['blinded','charmed','confused'].some(id => controlCondition(actor, id)) && !canSpot(this.observationContext(), actor, target)) reason = '必须以自身感知直接观测目标';
-    if (!reason && this.battlefield && !opts.charge) reason = this.sightReason(actor, target, weapon?.indirect, sight);
-    if (!reason && this.battlefield && !ranged && !opts.charge && this.rules.combatModel === MEMBER_HEALTH_MODEL) {
+    if (!reason && !opts.charge) reason = this.sightReason(actor, target, weapon?.indirect, sight);
+    if (!reason && !ranged && !opts.charge) {
       const blocker = meleeLineBlocker(this.battlefield, actor, target, shieldingUnits);
       if (blocker) reason = `近战攻击被${blocker.name}阻挡；长兵器可越过友军，不能越过存活敌军`;
     }
-    if (!reason && this.battlefield && !ranged) reason = meleeHeightReason(this.battlefield, actor, target);
-    if (!reason && this.battlefield && ranged) {
+    if (!reason && !ranged) reason = meleeHeightReason(this.battlefield, actor, target);
+    if (!reason && ranged) {
       const guard = rangedScreen(actor, target, weapon, shieldingUnits, { mode: 'small', width: this.battlefield.width, battlefield: this.battlefield }, this.conditionDefMap());
       if (guard) reason = rangedScreenReason(guard);
     }
-    if (!reason && this.battlefield && ranged && weapon?.pointBlankPolicy === 'forbid' && this.combatants.some((u) => combatHostile(u, actor, this.combatants) && u.status === 'ready' && meleeContact(this.battlefield, actor, u) && this.dist(actor, u) === 1)) reason = '被相邻敌人牵制，该武器不能抵近射击';
-    if (!reason && this.rules.resolutionVersion === 'v2' && opts.charge && (fatiguePenalty(actor) > 0 || actor.suppression || activeConditionIds(actor).some((id) => id === 'slowed' || this.conditions.get(id)?.preventMove))) reason = '疲劳、压制、减速或定身令冲锋无法完成';
-    if (!reason && this.battlefield && opts.charge && !this.chargePath(actor, target)) reason = '冲锋没有可用上限内的合法路径与相邻落点';
+    if (!reason && ranged && weapon?.pointBlankPolicy === 'forbid' && this.combatants.some((u) => combatHostile(u, actor, this.combatants) && u.status === 'ready' && meleeContact(this.battlefield, actor, u) && this.dist(actor, u) === 1)) reason = '被相邻敌人牵制，该武器不能抵近射击';
+    if (!reason && opts.charge && (fatiguePenalty(actor) > 0 || actor.suppression || activeConditionIds(actor).some((id) => id === 'slowed' || this.conditions.get(id)?.preventMove))) reason = '疲劳、压制、减速或定身令冲锋无法完成';
+    if (!reason && opts.charge && !this.chargePath(actor, target)) reason = '冲锋没有可用上限内的合法路径与相邻落点';
     if (reason && mode==='auto' && actor.equipmentBatches) {
       for (const candidate of batchWeapons(actor)) {
         const alternative = weaponModeFor(actor,candidate);
@@ -1386,8 +1370,8 @@ export class SmallBattle {
       }
     }
     const landing = isAirborne(actor) && !isAirborne(target) && !ranged;
-    if (!reason && landing && !opts.charge && (!this.battlefield || this.movementLeft(actor.id) < 1 || !canOccupy(this.battlefield, this.visibleCombatants(actor.side), { ...actor, airborne: false }, actor.pos!))) reason = '扑击需要1点降落移动与当前格的合法地面落点';
-    if (reason && mode === 'auto' && !opts.charge && this.rules.resolutionVersion === 'v2' && actor.equipmentBatches) {
+    if (!reason && landing && !opts.charge && ((this.movementLeft(actor.id) < 1) || !canOccupy(this.battlefield, this.visibleCombatants(actor.side), { ...actor, airborne: false }, actor.pos!))) reason = '扑击需要1点降落移动与当前格的合法地面落点';
+    if (reason && mode === 'auto' && !opts.charge && actor.equipmentBatches) {
       for (const candidate of batchWeapons(actor)) {
         if (candidate.id === originalWeapon?.id) continue;
         const fallback = this.weaponContext(actor,target,{...opts,weaponMode:weaponModeFor(actor,candidate)},shieldingUnits,sight);
@@ -1400,33 +1384,17 @@ export class SmallBattle {
       useSidearm,
       landing,
       reason,
-      pointBlankPenalty: pointBlankModifier(weapon, ranged, this.battlefield && meleeContact(this.battlefield, actor, target) && distance === 1 ? 0 : distance, actor),
+      pointBlankPenalty: pointBlankModifier(weapon, ranged, meleeContact(this.battlefield, actor, target) && distance === 1 ? 0 : distance, actor),
     };
   }
 
   private moveReason(actor: Combatant, dir: 'advance' | 'withdraw'): string | undefined {
     if (actor.ride?.mode === 'aboard') return '离开后可独立移动';
-    if (this.battlefield) return this.reachableCells(actor.id).some((p) => p.cost > 0) ? undefined : '没有可用上限内的可移动落点';
-    const foes = this.combatants.filter((c) => combatHostile(c, actor, this.combatants) && c.status === 'ready');
-    if (!foes.length) return '没有可供参照的敌人';
-    const nearest = [...foes].sort((a, b) => this.dist(actor, a) - this.dist(actor, b))[0]!;
-    if (dir === 'advance' && this.dist(actor, nearest) === 0) return '已与最近敌人接战，无法再逼近';
-    const towardEnemyLine = actor.side === 'enemy' ? -1 : 1;
-    const toward = Math.sign((nearest.pos ?? 2) - (actor.pos ?? 2)) || towardEnemyLine;
-    const delta = dir === 'advance' ? toward : -toward;
-    const before = actor.pos ?? 2;
-    const after = Math.max(0, Math.min(5, before + delta));
-    if (after !== before) return undefined;
-    const canEdgeDisengage = dir === 'withdraw'
-      && !hasFlag(actor, 'mounted-archer', this.traitRegistry)
-      && !activeTraitIds(actor).includes('skirmisher')
-      && foes.some((foe) => this.dist(foe, actor) === 0);
-    if (canEdgeDisengage) return undefined;
-    return dir === 'advance' ? '已抵近战线最前端' : '已退至战场边缘';
+    return this.reachableCells(actor.id).some((p) => p.cost > 0) ? undefined : '没有可用上限内的可移动落点';
   }
 
   private attackModifiers(attacker: Combatant, target: Combatant, context: WeaponContext, opts: SmallAttackOpts = {}) {
-    if (opts.charge && opts.chargeStraight === undefined) opts = { ...opts, chargeStraight: !this.battlefield || straightGridPath(this.chargePath(attacker, target)?.cells ?? [], this.battlefield.width) };
+    if (opts.charge && opts.chargeStraight === undefined) opts = { ...opts, chargeStraight: straightGridPath(this.chargePath(attacker, target)?.cells ?? [], this.battlefield.width) };
     const attackerId = attacker.id;
     const rangedAttack = context.ranged;
     // 克制矩阵 → 态势修正；战场环境（fieldMod 特质）攻方加值注入
@@ -1441,19 +1409,19 @@ export class SmallBattle {
         value: counter,
       });
     }
-    if (this.rules.resolutionVersion !== 'v2') extraMods.push(...fieldModsFor(attacker, this.fieldTags, this.traitRegistry).filter((m) => m.kind === 'atk'));
+
     if (context.pointBlankPenalty) {
       extraMods.push({ source: 'stance', name: '抵近射击', kind: 'atk', type: 'flat', value: context.pointBlankPenalty });
     }
-    const defenderMods = this.rules.resolutionVersion === 'v2' ? [] : fieldModsFor(target, this.fieldTags, this.traitRegistry).filter((m) => m.kind === 'def');
-    if (!isAirborne(target) && this.battlefield?.tiles[target.pos!] === 'cover' && this.dist(attacker, target) > 1) defenderMods.push({ source: 'stance', category: 'cover' as const, name: '掩体', kind: 'def', type: 'flat', value: 2 });
+    const defenderMods: import('../bonus.js').Modifier[] = [];
+    if (!isAirborne(target) && this.battlefield.tiles[target.pos!] === 'cover' && this.dist(attacker, target) > 1) defenderMods.push({ source: 'stance', category: 'cover' as const, name: '掩体', kind: 'def', type: 'flat', value: 2 });
     if (attacker.suppression) extraMods.push({ source: 'condition', name: '受压制', kind: 'atk', type: 'flat', value: -2 });
     // 移动后射击惩罚（骑射免疫）；副武器换击/冲锋近战不算射击
     if (
       rangedAttack &&
       !opts.charge &&
       this.movedThisTurn.has(attackerId) &&
-      !(this.rules.resolutionVersion === 'v2' ? steadyMovingShot(attacker, context.weapon) : hasFlag(attacker, 'mounted-archer', this.traitRegistry))
+      !(steadyMovingShot(attacker, context.weapon))
     ) {
       extraMods.push({ source: 'stance', category: 'movement' as const, name: '移动射击', kind: 'atk', type: 'flat', value: -2 });
     }
@@ -1464,8 +1432,7 @@ export class SmallBattle {
 
   private attackFrontage(actor: Combatant, target: Combatant, ranged: boolean) {
     const width = engagementWidth(actor,target,ranged,this.battlefield,this.fieldTags);
-    return this.battlefield || this.rules.combatModel
-      ? sharedParticipants(actor,this.combatants.filter(u => u.pos === actor.pos && sameLayer(u,actor)),width,target,ranged) : width;
+    return sharedParticipants(actor,this.combatants.filter(u => u.pos === actor.pos && sameLayer(u,actor)),width,target,ranged);
   }
 
   private volleyFrontage(actor: Combatant, target: Combatant, ranged: boolean, frontage?: number) {
@@ -1501,7 +1468,7 @@ export class SmallBattle {
   }
 
   private canVolley(actor: Combatant) {
-    if (this.rules.combatModel !== MEMBER_HEALTH_MODEL) return false;
+
     if (hasVehicleSize(actor.body)) return weaponCapacity(actor) > 1 && batchWeapons(actor).length >= 2;
     return actor.scale === 'company' && (actor.equipmentBatches?.filter(b => b.mechanics.kind === 'weapon' && b.qty > 0).length ?? 0) >= 2;
   }
@@ -1571,37 +1538,12 @@ export class SmallBattle {
 
   /** 当前公开属性下的无随机数攻击预览；实际结算仍走 resolveAttack。 */
   private weaponPreview(actor: Combatant, target: Combatant, context: WeaponContext): NonNullable<ActionOption['preview']> {
-    if (this.rules.resolutionVersion === 'v2') {
-      const arrival = context.landing ? { ...actor, airborne: false } : actor;
-      const preview = (defender: Combatant) => this.weaponTargetPreview(arrival,defender,context);
-      // R16 喷射：列出扇形内各目标及各自的预览。
-      const cone = this.sprays(context.weapon) ? this.sprayVictims(arrival, target, this.visibleCombatants(actor.side)) : [];
-      return { ...preview(target), ...(context.landing ? { movementCost: 1, lands: true } : {}),
-        ...(cone.length > 1 ? { areaTargets: cone.map(u => u.name), areaTargetIds: cone.map(u => u.id), areaPreviews: cone.map(u => ({ targetId: u.id, ...preview(u) })) } : {}) };
-    }
-    const movedPenalty = context.ranged
-      && this.movedThisTurn.has(actor.id)
-      && !hasFlag(actor, 'mounted-archer', this.traitRegistry)
-      ? -2
-      : 0;
-    const netAtk = actor.base.atk
-      + counterMod(this.rules, actor.archetype, target.archetype)
-      + movedPenalty
-      + context.pointBlankPenalty;
-    const hitChance = estimateHitChance(this.rules, netAtk, target.base.def);
-    const armorReduction = Math.min(0.9, armorDR(target, this.rules, this.traitRegistry) + qualityGapDR(actor, target, context.weapon));
-    return {
-      hitChance,
-      expectedDamage: estimateExpectedDamage({
-        baseDice: context.weapon?.baseDice,
-        apDice: context.weapon?.apDice,
-        armorReduction,
-        hitChance,
-        attacks: context.weapon?.attacks,
-      }),
-      ...(movedPenalty ? { movePenalty: movedPenalty } : {}),
-      ...(context.pointBlankPenalty ? { pointBlankPenalty: context.pointBlankPenalty } : {}),
-    };
+    const arrival = context.landing ? { ...actor, airborne: false } : actor;
+    const preview = (defender: Combatant) => this.weaponTargetPreview(arrival,defender,context);
+    // R16 喷射：列出扇形内各目标及各自的预览。
+    const cone = this.sprays(context.weapon) ? this.sprayVictims(arrival, target, this.visibleCombatants(actor.side)) : [];
+    return { ...preview(target), ...(context.landing ? { movementCost: 1, lands: true } : {}),
+      ...(cone.length > 1 ? { areaTargets: cone.map(u => u.name), areaTargetIds: cone.map(u => u.id), areaPreviews: cone.map(u => ({ targetId: u.id, ...preview(u) })) } : {}) };
   }
 
   /** 同步只读查询共用观测、路线和抽样参数；回调内不得执行动作、修改战场或等待异步操作。 */
@@ -1656,11 +1598,11 @@ export class SmallBattle {
         ?? (!economy.actionAvailable ? '本回合主行动已使用' : undefined)
         ?? (!economy.moveAvailable ? '本回合移动额度已使用' : undefined)
         ?? context.reason;
-      const path = previews && this.battlefield && !reason ? this.chargePath(actor, target) : undefined;
+      const path = previews && !reason ? this.chargePath(actor, target) : undefined;
       const arrival = path ? { ...actor, pos: path.cells.at(-1)!, ...(context.landing ? { airborne: false } : {}) } : actor;
-      const preview = previews && !reason && this.rules.resolutionVersion === 'v2' ? this.previewAttackWithEnvironment({ attacker: arrival, defender: target, rules: this.rules,
+      const preview = previews && !reason ? this.previewAttackWithEnvironment({ attacker: arrival, defender: target, rules: this.rules,
         conditionDefs: this.conditionDefMap(), traitRegistry: this.traitRegistry, weaponOverride: context.weapon, ranged: false, charge: true, actionDamageScale: this.usingHaste(actorId) ? hasteAttackScale(actor) : 1,
-        ...this.attackModifiers(arrival, target, context, { charge: true, ...(isArmsV2(this.rules.armsModel) ? {chargeDistance:path ? path.cells.length-1 : this.dist(actor,target), chargeStraight:path && this.battlefield ? straightGridPath(path.cells,this.battlefield.width) : true} : {}) }) }) : undefined;
+        ...this.attackModifiers(arrival, target, context, { charge: true, ...({chargeDistance:path ? path.cells.length-1 : this.dist(actor,target), chargeStraight:path ? straightGridPath(path.cells,this.battlefield.width) : true}) }) }) : undefined;
       return { targetId: target.id, enabled: !reason, ...(reason ? { reason } : {}), distance: this.dist(actor, target), ...(preview ? { preview: { ...preview, movementCost: (path?.cost ?? 0) + Number(!!context.landing), lands: context.landing } } : {}) };
     });
     const label = (weapon?: Combatant['weapon']) => {
@@ -1673,7 +1615,7 @@ export class SmallBattle {
         enabled: attackTargets.some((target) => target.enabled),
         ...(!attackTargets.some((target) => target.enabled) ? { reason: attackTargets[0]?.reason ?? actorReason ?? '没有合法目标' } : {}),
         targets: attackTargets,
-        range: weaponRangeSpec(this.battlefield ? gridWeapon(actor.weapon, this.rules.combatModel === MEMBER_HEALTH_MODEL, this.rules.armsModel) : actor.weapon, isRangedCapable(actor)),
+        range: weaponRangeSpec(gridWeapon(actor.weapon, this.rules.combatModel === MEMBER_HEALTH_MODEL, this.rules.armsModel), isRangedCapable(actor)),
         preview: {
           ...(this.movedThisTurn.has(actor.id) && isRangedCapable(actor) && !(actor.rulesVersion === 'v2' && steadyMovingShot(actor, actor.weapon)) ? { movePenalty: -2 } : {}),
         },
@@ -1683,7 +1625,7 @@ export class SmallBattle {
         enabled: sidearmTargets.some((target) => target.enabled),
         ...(!sidearmTargets.some((target) => target.enabled) ? { reason: sidearmTargets[0]?.reason ?? actorReason ?? '没有合法目标' } : {}),
         targets: sidearmTargets,
-        range: weaponRangeSpec(this.battlefield ? gridWeapon(actor.sidearm, this.rules.combatModel === MEMBER_HEALTH_MODEL, this.rules.armsModel) : actor.sidearm, this.rules.resolutionVersion === 'v2' && isRangedWeapon(actor.sidearm)),
+        range: weaponRangeSpec(gridWeapon(actor.sidearm, this.rules.combatModel === MEMBER_HEALTH_MODEL, this.rules.armsModel), isRangedWeapon(actor.sidearm)),
       }] : []),
       {
         id: 'charge', kind: 'charge', label: '冲锋',
@@ -1697,7 +1639,7 @@ export class SmallBattle {
       if (!mode.startsWith('batch:')) continue;
       const targets = weaponTargets(mode);
       options.push({id:mode,kind:'weapon',label:label(weapon),enabled:targets.some(t=>t.enabled),targets,
-        range:weaponRangeSpec(this.battlefield ? gridWeapon(weapon,this.rules.combatModel === MEMBER_HEALTH_MODEL,this.rules.armsModel) : weapon,isRangedWeapon(weapon))});
+        range:weaponRangeSpec(gridWeapon(weapon,this.rules.combatModel === MEMBER_HEALTH_MODEL,this.rules.armsModel),isRangedWeapon(weapon))});
     }
     if (this.canVolley(actor)) options.push(...this.volleyOptions(actor,weaponFoes,options,previews));
     for (const listedAbility of actor.abilities) {
@@ -1709,8 +1651,8 @@ export class SmallBattle {
           ? this.combatants.filter((c) => !combatHostile(c, actor, this.combatants) && c.status !== 'dead' && c.status !== 'fled')
           : ability.target === 'self'
             ? [actor]
-            : movementOnlySkill(ability) && this.battlefield ? (() => { const context = this.observationContext(); return this.skillLandingCells(actor, ability).flatMap((cell) => { const at = zoneTarget(context, actor, 'cell:' + cell); return at ? [at] : []; }); })()
-            : ability.effects.some(e=>e.op==='zone') && this.battlefield ? (() => { const context=this.observationContext(), view=this.visibleCells(actor.side); return this.battlefield!.tiles.flatMap((_tile,cell)=>{ const at=view[cell]&&zoneTarget(context,actor,'cell:'+cell); return at?[at]:[]; }); })() : [];
+            : movementOnlySkill(ability) ? (() => { const context = this.observationContext(); return this.skillLandingCells(actor, ability).flatMap((cell) => { const at = zoneTarget(context, actor, 'cell:' + cell); return at ? [at] : []; }); })()
+            : ability.effects.some(e=>e.op==='zone') ? (() => { const context=this.observationContext(), view=this.visibleCells(actor.side); return this.battlefield.tiles.flatMap((_tile,cell)=>{ const at=view[cell]&&zoneTarget(context,actor,'cell:'+cell); return at?[at]:[]; }); })() : [];
       const targets = candidates.map((target) => {
         // V15 编队用道具按件数折算；预览与实际使用同一份派生行动。
         const itemUse = this.itemUse(actor, listedAbility, target), ability = itemUse.ability;
@@ -1724,20 +1666,20 @@ export class SmallBattle {
         // 带突进/闪现的技能从落点出手：预览、范围与描述都按到位后的施术者计算。
         const move = !reason && !movementOnlySkill(ability) ? this.skillMovePlan(actor, ability, target).move : undefined;
         const caster = move ? { ...actor, pos: move.to } : actor;
-        const area = (this.rules.areaTargetingModel === 'impact-v1' && ability.area || (damage?.shape ?? ability.shape) === 'burst') && !reason ? this.abilityDamageTargets(caster, target, ability, true) : [];
+        const area = (ability.area || (damage?.shape ?? ability.shape) === 'burst') && !reason ? this.abilityDamageTargets(caster, target, ability, true) : [];
         const supportArea = canAnchorArea(ability, this.rules) && area.length > 0 && !damage;
-        const effects = !reason && this.rules.resolutionVersion === 'v2' ? [...(move && this.battlefield ? [(move.mode === 'dash' ? '先突进至' : '先闪现至') + reportPlaceLabel(this.battlefield, move.to, actor) + (move.charge ? '，以冲锋接敌' : '')] : []),
+        const effects = !reason ? [...(move ? [(move.mode === 'dash' ? '先突进至' : '先闪现至') + reportPlaceLabel(this.battlefield, move.to, actor) + (move.charge ? '，以冲锋接敌' : '')] : []),
           ...(supportArea ? areaSkillEffectLines({ ...this.observationContext(), units: this.visibleCombatants(actor.side) }, caster, area, ability)
             : skillEffectLines({ ...this.observationContext(), units: this.visibleCombatants(actor.side) }, caster, target, ability))] : [];
-        const preview = !reason && this.rules.resolutionVersion === 'v2' && damage ? this.previewAttackWithEnvironment({ attacker: caster, defender: target, rules: this.rules,
+        const preview = !reason && damage ? this.previewAttackWithEnvironment({ attacker: caster, defender: target, rules: this.rules,
           conditionDefs: this.conditionDefMap(), traitRegistry: this.traitRegistry, ranged: damage.tag === 'ranged' ? true : undefined,
           ...this.skillAttackOptions(caster, target, ability, damage, !!move, move?.charge) })
           : healing && !reason ? { healing: (supportArea ? area : [target]).reduce((sum, affected) => sum + Math.min(recoveryCapacity(affected), healingYield(actor, affected, healing.amount ?? diceAvg(healing.dice!), !!ability.itemSourceId, healing.power)), 0) } : moraleEffect && !reason ? moraleChangePreview({ ...this.observationContext(), units: this.visibleCombatants(actor.side) }, target, moraleEffect.amount, this.rules.morale.breakAt, this.traitRegistry, ability.effects.flatMap((e) => e.op === 'condition' ? [{ id: e.conditionId, dur: e.dur }] : [])) : undefined;
-        const areaPreviews = damage && this.rules.resolutionVersion === 'v2' ? area.map((affected) => ({
+        const areaPreviews = damage ? area.map((affected) => ({
           targetId: affected.id, ...this.previewAttackWithEnvironment({ attacker: caster, defender: affected, rules: this.rules,
             conditionDefs: this.conditionDefMap(), traitRegistry: this.traitRegistry, ...this.skillAttackOptions(caster, affected, ability, damage, !!move, move?.charge && affected.id === target.id) }),
         })) : [];
-        return { targetId: target.id, enabled: !reason, ...(reason ? { reason } : {}), distance: this.dist(actor, target), rangeDistance: abilityRangeDistance(actor, this.battlefield ? gridAbility(ability, actor.armsModel) : ability, target, this.dist(actor, target)), ...(abilityHeightReach(actor, ability, target, this.dist(actor, target), this.battlefield) ? { heightReach: abilityHeightReach(actor, ability, target, this.dist(actor, target), this.battlefield) } : {}), ...(preview || landing || effects.length ? { preview: { ...preview, ...landing, ...(effects.length ? { effects } : {}), ...(area.length ? { areaTargets: area.map((u) => u.name), areaTargetIds: area.map((u) => u.id), areaPreviews } : {}) } } : {}) };
+        return { targetId: target.id, enabled: !reason, ...(reason ? { reason } : {}), distance: this.dist(actor, target), rangeDistance: abilityRangeDistance(actor, gridAbility(ability, actor.armsModel), target, this.dist(actor, target)), ...(abilityHeightReach(actor, ability, target, this.dist(actor, target), this.battlefield) ? { heightReach: abilityHeightReach(actor, ability, target, this.dist(actor, target), this.battlefield) } : {}), ...(preview || landing || effects.length ? { preview: { ...preview, ...landing, ...(effects.length ? { effects } : {}), ...(area.length ? { areaTargets: area.map((u) => u.name), areaTargetIds: area.map((u) => u.id), areaPreviews } : {}) } } : {}) };
       });
       const targetlessReason = actorReason ?? (quickItemAction(actor, ability) ? !economy.actionAvailable ? '本回合行动已使用' : undefined : this.hasteSelected.has(actorId) ? ability.itemSourceId ? '加速动作只能使用喝、敷类道具' : '加速动作不能使用技能' : this.actedThisTurn.has(actorId) ? '本回合主行动已使用' : undefined) ?? usability;
       const enabled = candidates.length ? targets.some((target) => target.enabled) : !targetlessReason;
@@ -1748,7 +1690,7 @@ export class SmallBattle {
         enabled,
         ...(!enabled ? { reason: targets[0]?.reason ?? targetlessReason ?? '没有合法目标' } : {}),
         ...(targets.length ? { targets } : {}),
-        range: fallbackAbilityRange(actor, this.battlefield ? gridAbility(ability, actor.armsModel) : ability, !!this.battlefield),
+        range: fallbackAbilityRange(actor, gridAbility(ability, actor.armsModel), true),
         ...(ability.cost
           ? { preview: { resource: { name: ability.itemSourceId ? '物品' : ability.cost.resource, cost: abilityCost(actor, ability)!.amount, available: actor.resources[ability.cost.resource] ?? 0 } } }
           : {}),
@@ -1760,14 +1702,14 @@ export class SmallBattle {
     const retreatReason = actorReason
       ?? (!economy.actionAvailable ? '本回合主行动已使用' : undefined)
       ?? (retreatDistance < 2 ? '距离不足，先脱离接触再撤离' : undefined)
-      ?? (this.battlefield && !retreatCells(this.battlefield, actor.side).includes(actor.pos!) ? '先移动到己方地图边缘再撤离' : undefined);
+      ?? (!retreatCells(this.battlefield, actor.side).includes(actor.pos!) ? '先移动到己方地图边缘再撤离' : undefined);
     options.push(
       { id: 'advance', kind: 'move', label: '前进', enabled: !advanceReason, ...(advanceReason ? { reason: advanceReason } : {}) },
       { id: 'withdraw', kind: 'move', label: '后撤', enabled: !withdrawReason, ...(withdrawReason ? { reason: withdrawReason } : {}) },
       { id: 'retreat', kind: 'retreat', label: '撤离', enabled: !retreatReason, ...(retreatReason ? { reason: retreatReason } : {}) },
       { id: 'end-turn', kind: 'end-turn', label: '结束回合', enabled: !actorReason, ...(actorReason ? { reason: actorReason } : {}) },
     );
-    if (this.battlefield) {
+    {
       const reason = this.braceReason(actorId);
       options.push({ id: 'brace', kind: 'brace', label: '固守', enabled: !reason, ...(reason ? { reason } : {}) });
     }
@@ -1788,12 +1730,10 @@ export class SmallBattle {
     }
     if (attacker.status !== 'ready') throw new Error(`${attacker.name} 无法行动（${attacker.status}）`);
     if (!opts.bypassTurn && !this.nonSkillActionAvailable(attackerId)) throw new Error('本回合主行动已使用');
-    if (!this.battlefield && !opts.bypassTurn && opts.charge && this.movedThisTurn.has(attackerId)) throw new Error('本回合移动额度已使用，无法再冲锋');
 
     const hasteAction = !opts.bypassTurn && this.usingHaste(attackerId);
     const hasteScale = hasteAction ? hasteAttackScale(attacker) : 1;
-    const d = this.dist(attacker, target);
-    if(opts.charge && !this.battlefield && isArmsV2(this.rules.armsModel))opts={...opts,chargeDistance:d,chargeStraight:true};
+
     const volley = isVolleyMode(opts.weaponMode) ? opts.weaponMode : undefined;
     const frontages = new Map<boolean,number>();
     const groups = volley && !opts.charge && this.canVolley(attacker) ? allocateVolley(batchWeapons(attacker)
@@ -1811,8 +1751,8 @@ export class SmallBattle {
     const context = groups[0]?.weapon.context ?? this.weaponContext(attacker, target, opts);
     if (context.reason) throw new Error(context.reason);
     delete attacker.tacticalPose;
-    if ((this.battlefield || attacker.resourceModel) && attacker.rulesVersion === 'v2' && !opts.bypassTurn) addTacticalEffort(attacker, opts.charge ? 2 : 1);
-    if (opts.charge && this.battlefield) {
+    if ((attacker.rulesVersion === 'v2') && !opts.bypassTurn) addTacticalEffort(attacker, opts.charge ? 2 : 1);
+    if (opts.charge) {
       delete attacker.chargeInterrupted;
       const path = this.chargePath(attacker, target)!;
       opts = { ...opts, chargeDistance: path.cells.length-1, chargeStraight: straightGridPath(path.cells, this.battlefield.width) };
@@ -1849,7 +1789,6 @@ export class SmallBattle {
 
   private fireWeapon(attacker: Combatant, target: Combatant, context: WeaponContext, opts: SmallAttackOpts,
     hasteScale: number, operatorLimit?: number, volley?: BattleLogEntry['volley']): AttackResolution {
-    const attackerId = attacker.id;
     const activeWeapon = context.weapon;
     const rangedAttack = context.ranged;
 
@@ -1882,12 +1821,9 @@ export class SmallBattle {
         });
         shots.push(res);
         // 冲锋贴身：无论命中与否都冲至目标坐标
-        if (opts.charge && !this.battlefield) {
-          attacker.pos = victim.pos;
-          if (['traits-levels-v2','traits-items-v1','traits-items-v2'].includes(this.rules.traitLevelModel ?? '')) attacker.movedDuringActivation = true; this.movedThisTurn.add(attackerId);
-        }
+
         // 命中特效特质（毒击等）
-        if (res.hit && (this.rules.resolutionVersion === 'v2' || res.finalDamage > 0)) {
+        if (res.hit) {
           this.applyOnHitTraits(attacker, victim, res);
         }
         const counted = (attacker.scale==='company' || hasVehicleSize(attacker.body)) && attacker.equipmentBatches?.some(b=>b.id===activeWeapon?.id);
@@ -1920,101 +1856,17 @@ export class SmallBattle {
       text: `${attacker.name}→${target.name}：${shots.length}发合计伤害${displayNumber(total)}${first.membersBefore!==undefined&&last!.membersAfter!==undefined?`，减员${first.membersBefore-last!.membersAfter}，余员${last!.membersAfter}`:''}` };
   }
 
-  /**
-   * 移动一格：向最近敌人逼近 / 远离。后撤时被贴身（距离0）的敌人获得一次借机攻击，
-   * 带「游击」或「骑射」特质的单位免疫——骑射放风筝的攻防核心。
-   */
-  move(actorId: string, dir: 'advance' | 'withdraw', opts: { bypassTurn?: boolean } = {}): void {
+  move(actorId: string, dir: 'advance' | 'withdraw'): void {
     const rider = this.byId(actorId), carrier = this.platforms.carrier(rider);
     if (carrier && rider.ride?.mode === 'mount' && !this.platforms.canDrive(rider,carrier)) throw Error('当前控制状态无法驾驭平台');
     if (this.byId(actorId).ride?.mode === 'aboard') throw Error('离开后可独立移动');
-    if (this.battlefield) {
-      const actor = this.byId(actorId);
-      const destinations = this.reachableCells(actorId).filter((p) => p.cost > 0).sort((a, b) => {
-        const score = (path: GridPath) => Math.min(...this.combatants.filter((u) => combatHostile(u, actor, this.combatants) && u.status === 'ready').map((u) => gridDistance(this.battlefield!, path.cells.at(-1)!, u.pos!)));
-        return (dir === 'advance' ? 1 : -1) * (score(a) - score(b)) || a.cost - b.cost;
-      });
-      if (!destinations.length) throw new Error('没有可移动落点');
-      this.moveTo(actorId, destinations[0]!.cells.at(-1)!); return;
-    }
     const actor = this.byId(actorId);
-    if (controlPolicy(actor) === 'charmed' && !this.controlledExecution.has(actorId)) throw Error('魅惑期间由受约束AI行动');
-    if (!opts.bypassTurn && this.started && !this.isTurnOf(actorId)) {
-      throw new Error(`现在不是 ${actor.name} 的回合`);
-    }
-    if (actor.status !== 'ready') throw new Error(`${actor.name} 无法行动（${actor.status}）`);
-    if (!opts.bypassTurn && this.movedThisTurn.has(actorId)) throw new Error('本回合移动额度已使用');
-
-    const foes = this.combatants.filter((c) => combatHostile(c, actor, this.combatants) && c.status === 'ready');
-    if (!foes.length) throw new Error('没有可供参照的敌人');
-    let nearest = foes[0]!;
-    for (const f of foes) {
-      if (this.dist(actor, f) < this.dist(actor, nearest)) nearest = f;
-    }
-    if (dir === 'advance' && this.dist(actor, nearest) === 0) {
-      throw new Error('已与最近敌人接战，无法再逼近');
-    }
-    // 前进 = 朝最近敌人方向；同位时按阵营默认战线方向（我方右侧为敌）
-    const towardEnemyLine = actor.side === 'enemy' ? -1 : 1;
-    const toward = Math.sign((nearest.pos ?? 2) - (actor.pos ?? 2)) || towardEnemyLine;
-    const delta = dir === 'advance' ? toward : -toward;
-    const before = actor.pos ?? 2;
-    const after = Math.max(0, Math.min(5, before + delta));
-
-    // 借机攻击：后撤离开接战（距离0）时触发
-    const canProvoke =
-      dir === 'withdraw' &&
-      !hasFlag(actor, 'mounted-archer', this.traitRegistry) &&
-      !activeTraitIds(actor).includes('skirmisher');
-    const provoked = canProvoke ? foes.filter((e) => this.dist(e, actor) === 0) : [];
-
-    if (after === before) {
-      if (dir === 'withdraw' && provoked.length > 0) {
-        // 贴边脱离：退无可退且被贴身——侧身穿过敌阵是唯一空档。
-        // 承接全部借机攻击后拉开 1 格（占用本回合移动，后续射击带移动惩罚）
-        const disengagePos = Math.max(0, Math.min(5, before - delta));
-        actor.pos = disengagePos;
-        if (['traits-levels-v2', 'traits-items-v1', 'traits-items-v2'].includes(this.rules.traitLevelModel ?? '')) actor.movedDuringActivation = true; this.movedThisTurn.add(actorId);
-        this.recordEvent({
-          round: this.round,
-          kind: 'move',
-          participants: [actor.id], text: `${actor.name} 贴边脱离缠斗：位置${displayNumber(before)}→${disengagePos}`,
-        });
-        this.opportunityAttacks(actor, provoked);
-        return;
-      }
-      throw new Error(dir === 'advance' ? '已抵近战线最前端' : '已退至战场边缘');
-    }
-
-    actor.pos = after;
-    if (['traits-levels-v2', 'traits-items-v1', 'traits-items-v2'].includes(this.rules.traitLevelModel ?? '')) actor.movedDuringActivation = true; this.movedThisTurn.add(actorId);
-    this.recordEvent({
-      round: this.round,
-      kind: 'move',
-      participants: [actor.id], text: `${actor.name} ${dir === 'advance' ? `逼近${nearest.name}` : '后撤拉开距离'}：位置${displayNumber(before)}→${displayNumber(after)}`,
+    const destinations = this.reachableCells(actorId).filter((p) => p.cost > 0).sort((a, b) => {
+      const score = (path: GridPath) => Math.min(...this.combatants.filter((u) => combatHostile(u, actor, this.combatants) && u.status === 'ready').map((u) => gridDistance(this.battlefield, path.cells.at(-1)!, u.pos!)));
+      return (dir === 'advance' ? 1 : -1) * (score(a) - score(b)) || a.cost - b.cost;
     });
-
-    this.opportunityAttacks(actor, provoked);
-  }
-
-  /** 借机攻击序列： provoke 方对 actor 的近身挥击（actor 致死则中断） */
-  private opportunityAttacks(actor: Combatant, provoked: Combatant[]): void {
-    for (const e of provoked) {
-      if (!controlReactionAllowed(e, actor, this.combatants, this.dist(e,actor))) continue;
-      if (actor.status !== 'ready') break; // 借机攻击致死则停止
-      const res = this.resolveAttackWithEnvironment({
-        attacker: e,
-        defender: actor,
-        rng: this.rng,
-        rules: this.rules,
-        conditionDefs: this.conditionDefMap(),
-        traitRegistry: this.traitRegistry,
-        opportunity: true, ranged: false, // 借机攻击视为近身挥击；带副武器者换刀剑（免"武器不善近战"罚）
-        weaponOverride: e.sidearm,
-      });
-      this.recordEvent({ round: this.round, kind: 'attack', text: `借机攻击｜${res.text}`, resolution: res });
-      this.checkDeath(actor, e);
-    }
+    if (!destinations.length) throw new Error('没有可移动落点');
+    this.moveTo(actorId, destinations[0]!.cells.at(-1)!);
   }
 
   /**
@@ -2024,7 +1876,7 @@ export class SmallBattle {
   retreat(actorId: string, opts: { bypassTurn?: boolean } = {}): void {
     const actor = this.byId(actorId), carrier = this.platforms.carrier(actor);
     if (carrier && (actor.ride?.mode === 'aboard' || !this.platforms.canDrive(actor,carrier))) throw Error('须先离开平台才能独立撤离');
-    if (this.battlefield && !retreatCells(this.battlefield, actor.side).includes(actor.pos!)) throw new Error('先移动到己方地图边缘再撤离');
+    if (!retreatCells(this.battlefield, actor.side).includes(actor.pos!)) throw new Error('先移动到己方地图边缘再撤离');
     if (!opts.bypassTurn && this.started && !this.isTurnOf(actorId)) {
       throw new Error(`现在不是 ${actor.name} 的回合`);
     }
@@ -2056,7 +1908,7 @@ export class SmallBattle {
   }
   /** 技能目标是否可选；带突进/闪现的技能在原位够不着时，以位移后的落点判断。只有位移的技能选择落点。 */
   private skillTargetReason(actor: Combatant, ability: Combatant['abilities'][number], target: Combatant): string | undefined {
-    if (ability.effects.some(e => e.op === 'condition' && e.conditionId === 'charmed') && target.scale !== 'hero' && !isArmsV2(this.rules.armsModel)) return '魅惑首版仅支持未随队独立个体';
+
     if (['blinded','charmed','confused'].some(id => controlCondition(actor, id)) && target.id !== actor.id && !canSpot(this.observationContext(), actor, target)) return '必须以自身感知直接观测目标';
     if (movementOnlySkill(ability)) return this.skillLandingReason(actor, ability, target);
     const direct = this.skillTargetReasonAt(actor, ability, target);
@@ -2067,7 +1919,7 @@ export class SmallBattle {
   /** 沿可走路线在 reach 格内可到的位置（只看本阵营已知单位；执行时逐格按实际占位走）。 */
   private skillPaths(actor: Combatant, reach: number): GridPath[] {
     if (!this.platforms.canMoveIndependently(actor)) return [];
-    const field = this.battlefield!, known = this.visibleCombatants(actor.side);
+    const field = this.battlefield, known = this.visibleCombatants(actor.side);
     if (actor.escapeStepRound === this.round) return [];
     if (terrainExposure(field,actor.pos,actor)) reach = Math.min(reach,this.movementLeft(actor.id));
     return reachableGridPaths(field, actor.pos!, reach, (n) => canOccupy(field, known, actor, n), (n, from) => movementStepCost(field, n, actor, this.fieldTags, from), actor);
@@ -2075,7 +1927,7 @@ export class SmallBattle {
   /** 闪现落点：reach 格内、施术者视线可及、按自身空地层可落脚的位置；不跨平台层。 */
   private skillBlinkCells(actor: Combatant, reach: number): number[] {
     if (!this.platforms.canMoveIndependently(actor)) return [];
-    const field = this.battlefield!, known = this.visibleCombatants(actor.side);
+    const field = this.battlefield, known = this.visibleCombatants(actor.side);
     if (actor.escapeStepRound === this.round) return [];
     if (terrainExposure(field,actor.pos,actor)) reach = Math.min(reach,this.movementLeft(actor.id));
     return field.tiles.flatMap((_tile, cell) => cell !== actor.pos && gridDistance(field, actor.pos!, cell) <= reach && canOccupy(field, known, actor, cell)
@@ -2137,7 +1989,7 @@ export class SmallBattle {
   /** 只有位移的技能可选的落点。 */
   private skillLandingCells(actor: Combatant, ability: Combatant['abilities'][number]): number[] {
     const { before, after } = moveEffects(ability), effect = before ?? after!;
-    if (!this.battlefield || actor.pos === undefined || moveBlockReason(actor, this.conditions)) return [];
+    if ((actor.pos === undefined) || moveBlockReason(actor, this.conditions)) return [];
     const reach = effectiveMoveReach(actor, ability, effect, this.conditions);
     return effect.mode === 'blink' ? this.skillBlinkCells(actor, reach) : this.skillPaths(actor, reach).filter((p) => p.cost > 0).map((p) => p.cells.at(-1)!);
   }
@@ -2145,15 +1997,15 @@ export class SmallBattle {
   private skillTargetReasonAt(actor: Combatant, ability: Combatant['abilities'][number], target: Combatant, recipient = false): string | undefined {
     if (this.platforms.sheltered(actor) || this.platforms.sheltered(target)) return '乘员在封闭载具内';
     const areaAnchor = !recipient && canAnchorArea(ability, this.rules);
-    const areaRecipient = recipient && this.rules.areaTargetingModel === 'impact-v1' && !ability.weaponUse && ability.requires !== 'melee' && ability.requires !== 'shield';
-    if (this.battlefield?.layerVersion && ability.delivery === 'melee') { const height = meleeHeightReason(this.battlefield, actor, target); if (height) return height; }
-    ability = this.battlefield ? gridAbility(ability, actor.armsModel) : ability;
-    if (ability.target === 'zone') return !this.battlefield || !this.cellVisible(actor.side,target.pos!) ? '请指定可见的地面位置' : abilityTargetReason({actor,ability,target,distance:this.dist(actor,target),field:this.battlefield}) ?? (unitLineOfSight(this.battlefield,actor,target) ? undefined : '这里被障碍物遮挡');
+    const areaRecipient = recipient && !ability.weaponUse && ability.requires !== 'melee' && ability.requires !== 'shield';
+    if (this.battlefield.layerVersion && ability.delivery === 'melee') { const height = meleeHeightReason(this.battlefield, actor, target); if (height) return height; }
+    ability = gridAbility(ability, actor.armsModel);
+    if (ability.target === 'zone') return !this.cellVisible(actor.side,target.pos!) ? '请指定可见的地面位置' : abilityTargetReason({actor,ability,target,distance:this.dist(actor,target),field:this.battlefield}) ?? (unitLineOfSight(this.battlefield,actor,target) ? undefined : '这里被障碍物遮挡');
     const controlAreaIds = !recipient && controlPolicy(actor) === 'taunted' && (ability.area || ability.shape === 'burst' || ability.effects.some(e => e.op === 'damage' && e.shape === 'burst')) ? this.abilityDamageTargets(actor, target, ability, true).map(u => u.id) : undefined;
     const reason = abilityTargetReason({ actor, ability, target, distance: this.dist(actor, target), field: this.battlefield, units: this.combatants, controlAreaIds, controlRecipient: recipient, areaRecipient, areaAnchor })
-      ?? (this.battlefield && !ability.weaponUse && !areaRecipient ? this.sightReason(actor, target) : undefined);
+      ?? (!ability.weaponUse && !areaRecipient ? this.sightReason(actor, target) : undefined);
     if (reason) return reason;
-    if (!areaAnchor && this.battlefield && target.status === 'dying' && ability.effects.some(e => e.op === 'heal')
+    if (!areaAnchor && target.status === 'dying' && ability.effects.some(e => e.op === 'heal')
       && !canOccupy(this.battlefield, this.visibleCombatants(actor.side), target, target.pos!)) return '濒死单位所在格没有起身空间，请先让出救援位置';
     if (ability.weaponUse) {
       const weapon = skillWeapon(actor, ability, this.dist(actor, target));
@@ -2173,18 +2025,18 @@ export class SmallBattle {
   private abilityDamageTargets(actor: Combatant, target: Combatant, ability: Combatant['abilities'][number], burst: boolean): Combatant[] {
     if (ability.area) return areaTargets({ ...this.observationContext(), units: this.visibleCombatants(actor.side) },actor,target,ability,u=>!this.skillTargetReasonAt(actor,ability,u,true));
     if (!burst) return [target];
-    ability = this.battlefield ? gridAbility(ability, actor.armsModel) : ability;
+    ability = gridAbility(ability, actor.armsModel);
     const pivot = ability.recipe?.category === 'physical-area' && ability.damageBasis && !isRangedWeapon(skillWeapon(actor, ability)) ? actor : target;
-    const primary = this.rules.skillTargetModel !== 'area-anchor-v1' || !this.skillTargetReasonAt(actor, ability, target, true) ? [target] : [];
+    const primary = !this.skillTargetReasonAt(actor, ability, target, true) ? [target] : [];
     return [...primary, ...this.visibleCombatants(actor.side).filter((u) => u.id !== target.id && !combatHostile(u, target, this.combatants)
-      && (u.status === 'ready' || this.rules.skillTargetModel === 'area-anchor-v1' && ability.target === 'ally' && u.status === 'dying' && ability.effects.some(e => e.op === 'heal')) && this.dist(u, pivot) <= 1
-      && (!this.battlefield || this.rules.areaTargetingModel !== 'impact-v1' || sameLayer(pivot, u) && unitLineOfSight(this.battlefield, pivot, u)) && !this.skillTargetReasonAt(actor, ability, u, true))
+      && (u.status === 'ready' || (ability.target === 'ally') && u.status === 'dying' && ability.effects.some(e => e.op === 'heal')) && this.dist(u, pivot) <= 1
+      && ((sameLayer(pivot, u) && unitLineOfSight(this.battlefield, pivot, u))) && !this.skillTargetReasonAt(actor, ability, u, true))
       .sort((a, b) => a.id.localeCompare(b.id))].slice(0, 2);
   }
   /** 执行技能位移：突进/后撤沿路线逐格走（后撤不触发近战借机），闪现直接落位；返回战报短句。
    *  phase 标在移动记录上：出手前的位移由战报并入其后的技能行，出手后的后撤照常排在技能之后。 */
   private executeSkillMove(actor: Combatant, mode: MoveMode, cell: number, path: GridPath | undefined, phase: 'before' | 'after'): string {
-    const field = this.battlefield!, from = actor.pos!;
+    const field = this.battlefield, from = actor.pos!;
     if (mode === 'dash') { delete actor.chargeInterrupted; actor.chargeDistance = path ? path.cells.length-1 : 0; }
     if (mode !== 'blink') {
       if (!path) return '位移路线已失效，原地出手';
@@ -2195,12 +2047,12 @@ export class SmallBattle {
     const heights = reportsHeights(field) && !isAirborne(actor);
     const fromHeight = heights ? surfaceHeightAt(field, from, actor) : undefined;
     if (terrainExposure(field,from,actor)) actor.escapeStepRound = this.round;
-    delete actor.tacticalPose; actor.pos = cell; if (['traits-levels-v2', 'traits-items-v1', 'traits-items-v2'].includes(this.rules.traitLevelModel ?? '')) actor.movedDuringActivation = true; this.movedThisTurn.add(actor.id);
+    delete actor.tacticalPose; actor.pos = cell; actor.movedDuringActivation = true; this.movedThisTurn.add(actor.id);
     const toHeight = heights ? surfaceHeightAt(field, cell, actor) : undefined;
     this.recordEvent({ round: this.round, kind: 'move', participants: [actor.id], move: { from, to: cell, ...(heights ? { fromHeight, toHeight } : {}), skill: phase },
       text: `${actor.name} 闪现 ${cellLabel(field, from)}${fromHeight !== toHeight ? '(高度' + fromHeight + ')' : ''}→${reportPlaceLabel(field, cell, actor)}` });
     this.settleAreaEffects(); this.checkGridObjective(false);
-    if (this.rules.resolutionVersion === 'v2') revealContacts(this.observationContext());
+    revealContacts(this.observationContext());
     return '闪现至' + reportPlaceLabel(field, cell, actor);
   }
   /** 使用技能 */
@@ -2217,7 +2069,7 @@ export class SmallBattle {
     if (actor.conditions.some(c => c.dur > 0 && this.conditions.get(c.id)?.skipTurn))
       return { ok: false, reason: '当前状态无法行动', resolutions: [], log: '' };
     const originalAbility = actor.abilities.find((a) => a.id === abilityId);
-    const listed = originalAbility && (this.battlefield ? gridAbility(originalAbility, actor.armsModel) : originalAbility);
+    const listed = originalAbility && (gridAbility(originalAbility, actor.armsModel));
     if (!listed) throw new Error(`${actor.name} 没有技能 ${abilityId}`);
     if (listed.target === 'self' && targetId && targetId !== actor.id) {
       return { ok: false, reason: '该技能只能对自己施放', resolutions: [], log: '' };
@@ -2243,7 +2095,7 @@ export class SmallBattle {
       const effect = ability.effects[0] as Extract<EffectOp, { op: 'push' }>; const pushed = pushPreview(this.observationContext(), actor, chosenTarget, effect);
       if (pushed.reason) return { ok: false, reason: pushed.reason, resolutions: [], log: '' };
     }
-    if (actor.rulesVersion === 'v2' && this.battlefield) {
+    if ((actor.rulesVersion === 'v2')) {
       for (const effect of healingEffectGroups(ability)) {
         if (effect.op !== 'summon') continue;
         for (let i = 0; i < effect.count; i++) {
@@ -2252,10 +2104,10 @@ export class SmallBattle {
           try { unit = conjureSkillUnit(effect.templateId, actor.side, id, 'small', ability.bonuses, this.rules.damageModel, this.rules.numericModel) ?? this.summonUnit?.(effect.templateId, actor.side, id); }
           catch { return { ok: false, reason: '召唤模板生成失败，未扣费', resolutions: [], log: '' }; }
           if (!unit) return { ok: false, reason: '召唤模板不可用，未扣费', resolutions: [], log: '' };
-          prepareSkillModel(unit, this.rules); prepareCombatModel(unit, this.rules, summonedMemberLife(unit)); if(this.rules.combatModel)upgradeCombatSkills(unit); prepareResourceModel(unit,this.rules); prepareArmsModel(unit,this.rules); prepareTraitModel(unit,this.rules); prepareItemModel(unit,this.rules); prepareTraitLevelModel(unit,this.rules); prepareRevivalBattle(unit,true); resetWornBarrier(unit); const entryBarrier = grantEntryWornBarrier(unit,this.rules); if(entryBarrier)this.recordEvent({round:this.round,kind:'condition',participants:[unit.id],text:entryBarrier}); beginLifestealRound(unit,this.round,true);
+          prepareSkillModel(unit, this.rules); prepareCombatModel(unit, this.rules, summonedMemberLife(unit)); upgradeCombatSkills(unit); prepareResourceModel(unit,this.rules); prepareArmsModel(unit,this.rules); prepareTraitModel(unit,this.rules); prepareItemModel(unit,this.rules); prepareTraitLevelModel(unit,this.rules); prepareRevivalBattle(unit,true); resetWornBarrier(unit); const entryBarrier = grantEntryWornBarrier(unit,this.rules); if(entryBarrier)this.recordEvent({round:this.round,kind:'condition',participants:[unit.id],text:entryBarrier}); beginLifestealRound(unit,this.round,true);
           unit.id = id; unit.summonerId = actor.id; unit.bornRound = this.round;
           if (conjuredTemplate(effect.templateId)) unit.name = `${actor.name}的${unit.name}`;
-          const cell = neighbors(this.battlefield, actor.pos!).find((n) => canOccupy(this.battlefield!, [...this.combatants, ...summons], unit, n));
+          const cell = neighbors(this.battlefield, actor.pos!).find((n) => canOccupy(this.battlefield, [...this.combatants, ...summons], unit, n));
           if (cell === undefined || this.combatants.some((u) => u.id === unit.id)) return { ok: false, reason: '召唤落点或身份冲突，整次未扣费', resolutions: [], log: '' };
           unit.pos = cell; summons.push(unit);
         }
@@ -2270,9 +2122,9 @@ export class SmallBattle {
     const movePlan = chosenTarget && !movementOnly ? this.skillMovePlan(actor, ability, chosenTarget) : {};
     if (movePlan.reason) return { ok: false, reason: movePlan.reason, resolutions: [], log: '' };
     // 不位移的V38技能按扣费前的资格锁定接受者，避免支付SP后把施术者临时加入范围回能。
-    const plannedTargets = this.rules.skillTargetModel === 'area-anchor-v1' && chosenTarget && !movementOnly && !movePlan.move
+    const plannedTargets = chosenTarget && !movementOnly && !movePlan.move
       ? this.abilityDamageTargets(actor, chosenTarget, ability, ability.shape === 'burst' || ability.effects.some(e => 'shape' in e && e.shape === 'burst')) : undefined;
-    if (this.rules.resolutionVersion === 'v2') revealUnit(this.observationContext(), actor);
+    revealUnit(this.observationContext(), actor);
     // 扣费与计数
     const cost = abilityCost(actor, ability);
     if (cost) actor.resources[cost.resource] = actor.resourceModel && cost.resource === 'SP' ? resourceRound((actor.resources[cost.resource] ?? 0) - cost.amount) : (actor.resources[cost.resource] ?? 0) - cost.amount;
@@ -2298,7 +2150,7 @@ export class SmallBattle {
     if (interrupted) logBits.push(interrupted);
 
     const castTargets = chosenTarget && !interrupted && !movementOnly ? plannedTargets ?? this.abilityDamageTargets(actor, chosenTarget, ability, ability.shape === 'burst' || ability.effects.some((e) => 'shape' in e && e.shape === 'burst')) : [actor];
-    const effectTargets = (area: boolean) => area || this.rules.areaTargetingModel === 'impact-v1' && ability.area ? castTargets : [chosenTarget ?? actor];
+    const effectTargets = (area: boolean) => area || ability.area ? castTargets : [chosenTarget ?? actor];
     const resolutions: AttackResolution[] = [];
     let summonsSubmitted = false;
     let heal = 0;
@@ -2308,7 +2160,7 @@ export class SmallBattle {
     for (const eff of interrupted || movementOnly ? [] : ability.effects) {
       switch (eff.op) {
         case 'move': break;
-        case 'zone': { if (chosenTarget) { placeZone(this.observationContext(),actor,chosenTarget,eff,this.round,ability.id); logBits.push((this.battlefield ? '在'+reportPlaceLabel(this.battlefield,chosenTarget.pos!,chosenTarget) : '')+'布置'+ZONE_NAMES[eff.kind]+'，持续'+eff.dur+'轮'); } break; }
+        case 'zone': { if (chosenTarget) { placeZone(this.observationContext(),actor,chosenTarget,eff,this.round,ability.id); logBits.push((('在'+reportPlaceLabel(this.battlefield,chosenTarget.pos!,chosenTarget)))+'布置'+ZONE_NAMES[eff.kind]+'，持续'+eff.dur+'轮'); } break; }
         case 'barrier': {
           for (const target of effectTargets(ability.shape === 'burst')) { grantBarrier(target, eff.amount, eff.dur, actor.id, eff.defensePower ?? ability.power, barrierSourceKey(actor.id, ability)); logBits.push(`${target.name} 获得屏障，可吸收${displayNumber(target.barrier?.remaining ?? 0)}点伤害，持续${eff.dur}轮`); }
           break;
@@ -2316,7 +2168,7 @@ export class SmallBattle {
         case 'damage': {
           const target = chosenTarget;
           if (!target || target.status === 'dead') break;
-          if (this.rules.resolutionVersion === 'v2') {
+          {
             for (const affected of effectTargets(eff.shape === 'burst')) {
               const result = this.resolveAttackWithEnvironment({ attacker: actor, defender: affected, rng: this.rng, rules: this.rules,
                 conditionDefs: this.conditionDefMap(), traitRegistry: this.traitRegistry, ...this.skillAttackOptions(actor, affected, ability, eff, false, charge && affected.id === chosenTarget?.id) });
@@ -2324,55 +2176,10 @@ export class SmallBattle {
             }
             break;
           }
-          const cast = (def: Combatant, dice: { baseDice: string; apDice?: string }, tagged: boolean) =>
-            this.resolveAttackWithEnvironment({
-              attacker: actor,
-              defender: def,
-              rng: this.rng,
-              rules: this.rules,
-              conditionDefs: this.conditionDefMap(),
-              traitRegistry: this.traitRegistry,
-              abilityDamage: { ...dice, channel: ability.channel, penetration: ability.penetration },
-              ranged: tagged ? true : undefined,
-            });
-          const res = cast(target, eff, eff.tag === 'ranged');
-          resolutions.push(res);
-          logBits.push(res.text);
-          this.checkDeath(target, actor);
-          this.checkInjury(target, res.finalDamage);
-          // 覆盖形态：烈焰/爆风向主目标身侧蔓延——溅射主目标 1 格内至多 2 个敌人（威力减半）；
-          // 无可蔓延对象时火力集中于主目标（保留第二段全额结算，与单体威力校准一致）
-          if (eff.shape === 'burst') {
-            const splash = this.exposedUnits
-              .filter(
-                (c) => combatHostile(c, actor, this.combatants) && c.id !== target.id && c.status === 'ready' && this.dist(c, target) <= 1
-                  &&(this.battlefield?.spatialRulesVersion!==2||Math.abs(unitHeight(this.battlefield,c)-unitHeight(this.battlefield,target))<=1&&unitLineOfSight(this.battlefield,target,c)),
-              )
-              .sort((a, b) => this.dist(a, target) - this.dist(b, target) || a.hp - b.hp)
-              .slice(0, 2);
-            if (splash.length > 0) {
-              const half = { baseDice: halveDice(eff.baseDice), ...(eff.apDice ? { apDice: halveDice(eff.apDice) } : {}) };
-              for (const s of splash) {
-                const rs = cast(s, half, eff.tag === 'ranged');
-                resolutions.push(rs);
-                logBits.push(`（溅射）${rs.text}`);
-                this.checkDeath(s, actor);
-                this.checkInjury(s, rs.finalDamage);
-              }
-            } else if (target.status === 'ready' && this.rules.resolutionVersion !== 'v2') {
-              const res2 = cast(target, eff, eff.tag === 'ranged');
-              resolutions.push(res2);
-              logBits.push(`（覆盖）${res2.text}`);
-              this.checkDeath(target, actor);
-              this.checkInjury(target, res2.finalDamage);
-            }
-          }
-          break;
         }
         case 'heal': {
-          const primary = chosenTarget ?? actor;
-          for (const target of this.rules.resolutionVersion === 'v2' ? effectTargets(ability.shape === 'burst') : [primary]) {
-            if (this.battlefield && target.status === 'dying' && !canOccupy(this.battlefield, this.combatants, target, target.pos!)) {
+          for (const target of effectTargets(ability.shape === 'burst')) {
+            if ((target.status === 'dying') && !canOccupy(this.battlefield, this.combatants, target, target.pos!)) {
               logBits.push(`${target.name} 所在格没有起身空间，未恢复`); continue;
             }
             const amount = healingYield(actor, target, eff.amount ?? rollDice(eff.dice!, this.rng).total, !!ability.itemSourceId, eff.power);
@@ -2387,8 +2194,7 @@ export class SmallBattle {
           break;
         }
         case 'condition': {
-          const primary = chosenTarget ?? actor;
-          if (this.rules.resolutionVersion !== 'v2') { primary.conditions.push({ id: eff.conditionId, dur: eff.dur }); logBits.push(`${primary.name} 获得【${this.conditions.get(eff.conditionId)?.name ?? eff.conditionId}】${eff.dur}回合`); break; }
+
           for (const target of effectTargets(eff.shape === 'burst')) {
             if (eff.onDamage && !resolutions.some((r) => r.defenderId === target.id && r.finalDamage > 0)) { logBits.push(target.name + ' 未受损，持续伤害未触发'); continue; }
             if (eff.onHit && !resolutions.some((r) => r.defenderId === target.id && r.hit)) { logBits.push(target.name + ' 未被命中，附带控制未触发'); continue; }
@@ -2400,7 +2206,7 @@ export class SmallBattle {
           break;
         }
         case 'push': {
-          if (this.rules.resolutionVersion !== 'v2' || !chosenTarget) break;
+          if (!chosenTarget) break;
           for (const target of effectTargets(ability.shape === 'burst')) {
             if (eff.onHit && !resolutions.some((r) => r.defenderId === target.id && r.hit)) continue;
             const result = applyPush(this.observationContext(), actor, target, eff, this.casualtyRolls);
@@ -2410,7 +2216,7 @@ export class SmallBattle {
           break;
         }
         case 'dispel': {
-          if (this.rules.resolutionVersion !== 'v2' || !chosenTarget) break;
+          if (!chosenTarget) break;
           for (const target of effectTargets(ability.shape === 'burst')) {
             const chosen = dispelCandidates(target, eff); applyDispel(target, chosen);
             if (chosen.length) this.flightCauses.set(target.id, actor.id);
@@ -2426,8 +2232,7 @@ export class SmallBattle {
           break;
         }
         case 'morale': {
-          const primary = chosenTarget ?? actor;
-          const targets = this.rules.resolutionVersion === 'v2' ? effectTargets(ability.shape === 'burst') : [primary];
+          const targets = effectTargets(ability.shape === 'burst');
           for (const target of targets) if (target.morale !== undefined || target.rulesVersion === 'v2') {
             changeMorale(target, eff.amount);
             logBits.push(target.moraleLocked ? `${target.name} 满士气锁定，士气不变` : `${target.name} 士气${eff.amount >= 0 ? '+' : ''}${displayNumber(eff.amount)} → ${displayNumber(moraleProfile(this.observationContext(), target, this.traitRegistry).effective)}`);
@@ -2438,7 +2243,7 @@ export class SmallBattle {
           if (actor.rulesVersion === 'v2') {
             if (!summonsSubmitted) {
               for(const unit of summons)unit.nonLethal=this.nonLethal; this.combatants.push(...summons);
-              logBits.push('召唤 '+summons.map(unit => `${unit.name}（${reportPlaceLabel(this.battlefield!,unit.pos!,unit)}）`).join('、'));
+              logBits.push('召唤 '+summons.map(unit => `${unit.name}（${reportPlaceLabel(this.battlefield,unit.pos!,unit)}）`).join('、'));
             }
             summonsSubmitted = true;
             break;
@@ -2488,7 +2293,7 @@ export class SmallBattle {
       const retreat = this.skillWithdrawPath(actor, ability, withdraw);
       if (retreat.path) this.executeSkillMove(actor, 'withdraw', retreat.path.cells.at(-1)!, retreat.path, 'after');
     }
-    if ((this.battlefield || actor.resourceModel) && actor.rulesVersion === 'v2' && !opts.bypassTurn) addTacticalEffort(actor, skillExertion(actor, ability) + (charge ? 1 : 0));
+    if ((actor.rulesVersion === 'v2') && !opts.bypassTurn) addTacticalEffort(actor, skillExertion(actor, ability) + (charge ? 1 : 0));
     if (!opts.bypassTurn) { if (quickItemAction(actor, ability)) this.spendAction(actorId, hasteAction); else this.actedThisTurn.add(actorId); }
     return { ok: true, resolutions, heal, log: text };
   }
@@ -2538,7 +2343,7 @@ export class SmallBattle {
       this.captureFeedback();
       if (this.objectiveWinner) return;
       this.round += 1;
-      if (isCommandV2(this.rules)) this.commandRounds = beginCommandRound(this.commandRounds, this.round, this.combatants, u => u.pos);
+      this.commandRounds = beginCommandRound(this.commandRounds, this.round, this.combatants, u => u.pos);
       for (const unit of this.combatants) beginLifestealRound(unit, this.round);
       const attached = new Set(this.combatants.flatMap(u => u.hp > 0 && u.ride?.mode === 'mount' ? [u.ride.platformId] : []));
       this.turnOrder = this.turnOrder.filter(id => !attached.has(id));
@@ -2566,7 +2371,7 @@ export class SmallBattle {
   private confusedWeaponPlan(actor: Combatant, target: Combatant): GridPath | undefined {
     if (target.hp <= 0 || ['dead','fled'].includes(target.status)) return undefined;
     if (!this.weaponContext(actor, target).reason) return { cells: [actor.pos!], cost: 0 };
-    if (!this.battlefield) return undefined;
+
     return this.reachableCells(actor.id).filter(p => !this.weaponContext({ ...actor, pos: p.cells.at(-1)!, movedDuringActivation: p.cost > 0 }, target).reason).sort((a,b) => a.cost - b.cost)[0];
   }
   private executeConfusedAction(actor: Combatant): void {
@@ -2584,7 +2389,7 @@ export class SmallBattle {
   }
   chooseLooseFormation(unitId: string, choice: 'loose' | 'closed'): { ok: boolean; reason?: string } {
     const unit = this.byId(unitId);
-    if (!['traits-levels-v2', 'traits-items-v1', 'traits-items-v2'].includes(this.rules.traitLevelModel ?? '') || !activeTraitIds(unit).includes('loose-formation')) return { ok: false, reason: '没有可切换的散兵特质' };
+    if (!activeTraitIds(unit).includes('loose-formation')) return { ok: false, reason: '没有可切换的散兵特质' };
     if (this.started && (!this.isTurnOf(unitId) || this.actedThisTurn.has(unitId) || this.movedThisTurn.has(unitId) || unit.looseChoiceLocked)) return { ok: false, reason: '只能在自身正常激活开始时选择一次疏散/收拢' };
     unit.looseFormationChoice = choice; if (this.started) unit.looseChoiceLocked = true; return { ok: true };
   }
@@ -2600,7 +2405,7 @@ export class SmallBattle {
    * Each step uses the normal engine executor, including reactions, capacity and action costs. */
   private followIntent(unit: Combatant, intent: UnitIntent): void {
     if (intent.mode === 'use_ability' && this.intentUseDone) return;
-    const field = this.battlefield!, blocked = new Set<number>();
+    const field = this.battlefield, blocked = new Set<number>();
     let reportedBlocked = false;
     const feedback = (reason: string, temporary: boolean) => this.recordEvent({ round: this.round, kind: 'condition', participants: [unit.id],
       intentFailure: { unitId: unit.id, ...(intent.cell !== undefined ? { cell: intent.cell } : {}), temporary },
@@ -2693,11 +2498,11 @@ export class SmallBattle {
     this.actionIntent = intent;
     this.intentUseDone = false;
     // A task that became impossible during the round must not release movement back to the city AI.
-    const referenced = intent && (intent.mode === 'attack' && !intent.targetId && intent.cell !== undefined ? !!this.battlefield?.structures?.[intent.cell]
+    const referenced = intent && (intent.mode === 'attack' && !intent.targetId && intent.cell !== undefined ? !!this.battlefield.structures?.[intent.cell]
       : ['attack', 'use_ability'].includes(intent.mode) ? this.combatants.some(u => u.id === intent.targetId)
       : intent.mode === 'support' ? this.combatants.some(u => u.id === intent.supportId && u.side === this.byId(unitId).side)
-      : ['open_gate', 'close_gate'].includes(intent.mode) && intent.cell !== undefined && this.battlefield?.structures?.[intent.cell]?.kind === 'gate');
-    this.intentActive = !!this.battlefield && (!!referenced || !!intentOrder(this.battlefield, this.byId(unitId), intent, intent ? this.intentKnown(this.byId(unitId)) : []));
+      : ['open_gate', 'close_gate'].includes(intent.mode) && intent.cell !== undefined && this.battlefield.structures?.[intent.cell]?.kind === 'gate');
+    this.intentActive = (!!referenced || !!intentOrder(this.battlefield, this.byId(unitId), intent, intent ? this.intentKnown(this.byId(unitId)) : []));
     try {
       let dispersionUnit = this.byId(unitId);
       const field = this.battlefield;
@@ -2731,13 +2536,13 @@ export class SmallBattle {
           unitId = alternate.id; dispersionUnit = this.byId(unitId);
         } else if (!dispersionUnit.ride && !hasShot) {
           const lift = boarding.find(a => a.maxCount === unitCount(dispersionUnit)
-            && this.byId(a.id).base.spd > dispersionUnit.base.spd && visible.every(target => this.dist(dispersionUnit,target) > (this.battlefield ? 4 : 2)));
+            && this.byId(a.id).base.spd > dispersionUnit.base.spd && visible.every(target => this.dist(dispersionUnit,target) > (4)));
           if (lift) this.platforms.act(dispersionUnit,'board',lift.id);
         }
       }
       if (this.platforms.sheltered(dispersionUnit) && this.isTurnOf(unitId)) {
         const leave = this.platforms.options(dispersionUnit).find(a => a.kind === 'leave');
-        if (leave && this.distToNearestFoe(dispersionUnit) <= (this.battlefield ? 4 : 2)) this.platforms.act(dispersionUnit,'leave',unitId);
+        if (leave && this.distToNearestFoe(dispersionUnit) <= (4)) this.platforms.act(dispersionUnit,'leave',unitId);
         else { this.endTurn(); return; }
       }
       if (!dispersionUnit.looseChoiceLocked) this.chooseLooseFormation(unitId, this.combatants.some(u => combatHostile(u, dispersionUnit, this.combatants) && u.status === 'ready' && this.dist(dispersionUnit, u) <= 1) ? 'closed' : 'loose');
@@ -2745,45 +2550,13 @@ export class SmallBattle {
       if (controlPolicy(current) === 'confused') { this.controlledExecution.add(unitId); try { this.executeConfusedAction(current); } finally { this.controlledExecution.delete(unitId); } return; }
       if (controlPolicy(current) === 'charmed' && !this.controlledExecution.has(unitId)) { this.controlledExecution.add(unitId); try { this.autoAction(unitId); } finally { this.controlledExecution.delete(unitId); } return; }
       if (this.isTurnOf(unitId) && current.conditions.some(c => c.dur > 0 && this.conditions.get(c.id)?.skipTurn)) { this.recordEvent({ round: this.round, kind: 'condition', participants: [unitId], text: current.name + ' 眩晕，跳过回合' }); this.endTurn(); return; }
-      if (this.battlefield) { try { this.autoGridAction(unitId); } finally { this.observationMemo = undefined; this.gridPathsMemo = undefined; endPreviewScope(); } return; }
-      const u = this.byId(unitId);
-      if (u.status !== 'ready' || !this.isTurnOf(unitId)) return;
-      // 索敌优先 ready；只剩濒死敌时列入补刀目标
-      const readyFoes = this.exposedUnits.filter((c) => combatHostile(c, u, this.combatants) && c.status === 'ready');
-      const foes = readyFoes.length
-        ? readyFoes
-        : this.combatants.filter((c) => combatHostile(c, u, this.combatants) && c.status === 'dying');
-
-      if (foes.length) {
-        if (this.planAutoAction(u, foes)) {
-          if (this.hasteAvailable(unitId) && !this.isOver()) this.planAutoAction(u, foes.filter(f => ['ready', 'dying'].includes(f.status)));
-          this.endTurn();
-          return;
-        }
-        // 无可行攻击动作 → 移动启发：射手被贴身且无副武器 → 后撤风筝；射程外 → 前进逼近
-        const rangedCap = isRangedCapable(u);
-        const range = weaponRangeSpec(u.weapon, rangedCap);
-        const nearest = [...foes].sort((a, b) => this.dist(u, a) - this.dist(u, b))[0]!;
-        const dn = this.dist(u, nearest);
-        const wantDir: 'advance' | 'withdraw' | undefined =
-          rangedCap && dn < range.min && !u.sidearm ? 'withdraw' : dn > range.max ? 'advance' : undefined;
-        if (wantDir) {
-          try {
-            this.move(unitId, wantDir);
-            // 移动额度与主行动独立：移动后重新查询一次，可射击/施法则在同回合完成。
-            if (u.status === 'ready' && !this.actedThisTurn.has(unitId)) this.planAutoAction(u, foes);
-          } catch {
-            /* 退无可退/顶到边缘则原地待命 */
-          }
-        }
-      }
-      this.endTurn();
+      try { this.autoGridAction(unitId); } finally { this.observationMemo = undefined; this.gridPathsMemo = undefined; endPreviewScope(); } return;
     } finally { this.actionIntent = undefined; this.intentActive = false; this.intentUseDone = false; }
   }
 
   /** utility 评分：构建候选动作列表，按分择优尝试执行；返回是否执行了任一动作 */
   private autoGridAction(unitId: string, reconsidered = false, failedAbilities = new Set<string>()): void {
-    const unit = this.byId(unitId); const field = this.battlefield!;
+    const unit = this.byId(unitId); const field = this.battlefield;
     const actionBefore = `${this.actedThisTurn.has(unitId)}:${this.hasteSpent.get(unitId)}`;
     if (!this.isTurnOf(unitId) || unit.status !== 'ready' || this.isOver()) return;
     if (this.intentActive) this.followIntent(unit, this.actionIntent!);
@@ -2818,8 +2591,8 @@ export class SmallBattle {
     // displacement still use the caster's proposed position for each candidate.
     const forecastWorld = boundedForecasts ? { ...this.observationContext(), units: knownUnits } : undefined;
     // V19 §1、§2：按当前作战阵营取指挥档案；来袭估值系数乘在来袭、反应与工事估值上（常规为 1）。
-    const commandV2 = isCommandV2(this.rules), profile = commandV2 ? commandProfile(this.commanderProfiles, unit, this.combatants) : this.commanderProfiles[unit.side];
-    const quality = commandV2 ? commandQuality(profile!.ability) : undefined, threat = quality?.incoming ?? 1;
+    const profile = commandProfile(this.commanderProfiles, unit, this.combatants);
+    const quality = commandQuality(profile.ability), threat = quality.incoming;
     const objective = field.objective;
     const escorted = !this.intentActive && objective.kind === 'escape' && objective.unitId !== unitId
       ? knownUnits.find((u) => u.id === objective.unitId && !combatHostile(u, unit, this.combatants)) : undefined;
@@ -2872,16 +2645,16 @@ export class SmallBattle {
     };
     const intentKnown = this.actionIntent ? this.intentKnown(unit) : knownUnits;
     const intended = intentOrder(field, unit, this.actionIntent, intentKnown, rangedRole);
-    let order = intended ?? (this.intentActive ? undefined : regionalOrder(field, unit, knownUnits, profile, commandV2));
+    let order = intended ?? (this.intentActive ? undefined : regionalOrder(field, unit, knownUnits, profile));
     if (!intended && order && field.city?.defender === unit.side && objective.kind === 'control'
       && Object.entries(this.controlRounds).some(([side, rounds]) => side !== unit.side && rounds > 0)) {
       order.goals = objective.cells ?? [objective.cell]; order.role = 'core'; order.phase = 'core-threat';
     }
     // V19 守点：防区是锚点不是笼子。驻守、占据的防区和夺点目标（守方）周围一次激活能回到的格子都算防区内，位置不因离开防区扣分；
     // 敌人站上防区格时取消这段活动范围，必须上点争夺或把它打下来；被够不着的射手攻击时出击（见 holdSortie）。对称夺点仍要站在点上。
-    if (commandV2 && !order && objective.kind === 'control' && objective.attackingSide && combatSide(unit, this.combatants) === (objective.attackingSide === 'ally' ? 'enemy' : 'ally'))
+    if (!order && objective.kind === 'control' && objective.attackingSide && combatSide(unit, this.combatants) === (objective.attackingSide === 'ally' ? 'enemy' : 'ally'))
       order = { role: rangedRole ? 'fire' : 'front', goals: objective.cells ?? [objective.cell], hold: true, phase: 'intact' };
-    const zone = !this.intentActive && commandV2 && order?.hold && !isElevated(unit) && !isAirborne(unit) ? order.goals : undefined;
+    const zone = !this.intentActive && order?.hold && !isElevated(unit) && !isAirborne(unit) ? order.goals : undefined;
     const contested = !!zone && foes.some(foe => zone.includes(foe.pos!));
     const zoneCosts = zone && !contested ? gridCostsToGoals(field, zone, allowed, stepCost, mover) : undefined;
     const area = zoneCosts ? field.tiles.flatMap((_, cell) => (zoneCosts.get(cell) ?? Infinity) <= this.movementBudget(unitId) ? [cell] : []) : [];
@@ -2921,7 +2694,7 @@ export class SmallBattle {
       const nearest = foes.length ? Math.min(...foes.map((foe) => gridDistance(field, cell, foe.pos!))) : Infinity;
       // 远程保持有效射程；近战逼近、占领与护送仍以各自目标为准。
       const route = routeCosts.get(cell);
-      const cohesion = field.layerVersion ? (commandV2 ? commandCohesion(profile!) : profile?.preferences?.cohesion ?? 2) : 2;
+      const cohesion = field.layerVersion ? (commandCohesion(profile)) : 2;
       const coordination = field.layerVersion && allies.length ? -(cohesion - 2) * .35 * Math.min(6, Math.max(0, Math.min(...allies.map(u => gridDistance(field, cell, u.pos!))) - 2))
         - Math.max(0, cohesion - 1) * .2 * allies.filter(u => u.pos === cell).length : 0;
       const spacing = rangedRole && foes.length && objective.kind === 'annihilation'
@@ -2967,7 +2740,7 @@ export class SmallBattle {
     },0);
     const arrivals = new Map<string | GridPath, {actor:Combatant; loss:number; survival:number}>();
     const arrivalAfterReactions = (path: GridPath, charging = false) => {
-      const key = isArmsV2(this.rules.armsModel) ? path.cells.join(',') + charging : path;
+      const key = (path.cells.join(',') + charging);
       const cached=arrivals.get(key);if(cached)return cached;
       if (!path.cost || !foes.length) return {actor:{...cloneData(unit),pos:path.cells.at(-1)!},loss:0,survival:1};
       const results: Combatant[]=[];let loss=0,alive=0;
@@ -2986,13 +2759,13 @@ export class SmallBattle {
             spent.add(foe.id);
             const context=this.weaponContext(foe,copy,{weaponMode:opportunity||denial?weaponModeFor(foe,weapon):'auto'},undefined,sightAt);
             const beforeLoss=copy.scale==='hero'?memberHealth(copy):copy.hp;
-            resolveAttack(this.environmentContext({attacker:cloneData(foe),defender:copy,rng,rules:this.rules,conditionDefs:this.conditionDefMap(),traitRegistry:this.traitRegistry,
+            resolveAttack(this.environmentContext<AttackOpts>({attacker:cloneData(foe),defender:copy,rng,rules:this.rules,conditionDefs:this.conditionDefMap(),traitRegistry:this.traitRegistry,
               weaponOverride:opportunity||denial?weapon:context.weapon,ranged:!opportunity&&!denial&&context.ranged,actionDamageScale:!opportunity?this.hasteOverwatch.get(foe.id)??1:1,...this.attackModifiers(foe,copy,context),extraMods:[...this.attackModifiers(foe,copy,context).extraMods,...(denial?denialModifiers(copy,charging,this.overwatch.has(foe.id)):[])]}));
             if(denial&&charging&&(copy.scale==='hero'?memberHealth(copy)<beforeLoss:copy.hp<beforeLoss))copy.chargeInterrupted=true;
           }
           if(copy.hp<=0)break;
         }
-        copy.pos=path.cells.at(-1)!; if(path.cost>0 && isArmsV2(this.rules.armsModel))copy.movedDuringActivation=true;loss+=memberHealth(unit)-memberHealth(copy);alive+=Number(copy.hp>0);results.push(copy);
+        copy.pos=path.cells.at(-1)!; if((path.cost>0))copy.movedDuringActivation=true;loss+=memberHealth(unit)-memberHealth(copy);alive+=Number(copy.hp>0);results.push(copy);
       }
       results.sort((a,b)=>memberHealth(a)-memberHealth(b));
       const result={actor:results[Math.floor(results.length/2)]!,loss:threat*loss/8,survival:alive/8};arrivals.set(key,result);return result;
@@ -3097,7 +2870,6 @@ export class SmallBattle {
         }
         if (path.cost + this.climbMovementCost(unitId) <= this.movementLeft(unitId)) for (const cell of neighbors(field, actor.pos!)) {
           if (this.climbReason(unitId, cell, actor.pos)) continue;
-          const arrival: Combatant = { ...actor, pos: cell, elevation: isElevated(actor) ? undefined : 1 };
           const goalDistance = Math.min(...goals.map(p => gridDistance(field, cell, p)));
           const currentDistance = Math.min(...goals.map(p => gridDistance(field, actor.pos!, p)));
           const assault = unit.side !== field.city?.defender && !isElevated(unit) && cell === order?.breach;
@@ -3276,7 +3048,7 @@ export class SmallBattle {
       const arrival = { ...projected.actor, pos: path.cells.at(-1)!, ...(context.landing ? { airborne: false } : {}) };
       if (escortCorridor.has(arrival.pos)) continue;
       const preview = this.previewAttackWithEnvironment({ attacker: arrival, defender: target, rules: this.rules, conditionDefs: this.conditionDefMap(), traitRegistry: this.traitRegistry,
-        weaponOverride: context.weapon, ranged: false, charge: true, actionDamageScale: this.usingHaste(unitId) ? hasteAttackScale(unit) : 1, ...this.attackModifiers(arrival, target, context, { charge: true, ...(isArmsV2(this.rules.armsModel) ? {chargeDistance:path.cells.length-1, chargeStraight:straightGridPath(path.cells,field.width)} : {}) }) });
+        weaponOverride: context.weapon, ranged: false, charge: true, actionDamageScale: this.usingHaste(unitId) ? hasteAttackScale(unit) : 1, ...this.attackModifiers(arrival, target, context, { charge: true, ...({chargeDistance:path.cells.length-1, chargeStraight:straightGridPath(path.cells,field.width)}) }) });
       plans.push({ score: positionScore(path) - projected.loss*1.5 - threat*(1-projected.survival)*memberHealth(unit) - incoming(arrival)*.3 - worksCost(arrival.pos!) + Math.min(memberHealth(target), preview.expectedDamage) + (preview.expectedDamage >= memberHealth(target) ? 4 : 0), offensive: preview.expectedDamage > 0, path, targetId: target.id, kind: 'charge', preview });
     }
     if (this.nonSkillActionAvailable(unitId)) {
@@ -3302,7 +3074,7 @@ export class SmallBattle {
     // After two quiet rounds, a healthy attacker can commit through one affordable
     // reaction. Charging it as a recurring loss otherwise makes mutual denial an
     // endless wait. Keep the sampled survival penalty and the damaged arrival.
-    if (commandV2 && this.round >= 3 && tactic !== 'defensive' && !order?.hold
+    if (this.round >= 3 && tactic !== 'defensive' && !order?.hold
       && !this.actedThisTurn.has(unitId) && !commandAttacked(this.commandRounds, combatSide(unit, this.combatants)).size)
       for (const plan of plans) if (plan.offensive && plan.targetId && plan.path.cost > 0 && (plan.preview?.expectedDamage ?? 0) > 0) {
         const arrival = arrivalAfterReactions(plan.path, plan.kind === 'charge');
@@ -3318,9 +3090,7 @@ export class SmallBattle {
     const { best, eligible, ranked } = chooseGridPlan(plans, {
       unit, objective, tactic, defendsEscape, acted: this.actedThisTurn.has(unitId),
       focusId: this.intentActive ? this.actionIntent?.targetId : undefined,
-      score: candidates => commandV2
-        ? this.commandV2Scores(unit, candidates, profile!, quality!, turnKey, foes, knownUnits, sightAt, cell => incoming({ ...unit, pos: cell }), scoreTrace)
-        : commanderScores(candidates.map(plan => describePlan(plan, unit, !!field.layerVersion)), profile, turnKey, !!field.layerVersion, scoreTrace),
+      score: candidates => this.coordinatedScores(unit, candidates, profile, quality, turnKey, foes, knownUnits, sightAt, cell => incoming({ ...unit, pos: cell }), scoreTrace),
     });
     this.aiTrace?.(structuredClone({ stage: 'decision', mode: 'small', unitId, side: unit.side, round: this.round, reconsidered,
       tactic, known: knownUnits.map(u => ({ id: u.id, side: u.side, pos: u.pos, hp: u.hp, status: u.status })),
@@ -3375,7 +3145,7 @@ export class SmallBattle {
   /** V19 守点出击：防区活动范围内的单位被射手攻击过（本轮或上一轮），从活动范围内哪一格都打不到它，而且敌方近战一次激活内都打不到防区时，
    *  去打两次激活内够得到的那名射手，返回能攻击它的落点；射手倒下、看不见或敌方近战逼近时回到防区。 */
   private holdSortie(unit: Combatant, zone: number[], area: number[], foes: Combatant[], known: Combatant[]): number[] | undefined {
-    const field = this.battlefield!, side = combatSide(unit, this.combatants), arms = this.rules.armsModel;
+    const field = this.battlefield, side = combatSide(unit, this.combatants), arms = this.rules.armsModel;
     const reach = Math.max(0,...batchWeapons(unit).map(w=>gridWeaponRange(w,true,arms)));
     if (!reach || foes.some(f => f.status === 'ready' && !isRangedWeapon(f.weapon) && !!meleeWeapon(f)
       && zone.some(cell => gridDistance(field, cell, f.pos!) <= movementPoints(f, this.fieldTags) + gridWeaponRange(meleeWeapon(f), true, arms)))) return undefined;
@@ -3392,7 +3162,7 @@ export class SmallBattle {
   /** One possible reaction against an observed enemy's legal next move; never sum several shots. */
   private holdOverwatchValue(actor: Combatant, foes: Combatant[], known: Combatant[], sight: HypotheticalSight): number {
     if (this.overwatch.has(actor.id) || this.overwatchReason(actor.id)) return 0;
-    const field = this.battlefield!, defs = this.conditionDefMap();
+    const field = this.battlefield, defs = this.conditionDefMap();
     const reach = Math.max(0,...batchWeapons(actor).map(w=>gridWeaponRange(w,true,this.rules.armsModel)));
     const threats = foes.filter(foe => foe.status === 'ready' && !foe.conditions.some(c => c.dur > 0 && (defs.get(c.id)?.skipTurn || defs.get(c.id)?.preventMove))
       && this.dist(actor, foe) <= reach + movementPoints(foe, this.fieldTags))
@@ -3423,10 +3193,10 @@ export class SmallBattle {
     return value * .5;
   }
 
-  private commandV2Scores(
+  private coordinatedScores(
     unit: Combatant, candidates: GridPlan[], profile: CommanderProfile, quality: ReturnType<typeof commandQuality>, turnKey: string,
     foes: Combatant[], known: Combatant[], sight: HypotheticalSight, incomingAt: (cell: number) => number, trace?: (event: object) => void): number[] {
-    const field = this.battlefield!, own = combatSide(unit, this.combatants);
+    const field = this.battlefield, own = combatSide(unit, this.combatants);
     // 本轮尚未行动的己方单位，按先攻顺序。
     const pending = this.turnOrder.slice(this.turnIndex + 1).flatMap(id => {
       const ally = known.find(u => u.id === id);
@@ -3477,7 +3247,7 @@ export class SmallBattle {
   /** 看不见敌军时的去向，只用本阵营已知事实：最后目击 → 未定位来袭的方向 → 朝敌方来向扫视近两轮没看过的地格；
    *  白天开阔地全图在望仍无敌踪时，才回到两格近距搜查潜伏者。 */
   private huntPlan(unit: Combatant, known: Combatant[]): { goals: number[]; focus: number; lead: boolean } {
-    const field = this.battlefield!, side = unit.side;
+    const field = this.battlefield, side = unit.side;
     // 每次盲区决策照旧刷新两格搜查记录（地图上的已搜索标记）；它的目标只在最后一档使用。
     const close = this.searchDestination(unit, known), view = this.visibleCells(side);
     const memory = this.intel[side] ??= { traces: [], clues: [] };
@@ -3534,11 +3304,11 @@ export class SmallBattle {
   }
   /** 面板用：本阵营记得、此刻看不见的敌军最后位置，以及近几轮的未定位来袭。 */
   enemyIntel(side: Side, known: readonly Combatant[] = this.visibleCombatants(side)): IntelView {
-    if (!this.battlefield || this.isOver()) return { traces: [], clues: [] };
+    if (this.isOver()) return { traces: [], clues: [] };
     return intelView(this.intel, side, this.round, new Set(known.map((u) => u.id)), (id) => this.combatants.find((u) => u.id === id)?.name);
   }
   private searchDestination(unit: Combatant, known: Combatant[]): number {
-    const field = this.battlefield!;
+    const field = this.battlefield;
     const coverage = this.searchCoverage[unit.side] ??= Array(field.tiles.length).fill(0);
     const observers = known.filter(other => !combatHostile(other, unit, this.combatants) && other.status === 'ready');
     for (let cell = 0; cell < field.tiles.length; cell++) {
@@ -3553,196 +3323,6 @@ export class SmallBattle {
       || reachable.get(a)! - reachable.get(b)! || a - b)[0] ?? unit.pos!;
   }
   searchedCells(side: Side): number[] { return (this.searchCoverage[side]??[]).flatMap((round,cell)=>round>0&&this.round-round<=3?[cell]:[]); }
-
-  private planAutoAction(u: Combatant, foes: Combatant[]): boolean {
-    if (!this.nonSkillActionAvailable(u.id)) return false;
-    interface Candidate {
-      score: number;
-      run: () => boolean;
-    }
-    const cands: Candidate[] = [];
-    const jitter = () => this.rng.next() - 0.5;
-    const readyFoes = foes.filter((f) => f.status === 'ready');
-
-    // —— 估值辅助 ——
-    const hitChanceOf = (f: Combatant): number => {
-      const netAtk = u.base.atk + counterMod(this.rules, u.archetype, f.archetype);
-      if (this.rules.hitMode === 'tw') {
-        const diff = netAtk - (f.base.def - this.rules.tw.defOffset);
-        return Math.max(this.rules.tw.min, Math.min(this.rules.tw.max, this.rules.tw.base + diff * this.rules.tw.perDiff));
-      }
-      // d20 近似：P(1d20 + atk ≥ def)，天然1/20 兜底
-      const needed = f.base.def - netAtk;
-      return Math.max(0.05, Math.min(0.95, (21 - needed) / 20));
-    };
-    const expDamage = (baseDice: string, apDice: string | undefined, f: Combatant): number => {
-      const dr = Math.min(0.9, armorDR(f, this.rules, this.traitRegistry) + qualityGapDR(u, f));
-      return Math.max(1, diceAvg(baseDice) * (1 - dr) + (apDice ? diceAvg(apDice) : 0));
-    };
-    const threatOf = (f: Combatant): number =>
-      (f.base.atk + diceAvg(f.weapon?.baseDice ?? '1d6') + diceAvg(f.weapon?.apDice ?? '1d2')) / 2;
-    const offenseScore = (expDmg: number, f: Combatant): number =>
-      expDmg * hitChanceOf(f) +
-      (expDmg >= memberHealth(f) ? 8 : 0) + // 斩杀线：终结残敌
-      (1 - memberHealth(f) / Math.max(1,memberHealthMax(f))) * 3 + // 集火残血
-      threatOf(f) / 2; // 威胁优先
-
-    // —— 普攻候选（射程/装填门禁与 attack() 同构）——
-    const modern = this.rules.resolutionVersion === 'v2', loads = this.visibleLoads(this.visibleCombatants(u.side));
-    const previewScore = (preview: NonNullable<ActionOption['preview']>, f: Combatant): number => {
-      const expected = preview.expectedDamage ?? 0, life = memberHealth(f);
-      return Math.min(expected,life) + (preview.conditionValue ?? 0)
-        + 8 * killProbability([{expectedDamage:expected,variance:preview.variance}],life)
-        + (1-life/Math.max(1,memberHealthMax(f))) * 3 + threatOf(f)/2;
-    };
-    if (this.canVolley(u)) {
-      const singles: ActionOption[] = batchWeapons(u).map(w => {
-        const mode = weaponModeFor(u,w);
-        const targets = foes.map(f => {
-          const context = this.weaponContext(u,f,{weaponMode:mode});
-          return {targetId:f.id,enabled:!context.reason,preview:context.reason ? undefined : this.weaponPreview(u,f,context)};
-        });
-        return {id:mode === 'primary' ? 'weapon' : mode === 'sidearm' ? 'weapon:sidearm' : mode,
-          kind:'weapon',label:w.name,enabled:targets.some(t=>t.enabled),targets};
-      });
-      for (const option of [...singles,...this.volleyOptions(u,foes,singles,true)]) for (const target of option.targets ?? []) {
-        const preview = target.preview, f = this.byId(target.targetId);
-        if (!target.enabled || !preview || !(preview.expectedDamage || preview.conditionValue)) continue;
-        const score = previewScore(preview,f) + this.platformTargetBonus(f,preview.expectedDamage ?? 0,loads);
-        cands.push({score:score+jitter(),run:() => { this.attack(u.id,f.id,{weaponMode:optionWeaponMode(option.id)}); return true; }});
-      }
-    } else for (const f of foes) {
-      const context = this.weaponContext(u, f);
-      if (context.reason) continue;
-      const preview = modern ? this.weaponPreview(u,f,context) : undefined;
-      const expected = preview?.expectedDamage ?? expDamage(context.weapon?.baseDice ?? '1d6',context.weapon?.apDice,f) * (context.weapon?.attacks ?? 1);
-      if (preview && expected <= 0 && !preview.conditionValue) continue;
-      const score = preview ? previewScore(preview,f) : offenseScore(expected,f);
-      cands.push({
-        score: score + this.platformTargetBonus(f,expected,loads) + jitter(),
-        run: () => {
-          try {
-            this.attack(u.id, f.id);
-            return true;
-          } catch {
-            return false; // 缴械等异常 → 尝试下一候选
-          }
-        },
-      });
-    }
-
-    // —— 技能候选（冷却/次数/资源门禁；射程门禁与 useAbility 同构）——
-    for (const a of u.abilities) {
-      if ((!quickItemAction(u, a) && (this.actedThisTurn.has(u.id) || this.hasteSelected.has(u.id))) || !this.abilityUsable(u, a)) continue;
-      const damageEff = a.effects.find((e): e is Extract<EffectOp, { op: 'damage' }> => e.op === 'damage');
-      const healEff = a.effects.find((e): e is Extract<EffectOp, { op: 'heal' }> => e.op === 'heal');
-      const cost = (abilityCost(u, a)?.amount ?? 0) * 0.5; // 资源机会成本
-
-      if (damageEff) {
-        for (const f of foes) {
-          if (abilityTargetReason({ actor: u, ability: a, target: f, distance: this.dist(u, f), field: this.battlefield })) continue;
-          if (modern) {
-            if (this.skillTargetReasonAt(u,a,f)) continue;
-            let score = 0;
-            for (const target of this.abilityDamageTargets(u,f,a,damageEff.shape === 'burst')) {
-              const preview = this.previewAttackWithEnvironment({attacker:u,defender:target,rules:this.rules,conditionDefs:this.conditionDefMap(),traitRegistry:this.traitRegistry,
-                ...this.skillAttackOptions(u,target,a,damageEff)});
-              if (preview.expectedDamage || preview.conditionValue) {
-                const value = target === f ? previewScore(preview,target) : Math.min(memberHealth(target),preview.expectedDamage);
-                score += combatHostile(u,target,this.combatants) ? value : -value;
-              }
-            }
-            if (score > 0) cands.push({score:score-cost+jitter(),run:() => this.useAbility(u.id,a.id,f.id).ok});
-            continue;
-          }
-          let exp = expDamage(damageEff.baseDice, damageEff.apDice, f);
-          if (damageEff.shape === 'burst') {
-            // 覆盖形态：邻近敌人的溅射期望（威力减半，至多两目标）
-            const splash = foes.filter((x) => x.id !== f.id && this.dist(x, f) <= 1).length;
-            exp += expDamage(damageEff.baseDice, damageEff.apDice, f) * 0.5 * Math.min(2, splash);
-          }
-          cands.push({
-            score: offenseScore(exp, f) - cost + jitter(),
-            run: () => this.useAbility(u.id, a.id, f.id).ok,
-          });
-        }
-      }
-
-      if (healEff && a.target !== 'enemy') {
-        // 治疗候选：友方（含自己）血量比 <50%，或濒死（治疗可拉回 ready）
-        const allies = this.combatants.filter(
-          (c) => !combatHostile(c, u, this.combatants) && (c.status === 'ready' || c.status === 'dying'),
-        );
-        for (const t of allies) {
-          if (a.target === 'self' && t.id !== u.id) continue;
-          if (abilityTargetReason({ actor: u, ability: a, target: t, distance: this.dist(u, t), field: this.battlefield })) continue;
-          const dying = t.status === 'dying';
-          const hpPct = memberHealth(t) / Math.max(1,memberHealthMax(t));
-          if (!dying && hpPct >= 0.5) continue;
-          const effective = Math.min(recoveryCapacity(t), healEff.amount ?? diceAvg(healEff.dice!));
-          cands.push({
-            score: effective * 0.9 + (dying ? 15 : 0) + (hpPct < 0.25 ? 5 : 0) - cost + jitter(),
-            run: () => this.useAbility(u.id, a.id, a.target === 'self' ? undefined : t.id).ok,
-          });
-        }
-      }
-
-      if (!damageEff && !healEff) {
-        // 增益/减益/士气/召唤：小额基础分，不与强进攻竞争
-        const conditionEff = a.effects.find((e): e is Extract<EffectOp, { op: 'condition' }> => e.op === 'condition');
-        const moraleEff = a.effects.find((e): e is Extract<EffectOp, { op: 'morale' }> => e.op === 'morale');
-        const summonEff = a.effects.some((e) => e.op === 'summon');
-        const readyAllies = this.combatants.filter((c) => !combatHostile(c, u, this.combatants) && c.status === 'ready').length;
-        if (summonEff) {
-          // 兵力劣势时叫援军；只受技能自身冷却/次数约束，不再叠加隐藏概率
-          if (readyFoes.length > readyAllies) {
-            cands.push({
-              score: 5 + jitter(),
-              run: () => this.useAbility(u.id, a.id, undefined).ok,
-            });
-          }
-        } else if (conditionEff) {
-          const def = this.conditions.get(conditionEff.conditionId);
-          const mods = def?.mods ?? [];
-          const net = mods.reduce((s, m) => s + (m.type === 'mult' ? 0 : m.value), 0);
-          const isDebuff = !!def?.skipTurn || !!def?.preventAttack || !!def?.dot || net < 0;
-          const isBuff = !isDebuff && (net > 0 || mods.some((m) => m.type === 'mult' && m.value < 1));
-          if ((a.target === 'self' || a.target === 'ally') && isBuff) {
-            if (this.round <= 2 && !u.conditions.some((c) => c.id === conditionEff.conditionId)) {
-              cands.push({
-                score: 4 - cost + jitter(),
-                run: () => this.useAbility(u.id, a.id, a.target === 'self' ? undefined : u.id).ok,
-              });
-            }
-          } else if (a.target === 'enemy' && isDebuff) {
-            // 敌方减益：挑威胁最高且未挂的目标（前3回合）
-            const t = foes
-              .filter((f) => !f.conditions.some((c) => c.id === conditionEff.conditionId))
-              .sort((x, y) => threatOf(y) - threatOf(x))[0];
-            if (t && this.round <= 3) {
-              cands.push({
-                score: 4 + threatOf(t) / 2 - cost + jitter(),
-                run: () => this.useAbility(u.id, a.id, t.id).ok,
-              });
-            }
-          }
-        } else if (moraleEff && moraleEff.amount > 0 && u.morale !== undefined) {
-          if (this.round <= 2 && u.morale < (u.base.moraleMax ?? 100) * 0.8) {
-            cands.push({
-              score: 4 - cost + jitter(),
-              run: () => this.useAbility(u.id, a.id, undefined).ok,
-            });
-          }
-        }
-      }
-    }
-
-    cands.sort((x, y) => y.score - x.score);
-    for (const c of cands) {
-      if (c.run()) return true;
-    }
-    return false;
-  }
 
   /** 技能可用性：冷却/每战次数/资源三重门禁 */
   private abilityUsable(u: Combatant, a: Combatant['abilities'][number]): boolean {
@@ -3796,7 +3376,7 @@ export class SmallBattle {
   }
 
   private settleMorale(unit: Combatant): void {
-    if (this.rules.resolutionVersion !== 'v2') return;
+
     const decision = decideMorale(this.observationContext(), unit, this.round, this.rng, this.rules.morale.breakAt, this.traitRegistry);
     if (decision.kind === 'none') return;
     if (decision.state) unit.moraleState = decision.state;
@@ -3826,7 +3406,7 @@ export class SmallBattle {
       .sort((a, b) => distance(a.cells.at(-1)!) - distance(b.cells.at(-1)!) || a.cost - b.cost)[0];
     if (!path) return;
     if (escaping) unit.escapeStepRound = this.round;
-    unit.pos = path.cells.at(-1)!; if (['traits-levels-v2', 'traits-items-v1', 'traits-items-v2'].includes(this.rules.traitLevelModel ?? '')) unit.movedDuringActivation = true; this.movedThisTurn.add(unit.id);
+    unit.pos = path.cells.at(-1)!; unit.movedDuringActivation = true; this.movedThisTurn.add(unit.id);
     this.recordEvent({ round: this.round, kind: 'morale', participants: [unit.id], text: `${unit.name} 溃退：${cellLabel(field, start)}→${cellLabel(field, unit.pos)}` });
   }
 
@@ -3851,12 +3431,12 @@ export class SmallBattle {
     }
     let dotSource: Combatant | undefined;
     for (const c of conditionDamageSources(u)) {
-      if (this.rules.resolutionVersion === 'v2' && c.id === 'poisoned' && !poisonFactor(u)) { u.conditions = u.conditions.filter((condition) => condition !== c); continue; }
+      if ((c.id === 'poisoned') && !poisonFactor(u)) { u.conditions = u.conditions.filter((condition) => condition !== c); continue; }
       const def = this.conditions.get(c.id);
       if (def?.dot) {
         const r = rollDice(def.dot.dice, this.rng);
-        let damage = this.rules.combatModel ? roundDamage(conditionDamage(u,r.total,c),this.rng) : this.rules.resolutionVersion === 'v2' && c.id === 'poisoned' ? poisonDamage(u, r.total * (c.magnitude ?? 1)) : Math.max(0, Math.round(r.total * (c.magnitude ?? 1)));
-        const members=u.hp,lost=hasMemberHealth(u)?applyCombatDamage(u,damage,c.affectedMembers??10,undefined,this.casualtyRolls):applyHealthLoss(u, damage, this.rules.resolutionVersion === 'v2',undefined,false,this.casualtyRolls); if(this.rules.combatModel)damage=lost;
+        let damage = roundDamage(conditionDamage(u,r.total,c),this.rng);
+        const members=u.hp,lost=hasMemberHealth(u)?applyCombatDamage(u,damage,c.affectedMembers??10,undefined,this.casualtyRolls):applyHealthLoss(u, damage, true,undefined,false,this.casualtyRolls); damage=lost;
         breakCharmOnDamage(this.combatants, u, this.combatants.find(source=>source.id===c.sourceId), lost);
         this.recordEvent({
           round: this.round,
@@ -3879,12 +3459,12 @@ export class SmallBattle {
   private settleUnit(u: Combatant): void {
     const movement = movementPoints(u, this.fieldTags);
     const remainder = u.numericModel ? movement > 0 ? movementFraction(movement + (u.movementRemainder ?? 0)) : 0 : undefined;
-    const regeneration = this.rules.resolutionVersion === 'v2' ? regenerationAmount(u, this.traitRegistry, this.conditionDefMap()) : 0;
-    if (this.rules.resolutionVersion === 'v2' && settleConcealment(this.observationContext(), u, !this.actedThisTurn.has(u.id) && !this.movedThisTurn.has(u.id))) this.recordEvent({ round: this.round, kind: 'condition', participants: [u.id], text: `${u.name} 在掩护中休整，重新潜伏` });
+    const regeneration = regenerationAmount(u, this.traitRegistry, this.conditionDefMap());
+    if (settleConcealment(this.observationContext(), u, !this.actedThisTurn.has(u.id) && !this.movedThisTurn.has(u.id))) this.recordEvent({ round: this.round, kind: 'condition', participants: [u.id], text: `${u.name} 在掩护中休整，重新潜伏` });
     const modernResources = isEnduranceModel(u.resourceModel);
     const incapacitated = u.conditions.some(c => c.dur > 0 && this.conditions.get(c.id)?.skipTurn);
     const fullRest = !incapacitated && !u.suppression && this.hasteSpent.get(u.id) !== this.round && !this.actedThisTurn.has(u.id) && !this.movedThisTurn.has(u.id) && !this.reactionSpent.has(u.id) && !(u.tacticalEffort ?? 0);
-    if ((this.battlefield || modernResources) && u.rulesVersion === 'v2') {
+    if ((u.rulesVersion === 'v2')) {
       const moveLimit = modernResources ? Math.max(1, this.movementBudget(u.id)) : Math.max(4, this.movementBudget(u.id));
       const moved = this.movementSpent.get(u.id) ?? 0;
       const effort = (u.tacticalEffort ?? 0) + (modernResources ? Math.floor(moved / moveLimit) : Number(moved >= moveLimit));
@@ -3913,11 +3493,9 @@ export class SmallBattle {
       this.recordEvent({ round: this.round, kind: 'condition', participants: [u.id], text: `${u.name} 状态结束：${expired.join('、')}` });
     }
     for (const s of u.abilityState) if (s.cdLeft > 0) s.cdLeft -= 1;
-    const regen = this.rules.resolutionVersion === 'v2' ? regeneration : this.regenOf(u);
-    if (['traits-levels-v2', 'traits-items-v1', 'traits-items-v2'].includes(this.rules.traitLevelModel ?? '') || regen > 0 && u.hp > 0 && recoveryCapacity(u)>0) {
-      const restored = settleRegeneration(u, regen);
-      if (restored > 0) this.recordEvent({ round: this.round, kind: 'condition', participants: [u.id], text: `${u.name} 再生 +${displayNumber(restored)} → ${u.scale === 'hero' ? '生命' : '人数'} ${displayNumber(u.hp)}${u.scale !== 'hero' && u.rulesVersion === 'v2' ? `，剩余可救伤兵${u.recoverableWounded ?? 0}` : ''}` });
-    }
+    const regen = regeneration;
+    const restored = settleRegeneration(u, regen);
+    if (restored > 0) this.recordEvent({ round: this.round, kind: 'condition', participants: [u.id], text: `${u.name} 再生 +${displayNumber(restored)} → ${u.scale === 'hero' ? '生命' : '人数'} ${displayNumber(u.hp)}${u.scale !== 'hero' && u.rulesVersion === 'v2' ? `，剩余可救伤兵${u.recoverableWounded ?? 0}` : ''}` });
   }
 
   /** 死亡与经验入账 */
@@ -3942,7 +3520,7 @@ export class SmallBattle {
 
   private checkDeath(unit: Combatant, killer?: Combatant, blast = false): void {
     blast = this.explosiveLoss.delete(unit) || blast;
-    if(this.rules.resolutionVersion==='v2') {
+    {
       const earned=casualtyXp(unit,this.xpMinimum,true);
       if(unit.side==='enemy'||unit.side==='neutral'&&killer?.side==='ally')this.xpGained+=earned;
       const owner=killer?.summonerId??killer?.transportOrigin??killer?.id;
@@ -3958,7 +3536,7 @@ export class SmallBattle {
     if (this.hasPlatforms) this.platforms.reconcile(unit,blast,killer);
     const survivors = this.hasRescuableSurvivors(unit);
     if (unit.hp > 0 || unit.status === 'dead' || (this.nonLethal || survivors) && unit.status === 'dying') return;
-    if(this.rules.resolutionVersion==='v2')this.defeatedIds.add(unit.id);
+    this.defeatedIds.add(unit.id);
     unit.status = this.nonLethal || survivors ? 'dying' : 'dead';
     settleWoundedOnDeath(unit);
     this.recordEvent({
@@ -3966,14 +3544,7 @@ export class SmallBattle {
       kind: 'death',
       participants: [unit.id, ...(killer ? [killer.id] : [])], text: `${unit.name} ${this.nonLethal ? '濒死，非致命失能' : survivors ? '失去战斗力，可救伤兵' + unit.recoverableWounded + '人' : unit.scale === 'hero' ? '阵亡' : '被击败'}${killer ? `（${killer.name}）` : ''}`,
     });
-    if (unit.side === 'enemy' && this.rules.resolutionVersion !== 'v2' && !this.defeatedIds.has(unit.id)) {
-      this.defeatedIds.add(unit.id);
-      this.xpGained += unit.xpValue ?? 0;
-      if (killer) {
-        const owner = killer.transportOrigin ?? killer.id;
-        this.xpByUnit.set(owner,(this.xpByUnit.get(owner) ?? 0) + (unit.xpValue ?? 0));
-      }
-    }
+
     this.checkGridObjective(false);
   }
 
@@ -3994,30 +3565,9 @@ export class SmallBattle {
   }
 
   private applyOnHitTraits(attacker: Combatant, target: Combatant, result?: AttackResolution): void {
-    if (this.rules.resolutionVersion === 'v2') {
-      applyWeaponConditions(target, result?.onHitConditions);
-      if (result?.onHitConditions?.some((c) => this.conditions.get(c.id)?.skipTurn || this.conditions.get(c.id)?.preventMove)) this.flightCauses.set(target.id, attacker.id);
-      return;
-    }
-    for (const id of activeTraitIds(attacker)) {
-      const t = getTrait(id, this.traitRegistry);
-      if (!t) continue;
-      for (const e of t.effects) {
-        if (e.kind === 'onHitCondition' && !target.conditions.some((c) => c.id === e.conditionId)) {
-          target.conditions.push({ id: e.conditionId, dur: e.dur });
-        }
-      }
-    }
-  }
-
-  private regenOf(u: Combatant): number {
-    let v = 0;
-    for (const id of activeTraitIds(u)) {
-      const t = getTrait(id, this.traitRegistry);
-      if (!t) continue;
-      for (const e of t.effects) if (e.kind === 'regen') v = Math.max(v, e.perRound);
-    }
-    return v;
+    applyWeaponConditions(target, result?.onHitConditions);
+    if (result?.onHitConditions?.some((c) => this.conditions.get(c.id)?.skipTurn || this.conditions.get(c.id)?.preventMove)) this.flightCauses.set(target.id, attacker.id);
+    return;
   }
 
   /** 战斗是否结束：一方无 ready 单位（濒死/死亡/溃逃/撤离均视为失去战斗力） */
@@ -4059,7 +3609,7 @@ export class SmallBattle {
 
   isOver(): boolean {
     if (this.objectiveWinner) return true;
-    const goal = this.battlefield?.objective;
+    const goal = this.battlefield.objective;
     if (!goal || goal.kind === 'annihilation' || goal.kind === 'control' && !goal.attackingSide) return this.remainingSides().length <= 1;
     const sides = this.remainingSides();
     return !sides.includes('ally') || !sides.includes('enemy');
@@ -4069,7 +3619,7 @@ export class SmallBattle {
   winner(): Side | 'draw' | undefined {
     if (this.objectiveWinner) return this.objectiveWinner;
     if (!this.isOver()) return undefined;
-    const goal = this.battlefield?.objective;
+    const goal = this.battlefield.objective;
     if (!goal || goal.kind === 'annihilation' || goal.kind === 'control' && !goal.attackingSide) return this.remainingSides()[0] ?? 'draw';
     const sides = this.remainingSides(), allyReady = sides.includes('ally'), enemyReady = sides.includes('enemy');
     if (allyReady && enemyReady) return 'draw';
@@ -4080,7 +3630,7 @@ export class SmallBattle {
 
   private remainingSides(): Side[] {
     return (['ally', 'enemy', 'neutral'] as const).filter(side => this.combatants.some(c => c.side === side && !c.ride?.stranded
-      && (c.status === 'ready' || this.rules.resolutionVersion === 'v2' && c.status === 'routing')));
+      && (c.status === 'ready' || (c.status === 'routing'))));
   }
 
   private conditionDefMap(): Map<string, ConditionDef> {
@@ -4104,7 +3654,7 @@ export class SmallBattle {
       searchCoverage: this.searchCoverage,
       intel: this.intel,
       ...(this.activationStarts.size ? { activationStarts: [...this.activationStarts] } : {}),
-      ...(isCommandV2(this.rules) ? { commandRounds: this.commandRounds } : {}),
+      ...({ commandRounds: this.commandRounds }),
       ...(this.feedback ? { feedback: this.feedback.snapshot() } : {}),
       movementSpent: [...this.movementSpent], reactionSpent: [...this.reactionSpent], overwatch: [...this.overwatch],
       controlRounds: this.controlRounds, controlHold: this.controlHold, objectiveWinner: this.objectiveWinner,
@@ -4135,18 +3685,11 @@ export class SmallBattle {
     snap: Record<string, any>,
     opts: { traitRegistry?: Map<string, Trait>; summonUnit?: (templateId: string, side: Side) => Combatant | null } = {},
   ): SmallBattle {
+    requireCurrentBattle('small', snap);
     const lifeBefore = new Map((snap.combatants as Combatant[]).map(unit => [unit.id, {
       hp: unit.hp, maximum: unit.scale === 'hero' ? unit.base.hpMax : unit.formation?.memberHp, pressure: unit.moraleState?.damagePenalty,
     }]));
-    // 掷骰可复现：快照带 rngState（种子源）时逐步还原；旧快照/crypto 源退真随机
-    const rng: Rng =
-      typeof snap.rngState === 'number'
-        ? (() => {
-            const r = new SeededRng(typeof snap.seed === 'string' ? snap.seed : 'replay');
-            r.setState(snap.rngState as number);
-            return r;
-          })()
-        : liveRng();
+    const rng = restoreBattleRng(snap.seed, snap.rngState);
     // 旧版塌墙只处理仍在行动的单位，遗留的伤亡/撤离平台标记会阻止整场战斗恢复。
     const combatants = (snap.combatants as Combatant[]).map(unit => {
       const structure = unit.pos === undefined ? undefined : snap.battlefield?.structures?.[unit.pos];
@@ -4158,8 +3701,7 @@ export class SmallBattle {
       nonLethal: snap.nonLethal === true,
       battlefield: snap.battlefield,
       combatants,
-      rules: rulesById(snap.rulesId),
-      seed: snap.seed ?? randomSeed(),
+      seed: snap.seed,
       rng,
       traitRegistry: opts.traitRegistry,
       summonUnit: opts.summonUnit,
@@ -4183,7 +3725,7 @@ export class SmallBattle {
     const cell = (value: unknown) => Number.isSafeInteger(value) && (value as number) >= 0 && (value as number) < (b.battlefield?.tiles.length ?? 0);
     b.activationStarts = new Map((Array.isArray(snap.activationStarts) ? snap.activationStarts : []).filter((entry: unknown): entry is [string, { at: number; before?: number }] => Array.isArray(entry)
       && typeof entry[0] === 'string' && !!entry[1] && cell(entry[1].at) && (entry[1].before === undefined || cell(entry[1].before))).map(([id, start]: [string, { at: number; before?: number }]) => [id, { at: start.at, ...(start.before !== undefined ? { before: start.before } : {}) }]));
-    if (isCommandV2(b.rules)) b.commandRounds = readCommandRounds(snap.commandRounds);
+    b.commandRounds = readCommandRounds(snap.commandRounds);
     b.movementSpent = new Map(snap.movementSpent ?? []); b.reactionSpent = new Set(snap.reactionSpent ?? []);
     b.overwatch = new Set(snap.overwatch ?? []); b.controlRounds = { ally: 0, enemy: 0, neutral: 0, ...snap.controlRounds };
     b.objectiveWinner = snap.objectiveWinner; b.controlHold = snap.controlHold ? { ...snap.controlHold } : undefined;
@@ -4225,7 +3767,7 @@ export class SmallBattle {
     (b as unknown as { started: boolean }).started = !!snap.started;
     if (b.started) for (const unit of b.combatants) { const text = grantEntryWornBarrier(unit, b.rules); if(text)b.recordEvent({round:b.round,kind:'condition',participants:[unit.id],text}); }
     b.finalizeCasualties();
-    if (b.started && b.battlefield && b.rules.resolutionVersion === 'v2') {
+    if (b.started) {
       b.feedback = new BattleFeedback(b.round, b.feedbackUnits(), snap.feedback);
       if (!b.feedback.snapshot().activation) b.beginFeedbackActivation();
     }

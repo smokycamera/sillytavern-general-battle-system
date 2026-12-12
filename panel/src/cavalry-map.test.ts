@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
-import { generateUnit, SmallBattle, standardField, V42_OVERFLOW_D20 } from '../../engine/src/index.js';
+import { generateUnit, SmallBattle, standardField } from '../../engine/src/index.js';
 import { renderTacticalBattle, selectTacticalElement, type TacticalView } from './tactical-view.js';
 import { unitIcon } from './unit-icons.js';
 
@@ -19,7 +19,7 @@ function cavalryBattle(enemyCavalry = false) {
   const foe = make('opponent', '持剑卫士', enemyCavalry ? 'ally' : 'enemy');
   const field = standardField();
   field.tiles.fill('open');
-  const battle = new SmallBattle({combatants:[mount, rider, foe], battlefield:field, rules:V42_OVERFLOW_D20, seed:'cavalry-map'});
+  const battle = new SmallBattle({combatants:[mount, rider, foe], battlefield:field,  seed:'cavalry-map'});
   battle.start();
   mount.pos = 31;
   foe.pos = 24;

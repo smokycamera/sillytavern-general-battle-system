@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { generateUnit, SmallBattle, MassBattle, standardField, traitRegistry, V2_D20, V4_D20, V4_TW, memberHealth, type Combatant, type GenerateInput, type RulePack } from '../src/index.js';
+import { generateUnit, SmallBattle, MassBattle, standardField, traitRegistry, SMALL_RULES, memberHealth, type Combatant, type GenerateInput, type RulePack } from '../src/index.js';
 import { bracePose } from '../src/tactics.js';
 import { weaponReloadKey } from '../src/loadout.js';
 
@@ -9,12 +9,12 @@ function make(id: string, side: 'ally' | 'enemy', extra: Partial<GenerateInput> 
     armorTier: 0, weaponClass: 'sword', weaponLevel: 1, traits: [], ...extra }, { registry, seed: id, noVariance: true }).unit;
   unit.id = id; return unit;
 }
-function grid(units: Combatant[], night = false, rules: RulePack = V4_D20) {
+function grid(units: Combatant[], night = false, rules: RulePack = SMALL_RULES) {
   const field = standardField(); field.tiles.fill('open');
   const battle = new SmallBattle({ combatants: units, rules, traitRegistry: registry, seed: 'ai-audit', battlefield: field, field: { tags: night ? ['night'] : [] } });
   battle.start(); battle.turnOrder = units.map(unit => unit.id); battle.turnIndex = 0; return battle;
 }
-function shieldGrid(rules = V4_D20, rearWeaponLevel = 1) {
+function shieldGrid(rules = SMALL_RULES, rearWeaponLevel = 1) {
   const guard = make('guard', 'ally', { shield: true, traits: ['shield-wall'], armorTier: 3 });
   const rear = make('rear', 'ally', { weaponClass: 'bow', weaponLevel: rearWeaponLevel });
   const shooter = make('shooter', 'enemy', { weaponClass: 'rifle', abilityBlueprints: [
@@ -40,7 +40,7 @@ describe('V4移动、选目标与盾卫保护', () => {
     const units = (['ally', 'enemy'] as const).flatMap(side => [0, 1].map(index => make(side + index, side,
       { scale: 'company', hpMax: 20, weaponClass: 'rifle', shield: true, traits: ['shield-wall'] })));
     for (const unit of units) unit.tags.push('rank:rear');
-    const battle = new MassBattle({ combatants: units, rules: V4_TW, traitRegistry: registry, seed: 'shield-offense' }); battle.start();
+    const battle = new MassBattle({ combatants: units,  traitRegistry: registry, seed: 'shield-offense' }); battle.start();
     for (let round = 0; round < 3; round++) {
       const previousAttacks = battle.log.filter(entry => entry.resolution?.attackerId.startsWith('enemy')).length;
       battle.autoOrders('ally'); battle.autoOrders('enemy');
@@ -82,7 +82,7 @@ describe('V4移动、选目标与盾卫保护', () => {
   it('实际跨线阵位的会战单位能接战，不再前进/后退循环', () => {
     const actor = make('a', 'ally', { scale: 'company', hpMax: 10 }), enemy = make('e', 'enemy', { scale: 'company', hpMax: 10 });
     actor.tags.push('zone:左翼'); enemy.tags.push('zone:中军');
-    const battle = new MassBattle({ combatants: [actor, enemy], rules: V4_TW, traitRegistry: registry, seed: 'mass-meeting' }); battle.start();
+    const battle = new MassBattle({ combatants: [actor, enemy],  traitRegistry: registry, seed: 'mass-meeting' }); battle.start();
     actor.formationPosition = 'ally:左翼:front'; enemy.formationPosition = 'enemy:中军:front';
     for (let round = 0; round < 3; round++) { battle.autoOrders('ally'); battle.autoOrders('enemy'); battle.resolveRound(); }
     expect(battle.log.some(entry => entry.resolution?.attackerId === actor.id)).toBe(true);
@@ -100,7 +100,7 @@ describe('V4移动、选目标与盾卫保护', () => {
     expect(shotAt(restored, shooter.id, rear.id).enabled).toBe(false);
     expect(battle.useAbility(shooter.id, shooter.abilities[1]!.id, rear.id).ok).toBe(true);
   });
-  it('常态遮挡限制直射火炮，可被侧射、曲射火炮和空中绕过；卸盾、失能不移除地面占位，旧V2规则保留', () => {
+  it('常态遮挡限制直射火炮，可被侧射、曲射火炮和空中绕过；卸盾、失能不移除地面占位', () => {
     for (const change of ['flank', 'indirect', 'cannon', 'indirect-cannon', 'magic', 'unshield', 'stun', 'move', 'air']) {
       const { battle, guard, rear, shooter } = shieldGrid(); battle.brace(guard.id);
       if (change === 'move') battle.moveTo(guard.id, 32);
@@ -114,11 +114,10 @@ describe('V4移动、选目标与盾卫保护', () => {
     }
     const { battle, guard, rear, shooter } = shieldGrid(); battle.brace(guard.id); rear.pos = guard.pos; rear.shield = guard.shield;
     rear.tacticalPose = bracePose(rear, shooter, 'small', 7); battle.endTurn();
-    expect(shotAt(battle, shooter.id, guard.id).enabled).toBe(true); expect(shotAt(battle, shooter.id, rear.id).enabled).toBe(true);
-    const old = shieldGrid(V2_D20); old.battle.brace(old.guard.id); old.battle.endTurn(); expect(shotAt(old.battle, old.shooter.id, old.rear.id).enabled).toBe(true);
+    expect(shotAt(battle, shooter.id, guard.id).enabled).toBe(true); expect(shotAt(battle, shooter.id, rear.id).enabled).toBe(false);
   });
   it('前排无需固守即可保护后排，敌方射手会移动找侧射再攻击', () => {
-    const { battle, guard, rear, shooter } = shieldGrid(V4_D20, 5); shooter.abilities = []; shooter.preparedAbilityIds = [];
+    const { battle, guard, rear, shooter } = shieldGrid(SMALL_RULES, 5); shooter.abilities = []; shooter.preparedAbilityIds = [];
     battle.endTurn();
     expect(guard.tacticalPose).toBeUndefined(); expect(shotAt(battle, shooter.id, rear.id).enabled).toBe(false);
     const previous = shooter.pos; battle.autoAction(shooter.id);
@@ -129,7 +128,7 @@ describe('V4移动、选目标与盾卫保护', () => {
     const guard = make('guard', 'ally', { scale: 'company', hpMax: 20, shield: true, traits: ['shield-wall'], armorTier: 3 });
     const rear = make('rear', 'ally', { scale: 'company', hpMax: 20, weaponClass: 'bow' });
     const shooter = make('shooter', 'enemy', { scale: 'company', hpMax: 20, weaponClass: 'rifle' }); rear.tags.push('rank:rear'); shooter.tags.push('rank:front');
-    const battle = new MassBattle({ combatants: [guard, rear, shooter], rules: V4_TW, traitRegistry: registry, seed: 'mass-shield' }); battle.start();
+    const battle = new MassBattle({ combatants: [guard, rear, shooter],  traitRegistry: registry, seed: 'mass-shield' }); battle.start();
     const shot = { unitId: shooter.id, type: 'volley' as const, targetId: rear.id };
     const preview = battle.orderPreview(shot); expect(preview.reason).toContain('遮挡');
     expect(battle.recommendedOrder(guard.id)?.type).not.toBe('brace'); battle.issue({ unitId: guard.id, type: 'brace' });
@@ -143,7 +142,7 @@ describe('V4移动、选目标与盾卫保护', () => {
     const enemy = make('enemy', 'enemy', { scale: 'company', hpMax: 10 }); enemy.tags.push('zone:右翼', 'rank:rear');
     for (const mover of movers) mover.tags.push('zone:左翼', 'rank:rear');
     for (const guard of guards) guard.tags.push('zone:左翼', 'rank:front');
-    const battle = new MassBattle({ combatants: [...movers, ...guards, enemy], rules: V4_TW, traitRegistry: registry, seed: 'reservations' }); battle.start();
+    const battle = new MassBattle({ combatants: [...movers, ...guards, enemy],  traitRegistry: registry, seed: 'reservations' }); battle.start();
     for (const guard of guards) battle.issue({ unitId: guard.id, type: 'hold' });
     battle.issue({ unitId: enemy.id, type: 'hold' }); battle.autoOrders('ally');
     const moves = movers.map(unit => battle.orderPreview(battle.orders.get(unit.id)!).destination?.id);
@@ -155,7 +154,7 @@ describe('V4移动、选目标与盾卫保护', () => {
   it('会战按有效火力选择主副武器，重炮副槽不被低阶弓弩主槽抢占', () => {
     const actor = make('a', 'ally', { body: 'vehicle', scale: 'company', hpMax: 2, weaponClass: 'bow', weaponLevel: 1, sidearmClass: 'cannon', sidearmLevel: 6 });
     const enemy = make('e', 'enemy', { scale: 'company', hpMax: 100 }); actor.tags.push('rank:rear'); enemy.tags.push('rank:rear');
-    const battle = new MassBattle({ combatants: [actor, enemy], rules: V4_TW, traitRegistry: registry, seed: 'choose-weapon' }); battle.start();
+    const battle = new MassBattle({ combatants: [actor, enemy],  traitRegistry: registry, seed: 'choose-weapon' }); battle.start();
     const before = JSON.stringify(battle.toSnapshot());
     const order = battle.recommendedOrder(actor.id)!; expect(order.type).toBe('volley');
     expect(battle.orderPreview(order).weaponName).toBe(actor.sidearm!.name);

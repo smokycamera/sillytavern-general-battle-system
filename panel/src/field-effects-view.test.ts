@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { generateUnit, SmallBattle, V32_OVERFLOW_D20, standardField, entrench, grantTraitSource, expireTraitSources,
-  compileSkill, compileItem, attachCarriedItems, parseSkillMechanism, skillMechanismId, MassBattle, V32_OVERFLOW_TW, type Combatant } from '../../engine/src/index.js';
+import { generateUnit, SmallBattle, standardField, entrench, grantTraitSource, expireTraitSources,
+  compileSkill, compileItem, attachCarriedItems, parseSkillMechanism, skillMechanismId, MassBattle, type Combatant
+} from '../../engine/src/index.js';
 import { placeZone } from '../../engine/src/area-effects.js';
 import { renderTacticalBattle } from './tactical-view.js';
 import { renderFormationBattle } from './formation-view.js';
@@ -13,7 +14,7 @@ function fixture(prepare: (u: Combatant) => Combatant = u => u) {
   });
   units[0] = prepare(units[0]!);
   const f = standardField(); f.tiles.fill('open');
-  const b = new SmallBattle({ combatants: units, battlefield: f, rules: V32_OVERFLOW_D20, seed: 'field-effects' }); b.start();
+  const b = new SmallBattle({ combatants: units, battlefield: f,  seed: 'field-effects' }); b.start();
   return { b, a: b.byId('ally'), e: b.byId('enemy') };
 }
 describe('持续区域与技能工事地图显示', () => {
@@ -23,7 +24,7 @@ describe('持续区域与技能工事地图显示', () => {
         weaponClass: 'rifle', traits: ['fortification'] }, { seed: side, noVariance: true }).unit;
       u.id = side; u.tags = ['zone:中军', 'rank:front']; return u;
     });
-    const b = new MassBattle({ combatants: units, rules: V32_OVERFLOW_TW, seed: 'mass-field-effects' }); b.start();
+    const b = new MassBattle({ combatants: units,  seed: 'mass-field-effects' }); b.start();
     const a = b.byId('ally'); entrench(a, 'mass');
     placeZone(b.observationContext(), a, a, { op: 'zone', kind: 'trap', power: 3, dur: 4, radius: 0 }, 1, 'trap');
     const html = renderFormationBattle(b, {}, {}, false, () => '', () => '');

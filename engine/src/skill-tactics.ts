@@ -3,15 +3,15 @@ import { armsWeaponReason } from './arms.js';
 import { progression } from './progression.js';
 import { macroTerrain } from './environment.js';
 import { conditionDamage } from './afflictions.js';
-import { attackHostile, combatHostile, combatSide, controlPolicy, controlActionReason, controlCondition } from './battle-control.js';
+import { attackHostile, combatHostile, combatSide, controlPolicy } from './battle-control.js';
 import { hasteMagnitude, hasteAttackScale } from './haste.js';
-import { V6_D20, V6_TW } from './rules.js';
+import { SMALL_RULES, MASS_RULES } from './rules.js';
 import type { Combatant, ConditionDef, Weapon } from './types.js';
 import type { ObservationContext } from './observation.js';
 import { positionedUnit, canSpot, concealedUnit } from './observation.js';
 import { boundedSkillForecasts, previewAttack, previewScopeEpoch } from './damage.js';
 import { standardConditionMap } from './conditions.js';
-import { V4_D20, V4_TW, V5_D20, V5_TW } from './rules.js';
+
 import { abilityTargetReason, abilityUsabilityReason, averageDice, weaponTargetReason } from './actions.js';
 import { isRangedWeapon, weaponReloadKey } from './loadout.js';
 import { skillWeapon } from './skill-runtime.js';
@@ -140,7 +140,7 @@ export function actionPotential(context: ObservationContext, source: Combatant, 
   // 有界战术启发：保留原位及各近敌方向的最近合法落点，避免为每项状态重复穷举整张地图。
   const positions = [...new Set([origin.pos, ...foes.slice().sort((a,b)=>distance(context,origin,a)-distance(context,origin,b)||a.id.localeCompare(b.id)).slice(0,3)
     .map(foe=>nearestCell(context,origin,reachable,foe))])];
-  const rules = context.rules ?? (origin.damageModel==='wounds-v2'?(context.mode==='mass'?V6_TW:V6_D20):origin.damageModel==='wounds-v1'?(context.mode==='mass'?V5_TW:V5_D20):(context.mode === 'mass' ? V4_TW : V4_D20));
+  const rules = context.rules ?? (context.mode === 'mass' ? MASS_RULES : SMALL_RULES);
   const defs = definitionTable(context);
   let best = 0;
   for (const pos of positions) {
@@ -251,7 +251,7 @@ export function tacticalStateValue(context: ObservationContext, target: Combatan
 function evaluateTacticalState(context: ObservationContext, target: Combatant): number {
   if(['traits-levels-v2','traits-items-v1','traits-items-v2'].includes(target.traitLevelModel??''))context=tacticalWorld(context,target);
   const outgoing = actionPotential(context, target), incoming = incomingPotential(context, target);
-  const risk = moraleRisk(context, target, (context.rules ?? V4_TW).morale.breakAt, context.traitRegistry).breakChance;
+  const risk = moraleRisk(context, target, (context.rules ?? MASS_RULES).morale.breakAt, context.traitRegistry).breakChance;
   const dot = target.conditions.reduce((n, c) => n + (c.dur > 0 ? (['traits-levels-v2','traits-items-v1','traits-items-v2'].includes(target.traitLevelModel??'') ? conditionDamage(target, averageDice((context.conditions ?? defaults).get(c.id)?.dot?.dice), c) : averageDice((context.conditions ?? defaults).get(c.id)?.dot?.dice) * (c.affectedMembers ?? 1)) : 0), 0);
   const survival = incoming + dot >= memberHealth(target) ? outgoing * 0.5 : 0;
   const recovery = traitLevelsV16(target) && activeTraitIds(target).includes('lifesteal')

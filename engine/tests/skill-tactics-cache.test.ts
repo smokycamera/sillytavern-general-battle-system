@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SmallBattle, generateUnit, standardField, V29_OVERFLOW_D20, beginPreviewScope, endPreviewScope,
+import { SmallBattle, generateUnit, standardField, SMALL_RULES, beginPreviewScope, endPreviewScope,
   compileGenericSkill, type Combatant } from '../src/index.js';
 import { actionPotential, tacticalStateValue, tacticalWorld } from '../src/skill-tactics.js';
 import { skillEffectValue } from '../src/skill-effects.js';
@@ -12,7 +12,7 @@ function fixture() {
     u.id = `u${i}`; return u;
   });
   const field = standardField(); field.tiles.fill('open');
-  const b = new SmallBattle({ combatants, battlefield: field, rules: V29_OVERFLOW_D20, seed: 'tactics-cache' }); b.start();
+  const b = new SmallBattle({ combatants, battlefield: field,  seed: 'tactics-cache' }); b.start();
   combatants.forEach((u, i) => u.pos = 24 + i);
   return { b, actor: combatants[0]!, target: combatants[1]!, context: b.observationContext() };
 }
@@ -40,7 +40,7 @@ describe('tactical valuation cache lifetime', () => {
   it('preserves buff, control and hypothetical-state values without modifying the battle', () => {
     const { b, actor, target, context } = fixture(), before = b.toSnapshot();
     const effects = ['buff:attack', 'buff:barrier', 'buff:trait-berserk', 'debuff:stun'].map(id =>
-      compileGenericSkill('generic:' + id, 4, actor.id, undefined, 'wounds-v2', V29_OVERFLOW_D20.skillModel));
+      compileGenericSkill('generic:' + id, 4, actor.id, undefined, 'wounds-v2', SMALL_RULES.skillModel));
     const read = () => effects.map(a => skillEffectValue(context, actor, a.target === 'enemy' ? target : actor, a));
     const expected = read();
     expect(scoped(() => [read(), read()])).toEqual([expected, expected]);

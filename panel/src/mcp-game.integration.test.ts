@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, expect, it, vi } from 'vitest';
 import { nativeFixture } from '../../runtime/tests/native-fixture.js';
-import { generateUnit, SmallBattle, standardField, V11_OVERFLOW_D20 } from '../../engine/src/index.js';
+import { generateUnit, SmallBattle, standardField } from '../../engine/src/index.js';
 import { unitRecordFromCombatant } from './unit-state.js';
 
 vi.mock('./panel-runtime.js', async () => import('../../extension/src/panel-runtime.js'));
@@ -18,7 +18,7 @@ it('runs durable action chains, stops on reactions, replays receipts, recovers a
     u.id = id; u.morale = u.base.moraleMax = 100; return u;
   });
   const field = standardField(7,13); field.tiles.fill('open');
-  const b = new SmallBattle({ combatants: units, battlefield: field, rules: V11_OVERFLOW_D20, seed: 'reaction-turn', nonLethal: true });
+  const b = new SmallBattle({ combatants: units, battlefield: field,  seed: 'reaction-turn', nonLethal: true });
   b.start(); b.turnOrder = ['player','friend','guard']; b.turnIndex = 0;
   b.byId('player').pos = 79; b.byId('friend').pos = 87; b.byId('guard').pos = 65;
   const load = async (battle: SmallBattle) => {

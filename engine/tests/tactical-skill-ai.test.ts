@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SmallBattle, MassBattle, V4_D20, V4_TW, generateUnit, traitRegistry, standardField, compileGenericSkill, type Combatant, type GenerateInput, type Ability } from '../src/index.js';
+import { SmallBattle, MassBattle, generateUnit, traitRegistry, standardField, compileGenericSkill, type Combatant, type GenerateInput, type Ability } from '../src/index.js';
 import { skillEffectValue } from '../src/skill-effects.js';
 import { actionPotential } from '../src/skill-tactics.js';
 import { upgradeCombatSkills } from '../src/skill-upgrade.js';
@@ -12,7 +12,7 @@ function skill(u:Combatant,definition:string,overrides:Partial<Ability>={}) {
 }
 function battle(units:Combatant[],mode:'small'|'mass'='small') {
   const field=standardField();field.tiles.fill('open');
-  const b=mode==='small'?new SmallBattle({combatants:units,rules:V4_D20,traitRegistry:registry,battlefield:field,seed:'tactics'}):new MassBattle({combatants:units,rules:V4_TW,traitRegistry:registry,seed:'tactics'});
+  const b=mode==='small'?new SmallBattle({combatants:units,traitRegistry:registry,battlefield:field,seed:'tactics'}):new MassBattle({combatants:units,traitRegistry:registry,seed:'tactics'});
   b.start();units.forEach(u=>{u.pos=u.side==='ally'?31:24;u.formationPosition=u.side==='ally'?'ally:中军:front':'enemy:中军:front';});
   if(b instanceof SmallBattle){b.turnOrder=units.map(u=>u.id);b.turnIndex=0;b.movementSpent.set(units[0]!.id,99);}return b;
 }
@@ -52,7 +52,7 @@ describe('实际行动收益驱动技能选择',()=>{
     delete friend.weapon;friend.resources.SP=0;
     const restore=skill(actor,'generic:buff:restore',{customized:true,cost:{resource:'SP',amount:2},effects:[{op:'resource',resource:'SP',amount:2,maximum:'training'}]});
     const empty=skillEffectValue(b.observationContext(),actor,friend,restore);expect(empty).toBe(3);
-    skill(friend,'generic:magic-single:arcane');expect(skillEffectValue(b.observationContext(),actor,friend,restore)).toBeGreaterThan(empty);
+    skill(friend,'generic:magic-single:arcane',{customized:true,cost:{resource:'SP',amount:2}});expect(skillEffectValue(b.observationContext(),actor,friend,restore)).toBeGreaterThan(empty);
   });
   it('屏障受实际来袭上限限制，惊惧尊重不溃，未被观测的威胁不改变估值',()=>{
     const actor=make('support','ally'),foe=make('hidden','enemy',{traits:['stalk']}),b=battle([actor,foe]);foe.pos=0;

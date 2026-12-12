@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { compileItem, compileWornEffects, gearItem, generateUnit, historicalWornItem,
   itemSpecText, movementPoints, prepareCombatModel, prepareItemModel, prepareTraitLevelModel, previewAttack,
-  traitRegistry, standardConditionMap, upgradeWornItemBudget, validateItemValue, V23_OVERFLOW_D20,
+  traitRegistry, standardConditionMap, upgradeWornItemBudget, validateItemValue, SMALL_RULES,
   wornEffects, type ItemValue } from '../src/index.js';
 import { ENHANCEMENT_STATS, type BonusStat, type Enhancements } from '../src/enhancements.js';
 import { itemEffectRows, itemValueSummary, overshadowedGear } from '../../panel/src/item-description.js';
@@ -15,7 +15,7 @@ function unit(id = 'a') {
   const u = generateUnit({ name: id, side: id === 'a' ? 'ally' : 'enemy', scale: 'hero', rulesVersion: 'v2',
     damageModel: 'wounds-v2', level: 5, weaponClass: 'sword', armorTier: 0, traits: [] }, { seed: id, noVariance: true }).unit;
   u.id = id;
-  prepareCombatModel(u, V23_OVERFLOW_D20); prepareItemModel(u, V23_OVERFLOW_D20); prepareTraitLevelModel(u, V23_OVERFLOW_D20);
+  prepareCombatModel(u, SMALL_RULES); prepareItemModel(u, SMALL_RULES); prepareTraitLevelModel(u, SMALL_RULES);
   return u;
 }
 
@@ -38,7 +38,7 @@ describe('佩戴等级锚定修正', () => {
   });
 
   it('精度和防御升级在实际命中概率中兑现，伤害与通道修正保持原上限', () => {
-    const a = unit(), e = unit('e'), options = { attacker: a, defender: e, rules: V23_OVERFLOW_D20,
+    const a = unit(), e = unit('e'), options = { attacker: a, defender: e, rules: SMALL_RULES,
       conditionDefs: standardConditionMap(), traitRegistry: traitRegistry(), ranged: false };
     const base = previewAttack(options); a.base.atk += base.defenseScore! - base.attackScore! - 10;
     let hit = previewAttack(options).hitChance, defended = hit;

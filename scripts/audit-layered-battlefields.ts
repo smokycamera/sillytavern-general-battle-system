@@ -2,7 +2,7 @@
 import { writeFileSync } from 'node:fs';
 import { performance } from 'node:perf_hooks';
 import { geometrySignature } from '../engine/src/small/map-metrics.js';
-import { generatedLayeredField, groundBlocked, findGridPath, validateField, generateUnit, SmallBattle, V11_OVERFLOW_D20, type BattlefieldPlan } from '../engine/src/index.js';
+import { generatedLayeredField, groundBlocked, findGridPath, validateField, generateUnit, SmallBattle, SMALL_RULES, type BattlefieldPlan } from '../engine/src/index.js';
 const start = performance.now(), failures: unknown[] = [], signatures = new Set<string>();
 let maps = 0, deployments = 0, approachChecks = 0;
 for (const environment of ['plains', 'forest', 'mountain', 'urban', 'siege']) for (const size of ['compact', 'standard', 'large'] as const) for (let i = 0; i < 160; i++) {
@@ -24,7 +24,7 @@ for (const environment of ['plains', 'forest', 'mountain', 'urban', 'siege']) fo
         const u = generateUnit({ name: side + n, side, scale: 'company', hpMax: 20, level: 3, rulesVersion: 'v2', weaponClass: n % 2 ? 'rifle' : 'sword', weaponLevel: 3, traits: [] }, { seed: side + n, noVariance: true }).unit;
         u.id = side + n; return u;
       }));
-      const b = new SmallBattle({ battlefield: field, combatants: units, rules: V11_OVERFLOW_D20, seed }); b.start();
+      const b = new SmallBattle({ battlefield: field, combatants: units, rules: SMALL_RULES, seed }); b.start();
       if (b.combatants.some(u => groundBlocked(b.battlefield!, u.pos!, u))) throw Error('illegal deployment');
       const restored = SmallBattle.fromSnapshot(structuredClone(b.toSnapshot()));
       if (JSON.stringify(restored.toSnapshot()) !== JSON.stringify(b.toSnapshot())) throw Error('snapshot differs');

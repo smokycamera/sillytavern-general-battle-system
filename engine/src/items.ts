@@ -6,9 +6,8 @@ import { GRADED_SHIELD_LOAD } from './numeric-model.js';
 import { ITEM_PROGRESSION, ITEM_STACKING, ITEM_LIFE_RECOVERY, PROGRESSION_MODEL, STACKING_MODEL, itemProgression, type ItemProgressionModel } from './progression.js';
 import { applyItemProgression } from './item-progression.js';
 import { compileWornEffects, WORN_LEGACY_ANCHORED_MODEL, WORN_ANCHORED_MODEL, type WornEffects } from './gear-bonuses.js';
-import { validateEnhancements, enhancementLabel, type Enhancements, type BonusStat } from './enhancements.js';
+import { validateEnhancements, enhancementLabel, type Enhancements } from './enhancements.js';
 import { recoveryCapacity } from './recovery.js';
-import { equipmentLoad } from './body.js';
 import { hasMemberHealth, memberHealth, memberHealthMax } from './member-health.js';
 import { diceAvg, SHIELD_CLASSES, type ShieldClass } from './data/weapons.js';
 import type { Ability, Armor, BodyKind, Combatant, EffectOp, ItemRecipe, Weapon } from './types.js';
@@ -97,7 +96,7 @@ const BODY_TRAITS = new Set(['natural-armor', 'inorganic']);
 /** 佩戴道具可以授予的特质：外部来源已接通、未停用、不由身体或装备派生，且不是身体本身的特质。 */
 export function wornTraitAllowed(id: string): boolean {
   const trait = traitRegistry().get(id);
-  return !!trait?.v2SourceReady && !trait.legacy && !trait.derived && !BODY_TRAITS.has(id);
+  return !!trait?.v2SourceReady && !trait.derived && !BODY_TRAITS.has(id);
 }
 export const WORN_TRAITS: readonly string[] = TRAITS.filter((t) => wornTraitAllowed(t.id) && !TRAIT_LEVEL_ALIASES[t.id]).map((t) => t.id);
 export function traitPoints(grant: ItemTraitGrant, power: number, modern: boolean | 'p1' = true): number {

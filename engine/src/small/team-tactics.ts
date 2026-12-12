@@ -36,7 +36,7 @@ export interface RegionalOrder {
   phase: 'intact' | 'breached' | 'core-threat' | 'advance' | 'sortie';
 }
 function hash(s: string): number { let n = 2166136261; for (const c of s) n = Math.imul(n ^ c.charCodeAt(0), 16777619); return n >>> 0; }
-export function regionalOrder(field: BattlefieldSpec, unit: Combatant, known: Combatant[], profile?: CommanderProfile, commandV2 = false): RegionalOrder | undefined {
+export function regionalOrder(field: BattlefieldSpec, unit: Combatant, known: Combatant[], profile?: CommanderProfile): RegionalOrder | undefined {
   const assigned=field.deploymentZones?.filter(z=>(z.unitId===unit.id||!z.unitId&&z.side===unit.side)&&['guards','occupies'].includes(z.relation??''))??[];
   if(assigned.length&&unit.pos!==undefined&&(!field.city?.core.some(p=>known.some(u=>u.side!==unit.side&&u.status==='ready'&&gridDistance(field,p,u.pos!)<=2)))) {
     const goals=[...new Set(assigned.flatMap(z=>z.cells))].filter(p=>!groundBlocked(field,p,unit));
@@ -55,8 +55,7 @@ export function regionalOrder(field: BattlefieldSpec, unit: Combatant, known: Co
   const legal = (cells: number[]) => [...new Set(cells)].filter(p => !groundBlocked(field, p, unit));
   if (unit.side === city.defender) {
     const coreSlots = friends.length >= 5 ? Math.max(1, Math.round(friends.length * (style === 'core' ? .3 : .15))) : 0;
-    // V19 §3.1 预备档按风格表；V18 及以前保留原默认。
-    const reserveDefault = commandV2 ? COMMAND_STYLES[style].reserve : style === 'forward' ? 0 : ['depth', 'mobile'].includes(style) ? 3 : 2;
+    const reserveDefault = COMMAND_STYLES[style].reserve;
     const reserveFraction = (profile?.preferences?.reserve ?? reserveDefault) * .06 + .04;
     const reserves = friends.length >= 5 ? Math.min(friends.length - coreSlots - 1, Math.round(friends.length * reserveFraction)) : 0;
     const role = slot < coreSlots ? 'core' : slot < coreSlots + reserves ? 'reserve' : ranged ? 'fire' : 'front';

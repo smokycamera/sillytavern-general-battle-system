@@ -301,7 +301,6 @@ export function traitRuntimeMods(traitIds: string[], registry?: Map<string, Trai
         m.sourceId = `${id}:${index}`;
         if (id === 'guardian' || id === 'guardian-greater') m.stackGroup = 'guardian:' + m.kind;
         if (id === 'anti-large' || id === 'monster-hunter' || id === 'anti-air') m.stackGroup = 'counter-large:' + m.kind;
-        if (id === 'anti-mobile' && traitsV13(unit)) m.stackGroup = 'counter-mobile:' + m.kind;
       }
       if (m) out.push(m);
     }

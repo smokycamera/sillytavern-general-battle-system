@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { generateUnit, SmallBattle, V32_OVERFLOW_D20, standardField, generatedLayeredField, grantTraitSource,
-  resolveTraitId, isGradedTrait, parseSkillMechanism, type Combatant } from '../src/index.js';
+import { generateUnit, SmallBattle, standardField, generatedLayeredField, grantTraitSource,
+  resolveTraitId, isGradedTrait, parseSkillMechanism, type Combatant
+} from '../src/index.js';
 import { canOccupy, deployOnGrid, prepareGridDeployment, tileCost } from '../src/small/spatial.js';
 import { canClimbFrom, createStructure } from '../src/small/layers.js';
 import { findIntentRoute } from '../src/small/intent-path.js';
@@ -64,7 +65,7 @@ describe('两栖与航行', () => {
     const prepared = prepareGridDeployment(f, [a, e]);
     expect(prepared[0]).toMatchObject({ pos: 24, airborne: false }); expect(prepared[0]!.elevation).toBeUndefined();
     f.initialDeployment = { a: { pos: 24 } }; delete a.pos;
-    const b = new SmallBattle({ combatants: [a, e], battlefield: f, rules: V32_OVERFLOW_D20, seed: 'sailing-restore' }); b.start();
+    const b = new SmallBattle({ combatants: [a, e], battlefield: f,  seed: 'sailing-restore' }); b.start();
     expect(b.byId('a').pos).toBe(24);
     const restored = SmallBattle.fromSnapshot(JSON.parse(JSON.stringify(b.toSnapshot())));
     expect(restored.byId('a').pos).toBe(24); expect(restored.battlefield!.tiles[24]).toBe('deep_water');
@@ -74,7 +75,7 @@ describe('两栖与航行', () => {
   it('真实战斗移动可在水中执行，移动预览和实际动作都拒绝上岸', () => {
     const f = field(), a = unit('a'), e = unit('e', 'enemy', []); a.pos = 45; e.pos = 3;
     f.tiles[45] = 'shallow_water'; f.tiles[44] = 'shallow_water';
-    const b = new SmallBattle({ combatants: [a, e], battlefield: f, rules: V32_OVERFLOW_D20, seed: 'sailing-move' }); b.start();
+    const b = new SmallBattle({ combatants: [a, e], battlefield: f,  seed: 'sailing-move' }); b.start();
     b.turnOrder = ['a', 'e']; b.turnIndex = 0;
     expect(b.pathPreview('a', 44).path).toBeDefined(); b.moveTo('a', 44); expect(a.pos).toBe(44);
     expect(b.pathPreview('a', 43).path).toBeUndefined(); expect(() => b.moveTo('a', 43)).toThrow();
@@ -95,7 +96,7 @@ describe('两栖与航行', () => {
 it('caps a castaway at one step across save/load and forbids returning from shore', () => {
   const f = field(), a = unit('castaway','ally',[]), enemy = unit('observer','enemy',[]);
   f.exposureRules = 1; a.pos = 45; enemy.pos = 3;
-  const battle = new SmallBattle({combatants:[a,enemy],battlefield:f,rules:V32_OVERFLOW_D20,seed:'wreck'});
+  const battle = new SmallBattle({combatants:[a,enemy],battlefield:f,seed:'wreck'});
   battle.start(); battle.turnOrder = [a.id,enemy.id]; battle.turnIndex = 0;
   const live = battle.battlefield!; live.tiles[45] = 'deep_water'; live.tiles[44] = 'deep_water';
   expect(battle.movementLeft(a.id)).toBe(1);

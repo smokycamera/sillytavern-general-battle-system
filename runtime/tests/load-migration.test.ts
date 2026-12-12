@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { nativeFixture } from './native-fixture.js';
-import { generateUnit, SmallBattle, V25_OVERFLOW_D20 } from '../../engine/src/index.js';
+import { generateUnit, SmallBattle, SMALL_RULES } from '../../engine/src/index.js';
 import { prepareInventoryState } from '../../panel/src/inventory-state.js';
 import { unitRecordFromCombatant } from '../../panel/src/unit-state.js';
 import type { NarrativeSave } from '../../panel/src/narrative-state.js';
@@ -37,7 +37,7 @@ it('保存失败时仍发布原数值，重试提交同一迁移且只加一次�
 it('原生读档不动在战旧档，提交结算时自动更新档案且保留结束快照', async () => {
   const before = oldSave(), unit = before.storage![0]!.snapshot!;
   const enemy = generateUnit({ name: '敌', side: 'enemy', scale: 'company', level: 4, rulesVersion: 'v2', traits: [] }, { seed: 'native-enemy' }).unit;
-  const battle = new SmallBattle({ combatants: [unit, enemy], seed: 'native-frozen', rules: V25_OVERFLOW_D20 }); battle.start();
+  const battle = new SmallBattle({ combatants: [unit, enemy], seed: 'native-frozen', rules: SMALL_RULES }); battle.start();
   before.battle = { kind: 'small', snap: battle.toSnapshot() };
   const f = await seed(before); await f.service.start();
   expect(f.service.snapshot().storage![0]!.snapshot!.weapon!.load).toBe(6);
@@ -47,5 +47,5 @@ it('原生读档不动在战旧档，提交结算时自动更新档案且保留�
   expect(result.status).toBe('confirmed');
   expect(f.service.snapshot().storage![0]!.snapshot!.weapon!.load).toBe(12);
   expect(f.service.snapshot().battle).toEqual(ended);
-  expect(f.service.snapshot().battle!.snap.rulesId).toBe(V25_OVERFLOW_D20.id);
+  expect(f.service.snapshot().battle!.snap.rulesId).toBe(SMALL_RULES.id);
 });

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, expect, it, vi } from 'vitest';
 import { nativeFixture } from '../../runtime/tests/native-fixture.js';
-import { generateUnit, SmallBattle, standardField, V24_OVERFLOW_D20 } from '../../engine/src/index.js';
+import { generateUnit, SmallBattle, standardField } from '../../engine/src/index.js';
 import { unitRecordFromCombatant } from './unit-state.js';
 import { LLM_SETTINGS_KEY } from './llm-settings.js';
 import type { LlmEncounterContext } from './llm-context.js';
@@ -17,7 +17,7 @@ it('prepares independent commanders for three factions, persists their plans wit
     unit.id = 'u' + i; return unit;
   });
   const field = standardField(7, 13); field.tiles.fill('open');
-  const battle = new SmallBattle({ combatants: units, battlefield: field, rules: V24_OVERFLOW_D20, seed: 'command-ui' });
+  const battle = new SmallBattle({ combatants: units, battlefield: field,  seed: 'command-ui' });
   battle.start(); battle.turnOrder = ['u0', 'u1', 'u2']; battle.turnIndex = 0;
   battle.combatants.forEach((u, i) => { u.pos = 35 + i * 2; });
   const brief = (side: 'enemy' | 'neutral') => ({ battleSeed: battle.seed, side,

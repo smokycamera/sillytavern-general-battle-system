@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { generateUnit, SmallBattle, traitRegistry, V2_D20 } from '../../engine/src/index.js';
+import { generateUnit, SmallBattle, traitRegistry } from '../../engine/src/index.js';
 import { reviewMigration } from './migration-review.js';
 import { unitRecordFromCombatant, previewUnitConversion, undoUnitConversion, updateUnitRecord } from './unit-state.js';
 import type { NarrativeSave } from './narrative-state.js';
@@ -22,7 +22,7 @@ describe('存档迁移预览与回退', () => {
   it('旧V2 mook明确预览归为编队，不改生命/人数、装备、训练或战斗随机进度', () => {
     const u = generateUnit({ rulesVersion: 'v2', name: '旧杂兵档案', side: 'ally', scale: 'company', level: 3, hpMax: 20, hp: 7, traits: [], weaponClass: 'sword' }, { seed: 'old-v2-mook', registry }).unit;
     const r = unitRecordFromCombatant(u); r.scale = 'mook'; r.snapshot!.scale = 'mook'; r.snapshot!.tags = ['infantry', 'mook', 'human'];
-    const b = new SmallBattle({ rules: V2_D20, combatants: [structuredClone(r.snapshot!)], seed: 'old-mook-battle', traitRegistry: registry }); b.start();
+    const b = new SmallBattle({  combatants: [structuredClone(r.snapshot!)], seed: 'old-mook-battle', traitRegistry: registry }); b.start();
     const raw: NarrativeSave = { schemaVersion: 2, storage: [r], rosterIds: [r.id], battle: { kind: 'small', snap: b.toSnapshot() } };
     const before = structuredClone(raw), review = reviewMigration(raw)!;
     expect(review.changes.some((s) => /编队/.test(s))).toBe(true); expect(raw).toEqual(before); expect(review.original).toEqual(before);
@@ -90,11 +90,15 @@ describe('存档迁移预览与回退', () => {
     expect(review.candidate.storage?.[0]?.hp).toBe(r.hp); expect(review.candidate.rosterIds).toEqual([r.id]);
     expect(review.candidate.battle).toBeNull(); expect(review.original.battle).toEqual(raw.battle);
   });
-  it('进行中的旧战斗保留原规则和随机进度；正常V2容器无需迁移', () => {
+  it('进行中的旧战斗仅留在原档备份中；正常V2容器无需迁移', () => {
     const a = legacyUnit(), enemy = legacyUnit(); enemy.id = 'enemy'; enemy.side = 'enemy';
     const b = new SmallBattle({ combatants: [a, enemy], seed: 'legacy-round' }); b.start();
     const raw: NarrativeSave = { schemaVersion: 1, roster: [a, enemy], battle: { kind: 'small', snap: b.toSnapshot() } };
-    expect(reviewMigration(raw)!.candidate.battle).toEqual(raw.battle);
+    raw.battle!.snap.rulesId = 'v25-overflow-d20';
+    const preview = reviewMigration(raw)!;
+    expect(preview.candidate.battle).toBeNull();
+    expect(preview.original.battle).toEqual(raw.battle);
+    expect(preview.changes.join(' ')).toMatch(/重新开战/);
     expect(reviewMigration({ schemaVersion: 2, storage: [unitRecordFromCombatant(a)], rosterIds: [] })).toBeUndefined();
   });
 });

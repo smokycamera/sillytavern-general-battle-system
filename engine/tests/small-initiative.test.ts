@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LITE_D20, V41_OVERFLOW_D20, V42_LITE_D20, V42_OVERFLOW_D20 } from '../src/rules.js';
+import { SMALL_RULES } from '../src/rules.js';
 import { SeededRng, type Rng } from '../src/rng.js';
 import { SmallBattle, makeCombatant } from '../src/small/battle.js';
 import type { RulePack } from '../src/types.js';
@@ -19,7 +19,8 @@ function opening(order: string[], rules: RulePack, seed: string, rng?: Rng) {
   return battle;
 }
 
-describe.each([V42_OVERFLOW_D20, V42_LITE_D20])('small initiative $id', rules => {
+describe('small initiative V45', () => {
+  const rules = SMALL_RULES;
   it('assigns the same d20 totals and order after a roster reordering and spends one combat die per unit', () => {
     const seed = 'mixed rolls';
     const a = opening(ids, rules, seed), b = opening([...ids].reverse(), rules, seed);
@@ -59,7 +60,8 @@ describe.each([V42_OVERFLOW_D20, V42_LITE_D20])('small initiative $id', rules =>
   });
 });
 
-it.each([LITE_D20, V41_OVERFLOW_D20, V42_OVERFLOW_D20, V42_LITE_D20])('resumes the saved $id queue and active unit', rules => {
+it('resumes the saved V45 queue and active unit', () => {
+  const rules = SMALL_RULES;
   const battle = opening([...ids].reverse(), rules, 'resume', tied);
   if (!rules.initiativeModel) expect(battle.turnOrder).toEqual([...ids].reverse());
   battle.endTurn();
@@ -93,7 +95,7 @@ it('uses the supplied encounter seed for new grid battles', () => {
 it('can reproduce a lightweight opening from its automatically generated seed', () => {
   const original = new SmallBattle({ combatants: units(ids) });
   original.start();
-  const replay = opening([...ids].reverse(), V42_LITE_D20, original.seed);
+  const replay = opening([...ids].reverse(), SMALL_RULES, original.seed);
   expect(replay.turnOrder).toEqual(original.turnOrder);
   expect(replay.rng.next()).toBe(original.rng.next());
 });

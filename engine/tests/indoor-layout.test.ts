@@ -4,7 +4,7 @@ import { INTERIOR_PATTERNS } from '../src/small/interior-plan.js';
 import { groundBlocked } from '../src/small/layers.js';
 import { findGridPath, validateField } from '../src/small/spatial.js';
 import { geometrySignature } from '../src/small/map-metrics.js';
-import { generateUnit, prepareGridDeployment, SmallBattle, V11_OVERFLOW_D20 } from '../src/index.js';
+import { generateUnit, prepareGridDeployment, SmallBattle } from '../src/index.js';
 import { compileLayout, type LayoutContext } from '../../panel/src/llm-layout.js';
 
 describe('indoor rooms and circulation', () => {
@@ -51,7 +51,7 @@ describe('indoor rooms and circulation', () => {
     }));
     const f=generatedLayeredField('save-rooms',7,13,['indoor'],{roster,plan:{scene:'interior',size:'standard',interior:{use:'office',pattern:'cross'}}});
     expect(prepareGridDeployment(f,roster,'save-rooms')).toHaveLength(roster.length);
-    const b=new SmallBattle({battlefield:f,combatants:roster,rules:V11_OVERFLOW_D20,seed:'save-rooms'});b.start();
+    const b=new SmallBattle({battlefield:f,combatants:roster,seed:'save-rooms'});b.start();
     expect(SmallBattle.fromSnapshot(structuredClone(b.toSnapshot())).toSnapshot()).toEqual(b.toSnapshot());
   });
   it('adds different room organizations locally and reproduces the same seed exactly', () => {

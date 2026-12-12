@@ -2,7 +2,7 @@
 import { readFileSync, mkdirSync, appendFileSync, existsSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
-import { generateUnit, SmallBattle, MassBattle, standardField, V4_OVERFLOW_D20, V4_OVERFLOW_TW, traitRegistry } from '../engine/src/index.js';
+import { generateUnit, SmallBattle, MassBattle, standardField, SMALL_RULES, MASS_RULES, traitRegistry } from '../engine/src/index.js';
 import { compileWeapon, compileArmor } from '../engine/src/gen/equipment.js';
 import { anchoredWeapon, anchoredProtection } from '../engine/src/power-anchors.js';
 import type { BonusStat } from '../engine/src/enhancements.js';
@@ -21,7 +21,7 @@ for(const channel of ['kinetic','thermal','arcane'] as const)for(const stat of [
   if(mode==='mass')u.tags.push('zone:中军','rank:front');return u;
  });
  const field=standardField();field.tiles.fill('open');
- const b=mode==='small'?new SmallBattle({combatants:units,battlefield:field,rules:V4_OVERFLOW_D20,traitRegistry:registry,seed:`signed:${channel}:${stat}:${seed}`}):new MassBattle({combatants:units,rules:V4_OVERFLOW_TW,traitRegistry:registry,seed:`signed:${channel}:${stat}:${seed}`,roundLimit:40});
+ const b=mode==='small'?new SmallBattle({combatants:units,battlefield:field,rules:SMALL_RULES,traitRegistry:registry,seed:`signed:${channel}:${stat}:${seed}`}):new MassBattle({combatants:units,rules:MASS_RULES,traitRegistry:registry,seed:`signed:${channel}:${stat}:${seed}`,roundLimit:40});
  b.start();if(b instanceof SmallBattle)for(const u of units)u.pos=u.side==='ally'?38:24;
  const initialSnapshot=JSON.parse(JSON.stringify(b.toSnapshot()));let steps=0;
  while(!b.isOver()&&steps<1600){if(b instanceof SmallBattle){if(!b.active)throw Error('No active');b.autoAction(b.active.id);}else{b.autoOrders('ally');b.autoOrders('enemy');b.resolveRound();}steps++;}

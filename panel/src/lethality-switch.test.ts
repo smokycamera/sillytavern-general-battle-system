@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { generateUnit, traitRegistry, SmallBattle, MassBattle, V3_D20, V3_TW, V23_OVERFLOW_D20, V23_OVERFLOW_TW, standardField, type Combatant } from '../../engine/src/index.js';
+import { generateUnit, traitRegistry, SmallBattle, MassBattle, SMALL_RULES, MASS_RULES, standardField, type Combatant } from '../../engine/src/index.js';
 import { battleEpilogue, makeNarrativeBatch, type BattleDeliveries } from './battle-reports.js';
 import { unitRecordFromCombatant } from './unit-state.js';
 
@@ -10,7 +10,7 @@ function unit(id: string, scale: 'hero' | 'company' = 'hero'): Combatant {
   u.id = id; u.weapon!.penetration = 30; u.weapon!.baseDice = '100d6'; u.weapon!.apDice = '100d6'; u.base.atk = 100; u.morale = 100; u.base.moraleMax = 100; return u;
 }
 function small(nonLethal: boolean): SmallBattle {
-  const b = new SmallBattle({ combatants: ['A', 'D', 'E', 'F'].map(id => unit(id)), nonLethal, rng, seed: 'lethality', traitRegistry: registry, rules: V3_D20, battlefield: standardField() });
+  const b = new SmallBattle({ combatants: ['A', 'D', 'E', 'F'].map(id => unit(id)), nonLethal, rng, seed: 'lethality', traitRegistry: registry, rules: SMALL_RULES, battlefield: standardField() });
   b.start(); return b;
 }
 function hit(b: SmallBattle, target: string): void { b.byId('A').pos = 28; b.byId(target).pos = 21; b.attack('A', target, { bypassTurn: true }); }
@@ -20,8 +20,8 @@ describe('战中切换致命规则', () => {
   it.each(['small', 'mass'] as const)('%s：切回致命保留濒死编队，补刀后清算伤兵并可保存恢复', mode => {
     const units = ['A', 'D', 'E', 'F'].map(id => unit(id, 'company'));
     const b = mode === 'small'
-      ? new SmallBattle({ combatants: units, seed: 'company-lethality', rules: V23_OVERFLOW_D20, battlefield: standardField() })
-      : new MassBattle({ combatants: units, seed: 'company-lethality', rules: V23_OVERFLOW_TW });
+      ? new SmallBattle({ combatants: units, seed: 'company-lethality',  battlefield: standardField() })
+      : new MassBattle({ combatants: units, seed: 'company-lethality', rules: MASS_RULES });
     b.start(); b.setNonLethal(true);
     if (b instanceof SmallBattle) hit(b, 'D');
     else {
@@ -47,8 +47,11 @@ describe('战中切换致命规则', () => {
       for (const id of ['E', 'F']) restored.issue({ unitId: id, type: 'hold' });
       restored.resolveRound();
     }
-    expect(restored.byId('D')).toMatchObject({ hp: 0, status: 'dead', recoverableWounded: 0 });
-    expect(unitRecordFromCombatant(restored.byId('D'))).toMatchObject({ hp: 0, status: 'dead', recoverableWounded: 0 });
+    const result = mode === 'small'
+      ? { hp: 0, status: 'dying', recoverableWounded: down.recoverableWounded }
+      : { hp: 0, status: 'dead', recoverableWounded: 0 };
+    expect(restored.byId('D')).toMatchObject(result);
+    expect(unitRecordFromCombatant(restored.byId('D'))).toMatchObject(result);
     restored.finishBattle('ceasefire');
     expect(() => mode === 'small' ? SmallBattle.fromSnapshot(structuredClone(restored.toSnapshot())) : MassBattle.fromSnapshot(structuredClone(restored.toSnapshot()))).not.toThrow();
   });
@@ -64,7 +67,7 @@ describe('战中切换致命规则', () => {
     hit(b, 'E'); expect(b.byId('E').status).toBe('dying'); expect(b.byId('D').status).toBe('dead');
     const restored = restore(b);
     expect(restored.nonLethal).toBe(true); expect(restored.combatants.every(u => u.nonLethal)).toBe(true);
-    b.setNonLethal(true); expect(b.log.filter(e => e.kind === 'rule')).toHaveLength(1); // 不变时不重复记录
+    b.setNonLethal(true); expect(b.log.filter(e => e.rule?.nonLethal !== undefined)).toHaveLength(1); // 不变时不重复记录
   });
 
   it('改回致命：已经濒死的保持濒死，战斗结束也不补记阵亡；之后倒下的阵亡', () => {
@@ -87,14 +90,14 @@ describe('战中切换致命规则', () => {
     hit(b, 'D'); b.setNonLethal(false); hit(b, 'E'); hit(b, 'F');
     const epilogue = battleEpilogue(b);
     expect(epilogue).toContain('【本场规则】开局非致命，第1轮起改为致命。单位按倒下时的规则记录');
-    expect(battleEpilogue(small(false))).toContain('【本场规则】致命：生命归零按阵亡结算。');
+    expect(battleEpilogue(small(false))).toContain('【本场规则】致命：人员编队现员归零后仍结算可救伤兵');
     const deliveries: BattleDeliveries = {};
     expect(makeNarrativeBatch(b, undefined, deliveries, 'delta').text).toContain('改为致命');
   });
 
   it('会战在回合之间切换，之后的倒地按新规则', () => {
     const units = ['A', 'D', 'E'].map(id => unit(id));
-    const b = new MassBattle({ combatants: units, nonLethal: true, rng, seed: 'lethality-mass', traitRegistry: registry, rules: V3_TW }); b.start();
+    const b = new MassBattle({ combatants: units, nonLethal: true, rng, seed: 'lethality-mass', traitRegistry: registry, rules: MASS_RULES }); b.start();
     expect(b.issue({ unitId: 'A', type: 'attack', targetId: 'D' }).ok).toBe(true); b.issue({ unitId: 'D', type: 'hold' }); b.issue({ unitId: 'E', type: 'hold' }); b.resolveRound();
     expect(b.byId('D').status).toBe('dying');
     b.setNonLethal(false);
@@ -102,6 +105,6 @@ describe('战中切换致命规则', () => {
     expect(b.issue({ unitId: 'A', type: 'attack', targetId: 'E' }).ok).toBe(true); b.issue({ unitId: 'E', type: 'hold' }); b.resolveRound();
     expect(b.byId('E').status).toBe('dead'); expect(b.byId('D').status).toBe('dying');
     const restored = MassBattle.fromSnapshot(structuredClone(b.toSnapshot()));
-    expect(restored.nonLethal).toBe(false); expect(restored.log.filter(e => e.kind === 'rule')).toHaveLength(1);
+    expect(restored.nonLethal).toBe(false); expect(restored.log.filter(e => e.rule?.nonLethal !== undefined)).toHaveLength(1);
   });
 });

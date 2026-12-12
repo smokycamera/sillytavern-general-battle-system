@@ -1,6 +1,6 @@
 /** Offline objective placement audit over actual layout families; no model calls. */
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { generatedLayeredField, generateUnit, SmallBattle, V11_OVERFLOW_D20, type BattlefieldPlan } from '../engine/src/index.js';
+import { generatedLayeredField, generateUnit, SmallBattle, SMALL_RULES, type BattlefieldPlan } from '../engine/src/index.js';
 import { findGridPath, validateField, gridDistance } from '../engine/src/small/spatial.js';
 import { groundBlocked } from '../engine/src/small/layers.js';
 import { COMPOUND_PATTERNS, TRENCH_PATTERNS } from '../engine/src/small/position-plan.js';
@@ -29,7 +29,7 @@ for (const plan of plans) for (const seed of ['objective-a', 'objective-b']) for
     const starts = mode === 'control' ? ['ally0', 'enemy0'].map(id => f.initialDeployment![id]!.pos) : [vip];
     const reachable = starts.every(p => !!findGridPath(hypothetical, p, f.objective.cell, n => !groundBlocked(hypothetical, n)));
     const edge = f.objective.cell % f.width === 0 || f.objective.cell % f.width === f.width - 1 || Math.floor(f.objective.cell / f.width) === 0 || Math.floor(f.objective.cell / f.width) === f.height - 1;
-    const battle = new SmallBattle({ battlefield: f, combatants: units, rules: V11_OVERFLOW_D20, seed }); battle.start();
+    const battle = new SmallBattle({ battlefield: f, combatants: units, rules: SMALL_RULES, seed }); battle.start();
     row.success = reachable && (mode === 'control' || edge);
     row.cell = f.objective.cell; row.dimensions = [f.width, f.height]; row.edge = edge; row.reachableWithDoorsOpen = reachable;
     row.distanceFromVip = gridDistance(f, vip, f.objective.cell);

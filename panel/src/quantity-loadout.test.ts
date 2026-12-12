@@ -41,7 +41,7 @@ it('allows two operators to use two of six field guns and keeps unused spare mus
 });
 
 import {commitBattleOutcome} from './unit-state.js';
-import {SmallBattle,standardField,previewAttack,traitRegistry,standardConditionMap,V43_OVERFLOW_D20} from '../../engine/src/index.js';
+import {SmallBattle,standardField,previewAttack,traitRegistry,standardConditionMap,SMALL_RULES } from '../../engine/src/index.js';
 import {engagementWidth,sharedParticipants} from '../../engine/src/exposure.js';
 import {equipmentCapacity,equipmentLoad} from '../../engine/src/equipment-load.js';
 import {protectionGroups,settleBatches} from '../../engine/src/equipment-batches.js';
@@ -52,7 +52,7 @@ it('retains formation frontage and target exposure while limiting actual shooter
   const target={...defender!,equipmentBatches:undefined};
   const preview=(actor:import('../../engine/src/types.js').Combatant,tags:string[],victim=target)=>{
     const width=engagementWidth(actor,victim,true,undefined,tags);
-    return previewAttack({attacker:actor,defender:victim,participants:sharedParticipants(actor,[actor],width,victim,true),rules:V43_OVERFLOW_D20,conditionDefs:standardConditionMap(),traitRegistry:traitRegistry(),ranged:true});
+    return previewAttack({attacker:actor,defender:victim,participants:sharedParticipants(actor,[actor],width,victim,true),rules:SMALL_RULES,conditionDefs:standardConditionMap(),traitRegistry:traitRegistry(),ranged:true});
   };
   const shot=(actor:import('../../engine/src/types.js').Combatant,tags:string[])=>preview(actor,tags).participants!;
   const hero={...target,scale:'hero' as const,hp:1,formation:undefined,body:'human' as const,targetWidthModel:'target-width-v1' as const};
@@ -76,7 +76,7 @@ it('fires a third weapon batch, restores its reload state, and settles only irre
   const save=apply({},'<spawn name="守军" side="ally" scale="company" hpMax="30" weapon="矛:长兵器L3×10,剑:剑L3×10,火枪:火枪L3×10" armor="护甲:轻甲L3×30"/>\n<spawn name="对手" side="enemy" scale="company" hpMax="30"/>',1);
   const actors=save.storage!.map(r=>structuredClone(r.snapshot!));
   const field=standardField(9,15); field.tiles.fill('open');
-  const battle=new SmallBattle({combatants:actors,battlefield:field,rules:V43_OVERFLOW_D20,seed:'partial-weapon'});
+  const battle=new SmallBattle({combatants:actors,battlefield:field,seed:'partial-weapon'});
   battle.start();
   const [attacker,defender]=actors;
   attacker!.pos=30; defender!.pos=32; battle.turnOrder=actors.map(u=>u.id); battle.turnIndex=0;
@@ -261,7 +261,7 @@ it.each([
   const save = apply({},'<spawn name="守军" side="ally" scale="company" hpMax="20" weapon="东营火枪:火枪L2×20,西营火枪:火枪L2×20,长剑:剑L2×20,短矛:长兵器L2×20"/>\n<spawn name="守卫" side="enemy" scale="company" hpMax="200"/>',1);
   const actors = save.storage!.map(r=>structuredClone(r.snapshot!)), [actor,target] = actors;
   const field = standardField(9,15); field.tiles.fill('open');
-  const battle = new SmallBattle({combatants:actors,battlefield:field,rules:V43_OVERFLOW_D20,seed:'mixed-volley'});
+  const battle = new SmallBattle({combatants:actors,battlefield:field,seed:'mixed-volley'});
   battle.start(); actor!.pos=30; target!.pos=31; battle.turnOrder=actors.map(u=>u.id); battle.turnIndex=0;
   const menu=battle.getActionOptions(actor!.id).find(o=>o.id===mode);
   const preview=menu!.targets![0]!.preview!;
@@ -300,7 +300,7 @@ it('uses the per-vehicle channel budget and remembers the player’s weapon acro
     equipmentBatches:ship!.equipmentBatches!.map(batch=>({...batch,qty:batch.qty*2}))};
   expect(guns.map(w=>availableCopies(pair,w.id))).toEqual([2,16,16]);
   const field = standardField(9,15); field.tiles.fill('open');
-  const b = new SmallBattle({combatants:[ship!,target!],battlefield:field,rules:V43_OVERFLOW_D20,seed:'vehicle-memory'});
+  const b = new SmallBattle({combatants:[ship!,target!],battlefield:field,seed:'vehicle-memory'});
   b.start(); ship!.pos=30; target!.pos=33; b.turnOrder=[id,target!.id]; b.turnIndex=0;
   const options = b.getActionOptions(id);
   expect(options.find(o=>o.id==='weapon:sidearm')?.targets?.[0]?.preview?.participants).toBe(8);

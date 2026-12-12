@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { generateUnit, generatedLayeredField, SmallBattle, standardField, V20_OVERFLOW_D20, type Side } from '../src/index.js';
+import { generateUnit, generatedLayeredField, SmallBattle, standardField, type Side } from '../src/index.js';
 
 const sides: Side[] = ['ally', 'enemy', 'neutral'];
 function unit(side: Side) {
@@ -10,7 +10,7 @@ function battle(participants = sides, control = false): SmallBattle {
   const combatants = participants.map(unit);
   const field = standardField(9, 15); field.tiles.fill('open');
   if (control) field.objective = { kind: 'control', cell: 58, rounds: 2, limit: 60 };
-  const b = new SmallBattle({ combatants, battlefield: field, rules: V20_OVERFLOW_D20, seed: 'three-way' });
+  const b = new SmallBattle({ combatants, battlefield: field,  seed: 'three-way' });
   b.start(); return b;
 }
 function roundEnd(b: SmallBattle): void { b.turnIndex = b.turnOrder.length - 1; b.endTurn(); }
@@ -58,7 +58,7 @@ describe('small three-way battles', () => {
     const combatants = sides.map(unit);
     const field = generatedLayeredField('three-way-save', 7, 13, [], { roster: combatants });
     field.objective = { kind: 'control', cell: field.initialDeployment!.neutral!.pos, rounds: 2, limit: 60 };
-    const b = new SmallBattle({ combatants, battlefield: field, rules: V20_OVERFLOW_D20, seed: 'three-way-save' }); b.start();
+    const b = new SmallBattle({ combatants, battlefield: field,  seed: 'three-way-save' }); b.start();
     b.commanderProfiles = { enemy: { ability: 'novice', style: 'aggressive' }, neutral: { ability: 'master', style: 'balanced', scoring: 'tactical-v2' } };
     roundEnd(b); roundEnd(b);
     b.turnOrder = ['neutral', 'enemy', 'ally']; b.turnIndex = 0;

@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { generateUnit, traitRegistry, prepareCombatModel, V4_D20, V4_TW, SmallBattle, MassBattle, standardField,
-  setStrength, applyRecovery, battleXpAwards, battleXpAwardsForBothSides, applyXp, type Combatant } from '../src/index.js';
+import { generateUnit, traitRegistry, prepareCombatModel, SMALL_RULES, SmallBattle, MassBattle, standardField,
+  setStrength, applyRecovery, battleXpAwards, battleXpAwardsForBothSides, applyXp, type Combatant
+} from '../src/index.js';
 import { unitRecordFromCombatant, materializeUnitRecord, commitBattleOutcome } from '../../panel/src/unit-state.js';
 
 const registry = traitRegistry(), rng = { seed: 'xp-hit', next: () => 0, d: (n: number) => n };
 function unit(id: string, side: 'ally' | 'enemy', count = 1000, hero = false): Combatant {
   const u = generateUnit({ rulesVersion: 'v2', name: id, side, scale: hero ? 'hero' : 'company', body: hero ? 'large' : 'human',
     level: 1, hpMax: hero ? 500 : count, weaponClass: 'sword', weaponLevel: 1, armorTier: 0, traits: ['steadfast'] }, { registry, seed: id, noVariance: true }).unit;
-  u.id = id; u.morale = u.base.moraleMax = 100; prepareCombatModel(u, V4_D20, 100); return u;
+  u.id = id; u.morale = u.base.moraleMax = 100; prepareCombatModel(u, SMALL_RULES, 100); return u;
 }
 
 describe('编队人均经验与敌军成长', () => {
@@ -37,28 +38,28 @@ describe('编队人均经验与敌军成长', () => {
     const records = [a, e].map(u => unitRecordFromCombatant(u));
     const field = standardField(); field.tiles.fill('open');
     let b: SmallBattle | MassBattle = mode === 'small'
-      ? new SmallBattle({ combatants: [a, e], rules: V4_D20, battlefield: field, rng, traitRegistry: registry, seed: mode, nonLethal: true })
-      : new MassBattle({ combatants: [a, e], rules: V4_TW, rng, traitRegistry: registry, seed: mode, nonLethal: true });
+      ? new SmallBattle({ combatants: [a, e],  battlefield: field, rng, traitRegistry: registry, seed: mode, nonLethal: true })
+      : new MassBattle({ combatants: [a, e],  rng, traitRegistry: registry, seed: mode, nonLethal: true });
     b.start();
     const hit = () => {
       if (b instanceof SmallBattle) { b.byId('a').pos = 30; b.byId('e').pos = 23; b.attack('e', 'a', { bypassTurn: true }); }
       else { expect(b.issue({ unitId: 'e', type: 'attack', targetId: 'a' }).ok).toBe(true); b.issue({ unitId: 'a', type: 'hold' }); b.resolveRound(); }
     };
-    hit(); expect(b.xpByUnit.get('e')).toBe(25); expect(b.xpGained).toBe(0); expect(b.xpInitialStrength.get('a')).toBe(3);
+    hit(); expect(b.xpByUnit.get('e')).toBe(75); expect(b.xpGained).toBe(0); expect(b.xpInitialStrength.get('a')).toBe(3);
     expect(applyRecovery(b.byId('a'), 10000)).toBeGreaterThan(0);
     const snapshot = structuredClone(b.toSnapshot());
     b = mode === 'small' ? SmallBattle.fromSnapshot(snapshot) : MassBattle.fromSnapshot(snapshot); Object.assign(b.rng, rng);
-    hit(); expect(b.xpByUnit.get('e')).toBe(25); expect(b.xpInitialStrength.get('a')).toBe(3);
+    hit(); expect(b.xpByUnit.get('e')).toBe(75); expect(b.xpInitialStrength.get('a')).toBe(3);
     const awards = battleXpAwardsForBothSides(b.combatants, b.xpByUnit, { winner: 'enemy', initialStrength: b.xpInitialStrength });
-    expect(awards.find(a => a.unitId === 'e')!.total).toBe(29);
+    expect(awards.find(a => a.unitId === 'e')!.total).toBe(86);
     const outcome = commitBattleOutcome({ battleId: mode, committedIds: [], combatants: b.combatants, records, roster: [], awards, registry });
-    expect(outcome.records.find(r => r.id === 'e')).toMatchObject({ side: 'enemy', xp: 319, level: 2 }); expect(e.xp).toBe(290);
+    expect(outcome.records.find(r => r.id === 'e')).toMatchObject({ side: 'enemy', xp: 376, level: 2 }); expect(e.xp).toBe(290);
     const repeated = commitBattleOutcome({ battleId: mode, committedIds: outcome.committedIds, combatants: b.combatants, records: outcome.records, roster: [], awards, registry });
     expect(repeated.records).toEqual(outcome.records); expect(repeated.applied).toBe(false);
   });
   it('旧快照没有开战人数时用编制上限；小数经验保存、重复入账与继续累积均正确', () => {
     const a = unit('a', 'ally', 1000), e = unit('e', 'enemy'); setStrength(a, 100);
-    const b = new SmallBattle({ combatants: [a, e], rules: V4_D20, battlefield: standardField(), seed: 'old-xp' }); b.start();
+    const b = new SmallBattle({ combatants: [a, e],  battlefield: standardField(), seed: 'old-xp' }); b.start();
     const snapshot = structuredClone(b.toSnapshot()); delete snapshot.xpInitialStrength;
     snapshot.xpMinimum = [['e', 1000]];
     const restored = SmallBattle.fromSnapshot(snapshot);

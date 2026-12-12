@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { generateUnit, traitRegistry, activeTraitIds, activeConditionIds, traitLevel, traitSourceActive, grantTraitSource, SmallBattle, V38_OVERFLOW_D20, V38_OVERFLOW_TW, MassBattle, standardField } from '../../engine/src/index.js';
+import { generateUnit, traitRegistry, activeTraitIds, activeConditionIds, traitLevel, traitSourceActive, grantTraitSource, SmallBattle, MassBattle, standardField } from '../../engine/src/index.js';
 import { expireTraitSources } from '../../engine/src/trait-sources.js';
 import { collectMods, resolveStack } from '../../engine/src/bonus.js';
 import { standardConditionMap } from '../../engine/src/conditions.js';
@@ -139,10 +139,10 @@ describe('统一剧情效果', () => {
     grantStoryEffects(a, parseAbilitySpec('毒一:debuffL1+中毒L1,毒二:debuffL1+中毒L1'), { kind: 'rounds', count: 3 }, 'dots');
     let battle: SmallBattle | MassBattle;
     if (mode === 'small') {
-      battle = new SmallBattle({ rules: V38_OVERFLOW_D20, battlefield: standardField(), combatants: [a, b], seed: 'dot-small' }); battle.start();
+      battle = new SmallBattle({  battlefield: standardField(), combatants: [a, b], seed: 'dot-small' }); battle.start();
       for (let n = 0; !battle.log.some(l => l.damage?.cause === '毒伤') && n < 4; n++) battle.endTurn();
     } else {
-      const mass = new MassBattle({ rules: V38_OVERFLOW_D20, combatants: [a, b], seed: 'dot-mass' }); battle = mass; mass.start();
+      const mass = new MassBattle({  combatants: [a, b], seed: 'dot-mass' }); battle = mass; mass.start();
       mass.issue({ unitId: 'u1', type: 'hold' }); mass.issue({ unitId: 'enemy', type: 'hold' }); mass.resolveRound();
     }
     expect(battle.log.filter(l => l.damage?.targetId === 'u1' && l.damage?.cause === '毒伤')).toHaveLength(1);
@@ -204,14 +204,14 @@ describe('统一剧情效果', () => {
     const effects = parseEffectAttributes({ effects: wind, rounds: '2' });
     grantStoryEffects(a, effects.effects!, effects.duration!, 'rounds');
     if (mode === 'small') {
-      let battle = new SmallBattle({ rules: V38_OVERFLOW_D20, battlefield: standardField(), combatants: [a, b], seed: 'source-small-rounds' }); battle.start();
+      let battle = new SmallBattle({  battlefield: standardField(), combatants: [a, b], seed: 'source-small-rounds' }); battle.start();
       for (let n = 0; battle.round === 1 && n < 8; n++) battle.endTurn();
       battle = SmallBattle.fromSnapshot(battle.toSnapshot());
       expect(battle.round).toBe(2); expect(battle.byId('u1').conditions.find(c => c.id === 'inspired')!.dur).toBe(1);
       for (let n = 0; battle.round === 2 && n < 8; n++) battle.endTurn();
       expect(activeConditionIds(battle.byId('u1'))).not.toContain('inspired'); expect(activeTraitIds(battle.byId('u1'))).not.toContain('flying');
     } else {
-      let battle = new MassBattle({ rules: V38_OVERFLOW_TW, combatants: [a, b], seed: 'source-mass-rounds' }); battle.start();
+      let battle = new MassBattle({  combatants: [a, b], seed: 'source-mass-rounds' }); battle.start();
       battle.issue({ unitId: a.id, type: 'hold' }); battle.issue({ unitId: b.id, type: 'hold' }); battle.resolveRound();
       battle = MassBattle.fromSnapshot(battle.toSnapshot());
       expect(battle.byId('u1').conditions.find(c => c.id === 'inspired')!.dur).toBe(1);

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { expect, it, vi } from 'vitest';
-import { generateUnit, SmallBattle, standardField, V45_OVERFLOW_D20 } from '../../engine/src/index.js';
+import { generateUnit, SmallBattle, standardField } from '../../engine/src/index.js';
 import { detachMembers } from '../../engine/src/small/transport-groups.js';
 import { nativeFixture } from '../../runtime/tests/native-fixture.js';
 import { encounterRequest, normalizeContextSettings } from './jev-context.js';
@@ -22,7 +22,7 @@ it('hands the first activation of the next round to the enemy LLM after a manual
   const detachment = detachMembers(rider, 14, 'u1:part:1');
   const field = standardField(7, 13);
   field.tiles.fill('open');
-  const b = new SmallBattle({ combatants: [rider, detachment, crossbow], battlefield: field, rules: V45_OVERFLOW_D20, seed: 'merge-ui' });
+  const b = new SmallBattle({ combatants: [rider, detachment, crossbow], battlefield: field,  seed: 'merge-ui' });
   b.start();
   rider.pos = 81; detachment.pos = 80; crossbow.pos = 3;
   b.turnOrder = [crossbow.id, rider.id, detachment.id]; b.turnIndex = 2; b.round = 2;

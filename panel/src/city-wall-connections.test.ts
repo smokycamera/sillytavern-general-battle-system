@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {generatedLayeredField,generateUnit,traitRegistry,SmallBattle,V34_OVERFLOW_D20} from '../../engine/src/index.js';
+import {generatedLayeredField,generateUnit,traitRegistry,SmallBattle } from '../../engine/src/index.js';
 import {groundBlocked} from '../../engine/src/small/layers.js';
 import {neighbors} from '../../engine/src/small/spatial.js';
 import {compileLayout} from './llm-layout.js';
@@ -28,7 +28,7 @@ describe('闭合城市与墙头连接',()=>{
   expect(f.structures!.some(s=>s?.kind==='bridge'&&s.top)).toBe(false);
   const registry=traitRegistry(),a=generateUnit({name:'a',side:'ally',scale:'hero',level:3,traits:[]},{registry,seed:'a'}).unit;
   const d=generateUnit({name:'d',side:'enemy',scale:'hero',level:3,traits:[]},{registry,seed:'d'}).unit;a.id='a';d.id='d';
-  const b=new SmallBattle({combatants:[a,d],battlefield:f,rules:V34_OVERFLOW_D20,seed:'wall-walk'});b.start();
+  const b=new SmallBattle({combatants:[a,d],battlefield:f,seed:'wall-walk'});b.start();
   b.turnOrder=['a','d'];b.turnIndex=0;a.pos=outer;a.elevation=1;d.pos=f.city!.core[0]!;
   expect(b.pathPreview('a',adjacent).path?.cells).toEqual([outer,adjacent]);
   b.moveTo('a',adjacent);expect(a.pos).toBe(adjacent);expect(a.elevation).toBe(1);

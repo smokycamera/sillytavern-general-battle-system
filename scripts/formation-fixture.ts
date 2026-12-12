@@ -1,4 +1,4 @@
-import { applyHealthLoss, generateUnit, MassBattle, SeededRng, traitRegistry, V2_TW } from '../engine/src/index.js';
+import { applyHealthLoss, generateUnit, MassBattle, SeededRng, traitRegistry, MASS_RULES } from '../engine/src/index.js';
 import { materializeUnitRecord, unitRecordFromCombatant } from '../panel/src/unit-state.js';
 import { createInventoryItem } from '../panel/src/inventory-state.js';
 import { prepareBattleItems } from '../panel/src/battle-items.js';
@@ -19,7 +19,7 @@ const storage = [
   return unitRecordFromCombatant(u);
 });
 const inventory = withItems ? [{ ...createInventoryItem('mass-dose', '随队恢复剂', { kind: 'item', form: 'single', power: 3, active: 'generic:buff:heal' }, 'mass-dose', 2), assignedTo: 'hero' }] : [];
-const b = new MassBattle({ combatants: prepareBattleItems(storage.map((r) => materializeUnitRecord(r, registry)), { inventory }), rules: V2_TW, seed: 'formation-visual', zones: ['左翼', '中军', '右翼'], commanderId: 'hero', traitRegistry: registry });
+const b = new MassBattle({ combatants: prepareBattleItems(storage.map((r) => materializeUnitRecord(r, registry)), { inventory }), rules: MASS_RULES, seed: 'formation-visual', zones: ['左翼', '中军', '右翼'], commanderId: 'hero', traitRegistry: registry });
 b.start();
 if (withPanic) { b.byId('a').morale = 45; b.byId('enemy').traits.push('terror'); (b.rng as SeededRng).setState(9); for (const u of b.combatants.filter((u) => !b.isAttached(u.id))) b.issue({ unitId: u.id, type: 'hold' }); }
 if (withRecovery) { applyHealthLoss(b.byId('a'), 20); b.byId('enemy').conditions.push({ id: 'stunned', dur: 99 }); }

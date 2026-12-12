@@ -1,11 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { generateUnit, traitRegistry, SmallBattle, MassBattle, V3_D20, V3_TW, V4_D20, V4_TW, standardField,
+import { generateUnit, traitRegistry, SmallBattle, MassBattle, SMALL_RULES, MASS_RULES, standardField,
   prepareCombatModel, resolveAttack, previewAttack, standardConditionMap, anchoredWeapon, type Combatant, type RulePack } from '../src/index.js';
 import { compileWeapon } from '../src/gen/equipment.js';
 import { gridWeapon, gridWeaponRange } from '../src/small/weapon-range.js';
-import { formationWeaponRange } from '../src/melee.js';
 import { skillAttack } from '../src/skill-attack.js';
-import { itemDescription } from '../../panel/src/inventory-view.js';
 
 const registry = traitRegistry(), conditionDefs = standardConditionMap();
 const hitRng = { seed: 'melee-hit', next: () => 0, d: (s: number) => s === 20 ? 15 : 4 };
@@ -16,20 +14,20 @@ function unit(id: string, side: 'ally' | 'enemy', mechanism = 'sword', group = f
     abilityBlueprints: [{ id: 'generic:physical-single:melee', level: 4 }] }, { registry, seed: id, noVariance: true }).unit;
   u.id = id; u.morale = u.base.moraleMax = 100; return u;
 }
-function small(mechanism = 'spear', rules: RulePack = V4_D20) {
+function small(mechanism = 'spear', rules: RulePack = SMALL_RULES) {
   const a = unit('a', 'ally', mechanism), d = unit('d', 'enemy', 'axe');
   const field = standardField(); field.tiles.fill('open');
   const b = new SmallBattle({ combatants: [a, d], battlefield: field, rules, seed: 'melee', rng: hitRng, traitRegistry: registry });
   b.start(); b.turnOrder = ['a', 'd']; b.turnIndex = 0; a.pos = 30; d.pos = 16;
   return { b, a, d };
 }
-function mass(mechanism = 'spear', rules: RulePack = V4_TW) {
+function mass(mechanism = 'spear', rules: RulePack = MASS_RULES) {
   const a = unit('a', 'ally', mechanism, true), d = unit('d', 'enemy', 'axe', true);
   a.tags.push('zone:中军', 'rank:rear'); d.tags.push('zone:中军', 'rank:front');
   const b = new MassBattle({ combatants: [a, d], rules, seed: 'melee', rng: hitRng, traitRegistry: registry }); b.start();
   return { b, a, d };
 }
-function options(a: Combatant, d: Combatant, rules = V4_D20, distance = 1) {
+function options(a: Combatant, d: Combatant, rules = SMALL_RULES, distance = 1) {
   return { attacker: a, defender: d, rules, ranged: false, distance, conditionDefs, traitRegistry: registry };
 }
 describe('V4近战武器差异化', () => {
@@ -54,10 +52,10 @@ describe('V4近战武器差异化', () => {
     const distant = b.getActionOptions(a.id).find(o => o.id === 'weapon')!.targets![0]!.preview!;
     d.pos = 23;
     const close = b.getActionOptions(a.id).find(o => o.id === 'weapon')!.targets![0]!.preview!;
-    expect(close.attackScore).toBe(distant.attackScore! - 2);
+    expect(close.attackScore).toBe(distant.attackScore! - 1);
     const result = b.attack(a.id, d.id); expect(result.netAtk).toBe(close.attackScore); expect(result.atkDetail).toContain('长柄贴身受限');
   });
-  it.each([V4_D20, V4_TW])('$id 同级重甲下剑/长柄30%、斧55%、锤100%通过，穿透改变实际生命损失', rules => {
+  it.each([SMALL_RULES, MASS_RULES])('$id 同级重甲下剑/长柄30%、斧55%、锤100%通过，穿透改变实际生命损失', rules => {
     const a = unit('a', 'ally'), d = unit('d', 'enemy', 'axe'); prepareCombatModel(a, rules); prepareCombatModel(d, rules);
     const rows = ['sword', 'spear', 'axe', 'blunt'].map(mechanism => {
       a.weapon = weapon(mechanism); d.hp = 1000;
@@ -70,7 +68,7 @@ describe('V4近战武器差异化', () => {
     expect(rows[3]!.finalDamage).toBeGreaterThan(rows[2]!.finalDamage);
     expect(rows[2]!.finalDamage).toBeGreaterThan(rows[0]!.finalDamage);
   });
-  it.each([V4_D20, V4_TW])('$id 剑命中与格挡各+1，缴械/失能失去格挡，射击和独立魔法不享受剑术', rules => {
+  it.each([SMALL_RULES, MASS_RULES])('$id 剑命中与格挡各+1，缴械/失能失去格挡，射击和独立魔法不享受剑术', rules => {
     const a = unit('a', 'ally'), d = unit('d', 'enemy'); prepareCombatModel(a, rules); prepareCombatModel(d, rules);
     const opts = options(a, d, rules), sword = previewAttack(opts);
     const neutral = { ...weapon('sword'), recipe: undefined, tags: [] };
@@ -97,7 +95,7 @@ describe('V4近战武器差异化', () => {
     const result = b.log.find(e => e.resolution?.attackerId === a.id)!.resolution!;
     expect(result.netAtk).toBe(preview.attackScore); expect(result.finalDamage).toBeGreaterThan(0);
     const screened = mass(); screened.a.formationPosition = 'ally:中军:front'; screened.d.formationPosition = 'enemy:中军:rear';
-    const guard = unit('guard', 'enemy', 'sword', true); guard.formationPosition = 'enemy:中军:front'; prepareCombatModel(guard, V4_TW); screened.b.combatants.push(guard);
+    const guard = unit('guard', 'enemy', 'sword', true); guard.formationPosition = 'enemy:中军:front'; prepareCombatModel(guard, MASS_RULES); screened.b.combatants.push(guard);
     expect(screened.b.orderPreview(order).reason).toContain('前线掩护');
     expect(screened.b.orderPreview({ unitId: 'a', type: 'ability', targetId: 'd', abilityId: screened.a.abilities[0]!.id }).reason).toContain('前线掩护');
   });
@@ -132,19 +130,11 @@ describe('V4近战武器差异化', () => {
     expect(b.log.some(e => e.resolution?.attackerId === a.id)).toBe(true);
   });
   it('随身备用剑不与正在使用的另一把近战武器叠加格挡，副手可用剑则提供格挡', () => {
-    const a = unit('a', 'ally'), d = unit('d', 'enemy', 'axe'); prepareCombatModel(a, V4_D20); prepareCombatModel(d, V4_D20);
+    const a = unit('a', 'ally'), d = unit('d', 'enemy', 'axe'); prepareCombatModel(a, SMALL_RULES); prepareCombatModel(d, SMALL_RULES);
     d.sidearm = weapon('sword'); expect(previewAttack(options(a, d)).defenseModifiers).not.toContain('剑术格挡');
     d.weapon = weapon('rifle'); expect(previewAttack(options(a, d)).defenseModifiers).toContain('剑术格挡');
     d.weapon = weapon('sword');
     const both = previewAttack(options(a, d)); delete d.sidearm;
     expect(previewAttack(options(a, d)).defenseScore).toBe(both.defenseScore);
-  });
-  it('既有V3战场保留近战触及和穿透；库存界面明确显示新格子/会战距离和性质', () => {
-    const old = small('spear', V3_D20); expect(old.b.getActionOptions('a').find(o => o.id === 'weapon')!.targets![0]!.enabled).toBe(false);
-    expect(mass('spear', V3_TW).b.orderPreview({ unitId: 'a', type: 'attack', targetId: 'd' }).reason).toContain('可及范围');
-    expect(previewAttack(options(old.a, old.d, V3_D20)).penetration).toBe(3);
-    expect(previewAttack(options(old.a, old.d, V3_D20)).attackModifiers).not.toContain('长柄贴身受限');
-    const spear = weapon('spear'); expect(formationWeaponRange(spear)).toBe(2);
-    expect(itemDescription({ id: 'spear', name: '长枪', qty: 1, lootType: 'weapon', mechanics: { kind: 'weapon', value: spear } })).toContain('格子射程2／会战2阵距');
   });
 });

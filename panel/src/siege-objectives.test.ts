@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { generateUnit, generatedField, SmallBattle, V2_D20 } from '../../engine/src/index.js';
+import { generateUnit, generatedField, SmallBattle } from '../../engine/src/index.js';
 import { prepareBattleObjective, upgradeDefaultObjective } from './battle-setup.js';
 import { renderTacticalBattle } from './tactical-view.js';
 import { battleEpilogue, makeNarrativeBatch, publicBattleEvents } from './battle-reports.js';
@@ -11,7 +11,7 @@ function battle(siege = true, attackingSide: 'ally' | 'enemy' = 'ally') {
   });
   const field = prepareBattleObjective(generatedField('objectives', 7, 9, siege ? ['siege'] : ['plains']), units, 'auto', undefined, attackingSide);
   field.tiles.fill('open');
-  const b = new SmallBattle({ combatants: units, battlefield: field, rules: V2_D20, seed: 'objectives' }); b.start();
+  const b = new SmallBattle({ combatants: units, battlefield: field,  seed: 'objectives' }); b.start();
   b.turnOrder = ['ally', 'enemy']; b.turnIndex = 0; units[0]!.pos = 45; units[1]!.pos = 56; return b;
 }
 const round = (b: SmallBattle) => { b.endTurn(); b.endTurn(); };

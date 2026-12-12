@@ -16,8 +16,8 @@ export function validateStoryRoundEndEffects(effects: StoryRoundEndEffect[]): vo
   if (!Array.isArray(effects) || !effects.length || effects.some(e => !e || (e.op === 'heal'
     ? !Number.isFinite(e.amount) || e.amount <= 0 || e.amount > Number.MAX_SAFE_INTEGER
       || e.power !== undefined && (!Number.isSafeInteger(e.power) || e.power < 1 || e.power > 10)
-    : e.op === 'morale' ? !Number.isSafeInteger(e.amount)
-    : e.op === 'resource' ? e.resource !== 'SP' || !Number.isSafeInteger(e.amount) || e.maximum !== 'training'
+    : e.op === 'morale' ? (!Number.isFinite(e.amount) || Math.abs(e.amount) > Number.MAX_SAFE_INTEGER)
+    : e.op === 'resource' ? e.resource !== 'SP' || (!Number.isFinite(e.amount) || Math.abs(e.amount) > Number.MAX_SAFE_INTEGER) || e.maximum !== 'training'
     : e.op === 'dispel' ? !['positive', 'negative'].includes(e.polarity) || !Number.isSafeInteger(e.count) || e.count < 1 || e.count > 99
     : true))) throw new Error('统一效果的轮末结算规格损坏');
 }

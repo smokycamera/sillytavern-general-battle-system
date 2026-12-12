@@ -4,7 +4,7 @@
 import { mkdirSync, writeFileSync, appendFileSync, readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
-import { generateUnit, SmallBattle, MassBattle, generatedField, V11_OVERFLOW_D20, V11_OVERFLOW_TW,
+import { generateUnit, SmallBattle, MassBattle, generatedField, SMALL_RULES, MASS_RULES,
   traitRegistry, memberHealth, memberHealthMax, validateMemberHealth, abilityCost, spCapacity,
   type Combatant, type GenerateInput } from '../engine/src/index.js';
 const arg=(key:string,fallback:string)=>process.argv.find(a=>a.startsWith('--'+key+'='))?.slice(key.length+3)??fallback;
@@ -52,8 +52,8 @@ for(const c of cases)for(const tags of tagsList)for(const mode of ['small','mass
  const aa=c.a.map((s,i)=>make('A',s,i)),bb=c.b.map((s,i)=>make('B',s,i)),roster=swap?[...bb,...aa]:[...aa,...bb];
  const field=mode==='small'?generatedField(`map:${c.id}:${tags.join('+')}:${seed+offset}`,7,13,tags,{roster,attackingSide:'ally'}):undefined;
  if(field&&swap){field.tiles.reverse();field.objective.cell=field.tiles.length-1-field.objective.cell;if(field.objective.kind==='control')field.objective.attackingSide=sideA;}
- const b=mode==='small'?new SmallBattle({combatants:roster,rules:V11_OVERFLOW_D20,battlefield:field,field:{tags},seed:`battle:${c.id}:${tags.join('+')}:${seed+offset}`,traitRegistry:registry})
- :new MassBattle({combatants:roster,rules:V11_OVERFLOW_TW,field:{tags},seed:`battle:${c.id}:${tags.join('+')}:${seed+offset}`,traitRegistry:registry,roundLimit:40});
+ const b=mode==='small'?new SmallBattle({combatants:roster,rules:SMALL_RULES,battlefield:field,field:{tags},seed:`battle:${c.id}:${tags.join('+')}:${seed+offset}`,traitRegistry:registry})
+ :new MassBattle({combatants:roster,rules:MASS_RULES,field:{tags},seed:`battle:${c.id}:${tags.join('+')}:${seed+offset}`,traitRegistry:registry,roundLimit:40});
  b.start();const initial=structuredClone(b.toSnapshot()),maxHP=Object.fromEntries(roster.map(u=>[u.id,memberHealthMax(u)]));
  const casting=aa.filter(u=>u.abilities.length),caps=casting.map(u=>spCapacity(u));
  const uncastableAtFull=casting.flatMap(u=>u.abilities.filter(a=>u.preparedAbilityIds?.includes(a.id)&&(abilityCost(u,a)?.amount??0)>spCapacity(u))).length;

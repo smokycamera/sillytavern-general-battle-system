@@ -65,7 +65,7 @@ export function validateTraitSource(source: TraitSource, registry = traitRegistr
   if (Object.keys(source.traitLevels ?? {}).some((id) => !source.traitIds.includes(id))) throw new Error('特质等级只能对应该来源授予的特质');
   if (source.traitIds.some((id) => ['large', 'titan'].includes(id))) throw new Error('身体特质由明确体型自动生效，不能用祝福凭空改变身体与生命');
   if (source.traitIds.some((id) => !registry.get(id)?.v2SourceReady)) throw new Error('该特质的外部来源处理过程尚未完成，不能只授予名字');
-  if (source.traitIds.some((id) => id !== 'elite' && registry.get(id)?.effects.some((e) => e.kind === 'stat' && e.stat === 'hpMax'))) throw new Error('体量/生命上限特质需要明确身体与上限事务，不能用临时来源暗改上限');
+  if (source.traitIds.some((id) => registry.get(id)?.effects.some((e) => e.kind === 'stat' && e.stat === 'hpMax'))) throw new Error('体量/生命上限特质需要明确身体与上限事务，不能用临时来源暗改上限');
 }
 export function grantTraitSource(unit: Combatant, input: TraitSourceInput, registry = traitRegistry()): void {
   if (unit.rulesVersion !== 'v2') throw new Error('请先更新单位规则，再添加特质来源');
@@ -208,8 +208,6 @@ export function traitPrerequisiteReason(unit: Combatant, id: string, context: Tr
   if (id === 'mounted-archer' && unit.mount !== true) return '需要明确坐骑，骑射不适用于装甲车辆';
   if (id === 'mounted-archer' && ![unit.weapon, unit.sidearm].some((w) => w?.tags?.includes('ranged') && (w.load ?? 99) <= 2 && !w.reload)) return '需要适于移动投射的实际轻便武器';
   if (id === 'skirmisher' && (!['human', 'large'].includes(unit.body ?? 'human') || (unit.armor?.tier ?? 0) > 2)) return '游击需要轻装或中装的人形/大型身体';
-  if (id === 'anti-mobile' && !traitsV13(unit) && (baseMechanism(weapon) !== 'spear' || context.ranged)) return '需要实际长柄近战武器';
-  if (id === 'armor-piercing-shot' && (!context.ranged || !weapon?.tags?.includes('ranged') || weapon.channel !== 'kinetic')) return '需要真实动能投射动作';
   if (['ap-weapon', 'ap-master'].includes(id) && (!weapon || weapon.channel !== 'kinetic')) return '需要可利用弱点的动能武器';
   if (id === 'shield-wall' && !shieldGuardUsable(unit)) return '需要实际盾牌';
   if (id === 'pike-wall' && !traitsV13(unit) && baseMechanism(weapon) !== 'spear') return '需要实际长柄反冲锋武器';
@@ -219,14 +217,14 @@ export function traitPenetrationBonus(unit: Combatant, weapon: Weapon | undefine
   if (unit.rulesVersion !== 'v2' || !weapon || weapon.channel !== 'kinetic') return 0;
   const ids = activeTraitIds(unit).filter((id) => !traitPrerequisiteReason(unit, id, { weapon, ranged }));
   const level = effectiveTraitLevel(unit, 'ap-weapon', ids);
-  const rank = traitLevelsV16(unit) ? Math.max(level ? traitParameter('penetrationBudget', level, unit.traitLevelModel) : 0, ids.includes('armor-piercing-shot') ? 1 : 0)
-    : ids.includes('ap-master') ? 2 : ids.includes('ap-weapon') || ids.includes('armor-piercing-shot') ? 1 : 0;
+  const rank = traitLevelsV16(unit) ? (level ? traitParameter('penetrationBudget', level, unit.traitLevelModel) : 0)
+    : ids.includes('ap-master') ? 2 : ids.includes('ap-weapon') ? 1 : 0;
   return Math.min(rank, Math.max(0, (progression(unit) ? base / 3 : Math.floor(base / 3))));
 }
 /** V13 改了效果的特质，在旧规则战斗里继续显示旧说明。 */
 export function traitDescription(trait: Trait, unit?: Pick<Combatant, 'rulesVersion'> & Partial<Pick<Combatant, 'traitModel'>>): string {
   if (unit?.rulesVersion !== 'v2') return trait.desc;
-  return (traitsV13(unit) ? trait.v2Desc : trait.v12Desc ?? trait.v2Desc) ?? trait.desc;
+  return trait.v2Desc ?? trait.desc;
 }
 
 type TraitStats = NonNullable<Combatant['bakedTraitStats']>;

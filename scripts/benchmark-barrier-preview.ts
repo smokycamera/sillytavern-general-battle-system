@@ -5,7 +5,7 @@
 import { performance } from 'node:perf_hooks';
 import { writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { SmallBattle, generateUnit, standardField, traitRegistry, V8_OVERFLOW_D20, grantBarrier,
+import { SmallBattle, generateUnit, standardField, traitRegistry, SMALL_RULES, grantBarrier,
   prepareCombatModel, previewAttack, standardConditionMap } from '../engine/src/index.js';
 const registry = traitRegistry(), trials = Number(process.env.BENCH_TRIALS ?? 5);
 if (!Number.isInteger(trials) || trials < 1 || trials > 20) throw Error('BENCH_TRIALS must be 1..20');
@@ -17,16 +17,16 @@ for (const [scale, members] of [['hero', 1], ['company', 20], ['company', 100]] 
       const u = generateUnit({ name: id, side: side === 'a' ? 'ally' : 'enemy', scale, rulesVersion: 'v2',
         damageModel: 'wounds-v2', level: 4, ...(scale === 'company' ? { hpMax: members } : {}),
         weaponClass: 'bow', weaponLevel: 4, armorTier: 1, traits: [] }, { registry, seed: id, noVariance: true }).unit;
-      u.id = id; prepareCombatModel(u, V8_OVERFLOW_D20); if (scale === 'hero') u.weapon!.attacks = 2; return u;
+      u.id = id; prepareCombatModel(u, SMALL_RULES); if (scale === 'hero') u.weapon!.attacks = 2; return u;
     });
     const [a, d] = units as [typeof units[number], typeof units[number]];
     if (barrier) grantBarrier(d, 120, 4, d.id, 4);
-    const opts = { attacker: a, defender: d, rules: V8_OVERFLOW_D20, conditionDefs: standardConditionMap(), traitRegistry: registry, ranged: true, distance: 4 };
+    const opts = { attacker: a, defender: d, rules: SMALL_RULES, conditionDefs: standardConditionMap(), traitRegistry: registry, ranged: true, distance: 4 };
     const start = performance.now(), predictions = [];
     for (let i = 0; i < 40; i++) { a.pos = i; predictions.push(previewAttack(opts)); }
     const previewMs = performance.now() - start;
     delete a.pos; delete d.pos; const field = standardField(); field.tiles.fill('open');
-    const b = new SmallBattle({ combatants: units, rules: V8_OVERFLOW_D20, traitRegistry: registry, battlefield: field, seed: 'barrier-benchmark' });
+    const b = new SmallBattle({ combatants: units, rules: SMALL_RULES, traitRegistry: registry, battlefield: field, seed: 'barrier-benchmark' });
     b.start(); b.turnOrder = [a.id, d.id]; b.turnIndex = 0; a.pos = 38; d.pos = 10;
     const activation = performance.now(); b.autoAction(a.id); const activationMs = performance.now() - activation;
     results.push({ scale, members, barrier, trial, previewMs, activationMs,

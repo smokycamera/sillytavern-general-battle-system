@@ -1,6 +1,6 @@
 import {describe,it,expect} from 'vitest';
 import {standardField,findGridPath,gridCostsToGoals,movementStepCost,unitLineOfSight,meleeHeightReason,validateField,
-  SmallBattle,V11_OVERFLOW_D20,prepareCombatModel,generateUnit,createStructure,structureDefense,heightDefense,heightDescription,
+  SmallBattle,SMALL_RULES,prepareCombatModel,generateUnit,createStructure,structureDefense,heightDefense,heightDescription,
   standingTerrain,gridWeapon,gridDistance,weaponTargetReason,collectMods,standardConditionMap,traitRegistry,type BattlefieldSpec} from '../src/index.js';
 import {rangedScreen} from '../src/guard-screen.js';
 import {engagementWidth} from '../src/exposure.js';
@@ -64,14 +64,14 @@ describe('real ground heights',()=>{
   it('previewed costs equal executed movement and cannot be lowered by remaining MP',()=>{
     const f=field(),a=sceneUnit('a','ally'),b=sceneUnit('b','enemy');a.pos=28;b.pos=34;f.groundHeight![29]=1;f.groundHeight![30]=2;
     f.deploymentZones=[{side:'ally',cells:[28]},{side:'enemy',cells:[34]}];
-    const battle=new SmallBattle({rules:V11_OVERFLOW_D20,battlefield:f,combatants:[a,b],seed:'height-cost'});battle.start();battle.turnOrder=['a','b'];battle.turnIndex=0;
+    const battle=new SmallBattle({battlefield:f,combatants:[a,b],seed:'height-cost'});battle.start();battle.turnOrder=['a','b'];battle.turnIndex=0;
     const before=battle.movementLeft('a'),preview=battle.pathPreview('a',29);expect(preview.path?.cost).toBe(2);
     battle.moveTo('a',29);expect(battle.movementLeft('a')).toBe(before-2);expect(battle.pathPreview('a',30).path).toBeUndefined();
     expect(SmallBattle.fromSnapshot(structuredClone(battle.toSnapshot())).toSnapshot()).toEqual(battle.toSnapshot());
   });
   it('height can clear a ground friendly screen without changing the old screen rule',()=>{
     const f=field(),a=sceneUnit('a','ally'),friend=sceneUnit('f','ally'),b=sceneUnit('b','enemy');
-    a.pos=28;friend.pos=29;b.pos=34;prepareCombatModel(a,V11_OVERFLOW_D20);a.weapon={...a.weapon!,tags:['ranged'],recipe:{...a.weapon!.recipe!,mechanism:'rifle'}};
+    a.pos=28;friend.pos=29;b.pos=34;prepareCombatModel(a,SMALL_RULES);a.weapon={...a.weapon!,tags:['ranged'],recipe:{...a.weapon!.recipe!,mechanism:'rifle'}};
     f.groundHeight![28]=3;
     expect(rangedScreen(a,b,a.weapon,[friend],{mode:'small',width:7,battlefield:f},new Map())).toBeUndefined();
     expect(rangedScreen(a,b,a.weapon,[friend],{mode:'small',width:7},new Map())?.id).toBe('f');
@@ -110,7 +110,7 @@ describe('real ground heights',()=>{
   it('previews show the scaled high-ground defense in real battles',()=>{
     const f=field(),a=sceneUnit('a','ally',true),b=sceneUnit('b','enemy');a.pos=28;b.pos=31;f.groundHeight![30]=1;f.groundHeight![31]=2;
     f.deploymentZones=[{side:'ally',cells:[28]},{side:'enemy',cells:[31]}];
-    const battle=new SmallBattle({rules:V11_OVERFLOW_D20,battlefield:f,combatants:[a,b],seed:'height-defense'});battle.start();battle.turnOrder=['a','b'];battle.turnIndex=0;
+    const battle=new SmallBattle({battlefield:f,combatants:[a,b],seed:'height-defense'});battle.start();battle.turnOrder=['a','b'];battle.turnIndex=0;
     const target=battle.getActionOptions('a').find(o=>o.id==='weapon')!.targets!.find(t=>t.targetId==='b')!;
     expect(target.enabled,target.reason).toBe(true);expect(target.preview?.defenseModifiers).toContain('居高 +2');
   });

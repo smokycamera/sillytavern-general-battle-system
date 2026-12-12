@@ -5,8 +5,8 @@ import {
   generateUnit,
   standardField,
   traitRegistry,
-  V4_OVERFLOW_D20,
-  V4_OVERFLOW_TW,
+  SMALL_RULES,
+  MASS_RULES,
   memberHealth,
   memberHealthMax,
 } from "../../engine/src/index.js";
@@ -57,7 +57,7 @@ function fixture(seed: string, night = false) {
       unit("e2", "enemy"),
     ],
     battlefield: field,
-    rules: V4_OVERFLOW_D20,
+    rules: SMALL_RULES,
     seed,
     traitRegistry: registry,
   });
@@ -166,7 +166,7 @@ describe("JEV battle behavior regressions", () => {
       }
     const b = new MassBattle({
       combatants,
-      rules: V4_OVERFLOW_TW,
+      rules: MASS_RULES,
       seed: "formation",
       traitRegistry: registry,
     });

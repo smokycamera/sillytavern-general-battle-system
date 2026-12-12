@@ -20,8 +20,8 @@ function fightRounds(rounds: number): MassBattle {
   const mb = new MassBattle({ combatants: [a, b], seed: 'digest', traitRegistry: reg });
   mb.start();
   for (let i = 0; i < rounds; i++) {
-    mb.autoOrders('ally');
-    mb.autoOrders('enemy');
+    mb.issue({ unitId: a.id, type: 'attack', targetId: b.id });
+    mb.issue({ unitId: b.id, type: 'attack', targetId: a.id });
     mb.resolveRound();
   }
   return mb;
@@ -29,11 +29,11 @@ function fightRounds(rounds: number): MassBattle {
 
 describe('回合纪要（roundDigest）', () => {
   it('按回合分组：命中/未中压缩成一行，不带骰面与伤害构成', () => {
-    const mb = fightRounds(2);
+    const mb = fightRounds(5);
     const d = roundDigest(mb, 'medieval', reg, { wholeBattle: true });
     expect(d).toContain('【战阵·回合纪要·共');
     expect(d).toContain('【第1回合】');
-    const atkLines = d.split('\n').filter((l) => /→.*(命中|未中)/.test(l));
+    const atkLines = d.split('\n').filter((l) => /→.*(命中|未中|暴击)/.test(l));
     expect(atkLines.length).toBeGreaterThan(0);
     for (const l of atkLines) {
       expect(l).not.toContain('d20['); // 骰面留给结算卡
@@ -65,21 +65,22 @@ describe('回合纪要（roundDigest）', () => {
   it('小规模纪要保留移动与技能动作', () => {
     const ally = gen({ name: '游侠', scale: 'hero', archetype: 'infantry', side: 'ally' });
     const enemy = gen({ name: '敌兵', scale: 'hero', archetype: 'infantry', side: 'enemy' });
-    ally.pos = 0;
+    ally.pos = 45;
     enemy.pos = 3;
     const ability = {
       id: 'digest-guard', name: '架盾', target: 'self' as const,
       effects: [{ op: 'condition' as const, conditionId: 'encouraged', dur: 1 }],
     };
-    ally.abilities.push(ability);
+    ally.abilities.push(ability); ally.preparedAbilityIds = [ability.id];
     ally.abilityState.push({ abilityId: ability.id, cdLeft: 0, used: 0 });
     const battle = new SmallBattle({ combatants: [ally, enemy], seed: 'small-digest', traitRegistry: reg });
     battle.start();
-    battle.move(ally.id, 'advance', { bypassTurn: true });
-    battle.useAbility(ally.id, ability.id, undefined, { bypassTurn: true });
+    battle.turnOrder = [ally.id, enemy.id]; battle.turnIndex = 0;
+    battle.moveTo(ally.id, 38);
+    expect(battle.useAbility(ally.id, ability.id, ally.id).ok).toBe(true);
 
     const digest = roundDigest(battle, 'medieval', reg, { wholeBattle: true });
-    expect(digest).toContain('逼近');
+    expect(digest).toContain('D6');
     expect(digest).toContain('架盾');
     expect(digest).not.toContain('第二人称');
   });
@@ -91,9 +92,9 @@ describe('回合纪要（roundDigest）', () => {
     const battle = new SmallBattle({ combatants: [ally, hero, enemy], seed: 'summary-trim', traitRegistry: reg });
     battle.start();
     const text = smallStateSummary(battle, 'medieval', reg);
-    expect(text).toContain(`游侠(距敌近距) 剩余总人数${ally.hp}/${ally.base.hpMax}`); expect(text).toContain('可救伤兵2');
-    expect(text).toContain(`队长(距敌近距) 血量${hero.hp}/${hero.base.hpMax}`);
-    expect(text).toContain(`敌兵(距敌近距) 剩余总人数${enemy.hp}/${enemy.base.hpMax}`);
+    expect(text).toContain(`游侠(A7·距已知敌4格) 剩余总人数${ally.hp}/${ally.base.hpMax}`); expect(text).toContain('可救伤兵2');
+    expect(text).toContain(`队长(A7·距已知敌4格) 血量${hero.hp}/${hero.base.hpMax}`);
+    expect(text).toContain(`敌兵(A3·距已知敌4格) 剩余总人数${enemy.hp}/${enemy.base.hpMax}`);
     for (const removed of ['SP', '现员', '总生命', 'HP ', '疲劳', '治疗不会补回其余缺员', ally.weapon!.name]) expect(text).not.toContain(removed);
   });
 });

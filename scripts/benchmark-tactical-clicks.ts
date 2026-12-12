@@ -1,7 +1,7 @@
 import { performance } from 'node:perf_hooks';
 import { createHash } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { generateUnit, SmallBattle, standardField, traitRegistry, V12_OVERFLOW_D20 } from '../engine/src/index.js';
+import { generateUnit, SmallBattle, standardField, traitRegistry, SMALL_RULES } from '../engine/src/index.js';
 import { renderTacticalBattle, selectTacticalElement, TacticalQueryCache, type TacticalView } from '../panel/src/tactical-view.js';
 import { unitRecordFromCombatant } from '../panel/src/unit-state.js';
 
@@ -20,7 +20,7 @@ for (const count of [8, 30]) for (const mount of [false, true]) {
   });
   const field = standardField(13, 19); field.tiles.fill('open');
   field.layerVersion = 1; field.structures = field.tiles.map(() => null);
-  const b = new SmallBattle({ combatants: units, rules: V12_OVERFLOW_D20, traitRegistry: registry, battlefield: field, seed });
+  const b = new SmallBattle({ combatants: units, rules: SMALL_RULES, traitRegistry: registry, battlefield: field, seed });
   b.start(); b.turnOrder = units.map(u => u.id); b.turnIndex = 0;
   units.forEach((u, i) => {
     const n = i % (count / 2);
