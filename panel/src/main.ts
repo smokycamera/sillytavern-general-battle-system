@@ -1,144 +1,105 @@
-import { UnitTemplateEditor } from './unit-template-editor.js';
-import { battleAwards, settleBattle } from './battle-settlement.js';
-import { prepareRosterUnit } from './roster-preparation.js';
-import { SkillExampleEditor } from './skill-example-editor.js';
-import { setUiLanguage, ui, uiLanguage } from './ui-language.js';
-import { BODY_LABELS, isVehicleBody } from '../../engine/src/vehicle-size.js';
-import { isVolleyMode, optionWeaponMode, type WeaponMode } from '../../engine/src/equipment-batches.js';
-import { unitModifierSummary } from './numeric-description.js';
-import { equipmentCapacity } from '../../engine/src/equipment-load.js';
-import { displayNumber } from '../../engine/src/display-number.js';
-import { armsStatusLabels, shieldDetail, isArmsV2, energyOverloadThreshold } from '../../engine/src/arms.js';
-import { diceAvg } from '../../engine/src/data/weapons.js';
-import { classMigrationCandidates } from './arms-v2.js';
-import { classMismatchHint } from '../../engine/src/data/weapons.js';
-import { McpPanelBridge } from './mcp-bridge.js';
-import { MCP_ENABLED } from './mcp-flag.js';
-import { McpGameApi, executeSmallGameAction, type GameAction } from './mcp-game.js';
-import { recoverUnitRecord } from './post-battle-recovery.js';
-import { buildEncounter, encounterPreview, rosterUpgradeReason } from './game-encounter.js';
-import { setMoraleLock } from '../../engine/src/morale.js';
-import { McpSandbox } from './mcp-sandbox.js';
-import { PlayerPreparation } from './player-preparation.js';
-import { narrativeMapSources } from './narrative-map-source.js';
-import { instanceVarianceLabel } from '../../engine/src/instance-variance.js';
-import { version } from '../../package.json';
-import { renderWorldbookSettings, captureWorldbookDraft, worldbookDraftPatch, type WorldbookDraft } from './worldbook-settings.js';
-import { randomId } from '../../host/src/browser-compat.js';
-import { equipmentLoadLabel } from '../../engine/src/body.js';
-import { LlmContextController, llmContextSummary, type LlmEncounterContext } from './llm-context.js';
-import { LlmCommandController, CommandCancelled } from './llm-command.js';
-import type { CommanderState } from './llm-command.js';
-import { applyDiplomacy, fightingSides, incomingDiplomacy, sideName, sendPlayerLetter, latestLetter } from '../../engine/src/diplomacy.js';
-import { LlmIntentPlanner, intentForces } from './llm-intents.js';
-import type { UnitIntent } from '../../engine/src/index.js';
-import { COMMAND_PROMPTS } from './llm-command-prompts.js';
-import { savedLlmContext } from './llm-save-context.js';
-import { stripThinking } from './protocol-syntax.js';
-import { controlPolicy } from '../../engine/src/battle-control.js';
-import { LlmNarrativeScanController } from './llm-narrative-scan.js';
-import { parseProtocol, recoverProtocol } from './protocol.js';
-import { commandsFaction, readLlmSettings, saveLlmSettings, llmConnectionKey, llmSettingsView, llmSettingsBackup, resetLlmSettings, parseCommandParameters, COMMAND_THINKING_OFF_PARAMS } from './llm-settings.js';
-import { setLlmWorldbookSource } from './llm-worldbooks.js';
-import { LlmWorldbookPicker } from './llm-worldbooks-view.js';
-import { renderLlmSettings } from './llm-settings-view.js';
-import { encounterRequest, normalizeContextSettings, type EncounterSetup } from './jev-context.js';
-import { enhancementLabel, trainingEdge, trainingDamage } from '../../engine/src/enhancements.js';
-import { renderReportWorkspace } from './report-view.js';
-import { captureBattleArchive, captureBattleStart, reportRestartReason, type BattleStart, type DeletedReport } from './report-history.js';
-import { strengthDescription, memberDurability } from '../../engine/src/combat-model.js';
-import {hasMemberHealth} from '../../engine/src/member-health.js';
-import {anchoredWeapon,anchoredWeaponLabel,anchoredProtection,armorEffectLabel} from '../../engine/src/power-anchors.js';
-import {memberHealthPanel,cannonAmmoControl} from './combat-model-view.js';
-import { skillDefinitionName } from '../../engine/src/skill-catalog.js';
-import { zoneEffectDescription } from '../../engine/src/zone-skills.js';
-import { moveEffectDescription } from '../../engine/src/skill-movement.js';
 import './battle-ui.css';
 import './map-ui.css';
 import './terrain-painted.css';
-import { updateRegion, BattleCamera, selectTextareaRange } from './view-dom.js';
-import { installMapGestures, fitMap, mapScale } from './map-gestures.js';
-import { executeMassPlan, executeAndSaveAsync as executeAndSave } from './battle-execution.js';
-import { TACTICAL_PREFERENCES, normalizeTactic } from '../../engine/src/tactical-preference.js';
-import { battleIdOf, knownBattleUnits, publicBattleEvents, withBattleReportQueries, archivedDigest, reportForDelivery, reportNarrationInstructions, makeNarrativeBatch, beginNarrativeDelivery, finishNarrativeDelivery, fullRoundReport, type BattleReport, type BattleDeliveries, type NarrativeBatch } from './battle-reports.js';
-import { battleLogText, lastBattleAction, traceLocations } from './battle-presentation.js';
-import { promptScopeControls } from './prompt-settings.js';
-import { narrativeProjectionDetails } from './narrative-controller.js';
-import { narrativeIds, normalizeHandle } from './narrative-ids.js';
+import { controlPolicy } from '../../engine/src/battle-control.js';
+import { applyDiplomacy, fightingSides, incomingDiplomacy, latestLetter, sendPlayerLetter, sideName } from '../../engine/src/diplomacy.js';
+import { displayNumber } from '../../engine/src/display-number.js';
+import { enhancementLabel } from '../../engine/src/enhancements.js';
 import { calibrateAutocannon, calibrateWeaponHands } from '../../engine/src/gen/equipment.js';
-import { gridWeaponRange } from '../../engine/src/small/weapon-range.js';
-import { formationWeaponRange } from '../../engine/src/melee.js';
-import { movementLabel } from '../../engine/src/tactics.js';
-const resourceLabel = (key: string) => key === 'SP' ? '精力' : key === 'reserve' ? '预备兵力' : key.startsWith('item:') ? '道具' : key;
-import { spCapacity, abilityCost, spRecovery, skillExertion, resourceRound } from '../../engine/src/resources.js';
-import { PROMPT_SECTIONS, promptSelected, selectPromptEntries, renderPromptSettings, type PromptSectionId } from './prompt-settings.js';
-import { needsNarrativeDeploymentRestore } from './narrative-state.js';
-import { AutoBattleLoop, battleProgress, yieldBattleFrame } from './auto-battle.js';
-import { BattleWorker } from './battle-worker.js';
-import { applyBattleStep, seededReinforcement } from './battle-step.js';
-import { SeededRng } from '../../engine/src/rng.js';
-import { newUnitDraft, unitDraftFromRecord, buildUnit, editUnitBuild, type UnitDraft } from './unit-builder.js';
-import { MAX_SPAWN_COUNT } from './narrative-limits.js';
-import { extendSmallRoundLimit, upgradeDefaultObjective, normalizeObjectiveMode, prepareBattleObjective, battleCapacityIssue, type BattleObjectiveMode } from './battle-setup.js';
-import { unitForm, captureUnitDraft, buildPreview } from './unit-form.js';
-import { playerTraitDescription, playerTraitLevelDescription } from './player-trait-description.js';
-import { BODY, effectiveProtection, looseFormation, ABILITY_BLUEPRINTS, gradedTraitEnabled, traitLevel, traitDisplayName, traitPenetrationBonus, postureActive, type Trait } from '../../engine/src/index.js';
-import { battleReason, battleUnitName } from './battle-display.js';
-import { abilityDescription, itemValueSummary } from './item-description.js';
-/**
- * 战阵 · 面板主程序
- * 编排：编制管理（造怪器）→ 小规模战斗 / 军团会战 → 结算卡与状态输出；
- * 结算卡/回合纪要/状态摘要以 user 楼层发给 AI；轻量扩展提示词同步连续编制、
- * 战利品与战前后态势。战场环境由 AI <field> 标签声明，英雄与连队统一经验成长，
- * 武器/护甲/技能统一「名字:种类L等级」解析。
- */
-
 import {
-  generateUnit, traitCatalog, traitRegistry, resolveTraitId,
-  SmallBattle, MassBattle, applyXp, xpProgress, approx, approxDelta,
-  armorDR, fieldModsFor, SMALL_RULES, independentSkillDamageScale, isAirborne, abilityUsabilityReason,
-  generatedLayeredField, randomSeed, woundedLabel, regenerationAmount, moraleLabel,
-  FORMATION_NODES, concealmentLabel,
-  type Combatant, type GenerateInput, type Order, type BattleLogEntry, type Side,
-  type Category, type Ability, CATEGORY_LABELS,
-  smallStateSummary, massStateSummary, settlementCard,
-  STANDARD_CONDITIONS, standardConditionMap, skillConditionDescription,
-  activeTraitIds, equipmentTraitIds, autoTraitLabel, traitPrerequisiteReason, traitSourceActive, traitStatAdjustments, worksLabel,
-  scaleLabel, postureLabel, fatigueAfter, fatigueLimit, fatiguePenalty, environmentTags,
-  WEAPON_LIBRARY, ARMOR_LIBRARY, WEAPON_CLASSES, calibrateWeaponRange,
+  ARMOR_LIBRARY, type Combatant, FORMATION_NODES, type GenerateInput, MassBattle, type Order, SMALL_RULES,
+  STANDARD_CONDITIONS, type Side, SmallBattle, type UnitIntent, WEAPON_LIBRARY, applyXp, approxDelta,
+  calibrateWeaponRange, fatigueAfter, generateUnit, generatedLayeredField, massStateSummary, randomSeed,
+  resolveTraitId, scaleLabel, settlementCard, smallStateSummary, woundedLabel, xpProgress,
 } from '../../engine/src/index.js';
-import { chatPreferences, type ChatPreferences } from './chat-preferences.js';
-import type { SaveReceipt, DeliveryReceipt } from './tavern.js';
-import { createPanelRuntime } from './panel-runtime.js';
-import { type Suggestion } from './tags.js';
-import { migrateSavedSuggestion } from './saved-suggestion.js';
-import type { NarrativeProposal, NarrativeSave } from './narrative-state.js';
-import { FALLEN_GEAR_FLOORS, type InventoryItem } from './inventory-state.js';
+import { abilityCost, resourceRound, skillExertion } from '../../engine/src/resources.js';
+import { SeededRng } from '../../engine/src/rng.js';
+import { skillDefinitionName } from '../../engine/src/skill-catalog.js';
+import { TACTICAL_PREFERENCES, normalizeTactic } from '../../engine/src/tactical-preference.js';
+import { randomId } from '../../host/src/browser-compat.js';
+import { version } from '../../package.json';
+import { type AllyControlDefaults, aiActsFor, aiControlledAllyIds, resetAllyAi, setUnitAi } from './ally-control.js';
+import { AutoBattleLoop, battleProgress, yieldBattleFrame } from './auto-battle.js';
+import { battleActions } from './battle-actions.js';
+import { battleReason, battleUnitName } from './battle-display.js';
+import { executeAndSaveAsync as executeAndSave, executeMassPlan } from './battle-execution.js';
 import { prepareBattleItems } from './battle-items.js';
-import { rideEditor, rideEditAction } from './ride-editor.js';
-import { platformUnits } from './platform-records.js';
-import { InventoryPanel } from './inventory-view.js';
-import { itemSpecificationLabel } from './item-spec.js';
-import { WORKSPACES, workspaceNavigation, workspacePage, showWorkspace, type WorkspaceTab } from './workspace-view.js';
-import { renderFormationBattle } from './formation-view.js';
-import { battleAbilities, battleSkillChangeReason, learnedSkills, removedSkillOrder, setBattlePreparedSkills } from './battle-skills.js';
-import { formationSelection, selectFormationUnit, setFormationChoice, orderDraft, FormationQueryCache, type FormationView, type OrderDrafts } from './formation-orders.js';
-import { renderTacticalBattle, selectTacticalElement, TacticalQueryCache, MAP_ZOOM_LABELS, type MapZoom, type TacticalView, type TacticalQuerySource, type TacticalAutomation } from './tactical-view.js';
-import { aiActsFor, aiControlledAllyIds, resetAllyAi, setUnitAi, type AllyControlDefaults } from './ally-control.js';
+import { renderLogEntries } from './battle-log-view.js';
+import { lastBattleAction, traceLocations } from './battle-presentation.js';
 import {
-  PANEL_SAVE_SCHEMA_VERSION,
-  materializeUnitRecord,
-  migratePanelUnits,
-  unitRecordFromCombatant,
-  updateUnitRecord,
-  deployUnitRecord,
-  editUnitRecord,
-  forgetUnitRecordSkills,
-  previewUnitConversion,
-  undoUnitConversion,
-  blueprintIdForCategory,
-  type UnitRecord,
+  type BattleReport, type NarrativeBatch, archivedDigest, battleIdOf, beginNarrativeDelivery,
+  finishNarrativeDelivery, fullRoundReport, knownBattleUnits, makeNarrativeBatch, publicBattleEvents,
+  reportForDelivery, reportNarrationInstructions, withBattleReportQueries,
+} from './battle-reports.js';
+import { settleBattle } from './battle-settlement.js';
+import { battleCapacityIssue, normalizeObjectiveMode, prepareBattleObjective } from './battle-setup.js';
+import { battleAbilities, battleSkillChangeReason, learnedSkills, removedSkillOrder, setBattlePreparedSkills } from './battle-skills.js';
+import { applyBattleStep, seededReinforcement } from './battle-step.js';
+import { BattleWorker } from './battle-worker.js';
+import { cannonAmmoControl } from './combat-model-view.js';
+import { FormationQueryCache, type FormationView, formationSelection, orderDraft, selectFormationUnit, setFormationChoice } from './formation-orders.js';
+import { renderFormationBattle } from './formation-view.js';
+import { buildEncounter, encounterPreview, rosterUpgradeReason } from './game-encounter.js';
+import { InventoryPanel } from './inventory-view.js';
+import { abilityDescription } from './item-description.js';
+import { type EncounterSetup, encounterRequest, normalizeContextSettings } from './jev-context.js';
+import { COMMAND_PROMPTS } from './llm-command-prompts.js';
+import { CommandCancelled, type CommanderState, LlmCommandController } from './llm-command.js';
+import { LlmContextController, type LlmEncounterContext, llmContextSummary } from './llm-context.js';
+import { LlmIntentPlanner, intentForces } from './llm-intents.js';
+import { LlmNarrativeScanController } from './llm-narrative-scan.js';
+import { savedLlmContext } from './llm-save-context.js';
+import { renderLlmSettings } from './llm-settings-view.js';
+import {
+  COMMAND_THINKING_OFF_PARAMS, commandsFaction, llmConnectionKey, llmSettingsBackup, llmSettingsView,
+  parseCommandParameters, readLlmSettings, resetLlmSettings, saveLlmSettings,
+} from './llm-settings.js';
+import { LlmWorldbookPicker } from './llm-worldbooks-view.js';
+import { setLlmWorldbookSource } from './llm-worldbooks.js';
+import { fitMap, installMapGestures, mapScale } from './map-gestures.js';
+import { McpPanelBridge } from './mcp-bridge.js';
+import { MCP_ENABLED } from './mcp-flag.js';
+import { type GameAction, McpGameApi, executeSmallGameAction } from './mcp-game.js';
+import { McpSandbox } from './mcp-sandbox.js';
+import { narrativeProjectionDetails } from './narrative-controller.js';
+import { narrativeIds } from './narrative-ids.js';
+import { MAX_SPAWN_COUNT } from './narrative-limits.js';
+import { narrativeMapSources } from './narrative-map-source.js';
+import type { NarrativeSave } from './narrative-state.js';
+import { createNarrativeView } from './narrative-view.js';
+import { esc, formationRank, formationZone, resourceLabel, xpText } from './panel-labels.js';
+import { createPanelRuntime } from './panel-runtime.js';
+import { panelSnapshot, restorePanelState } from './panel-save.js';
+import { FIELD_LABELS, createPanelState } from './panel-state.js';
+import { PlayerPreparation } from './player-preparation.js';
+import { recoverUnitRecord } from './post-battle-recovery.js';
+import { PROMPT_SECTIONS, type PromptSectionId, promptScopeControls, renderPromptSettings, selectPromptEntries } from './prompt-settings.js';
+import { stripThinking } from './protocol-syntax.js';
+import { parseProtocol, recoverProtocol } from './protocol.js';
+import { captureBattleArchive, captureBattleStart, reportRestartReason } from './report-history.js';
+import { renderReportWorkspace } from './report-view.js';
+import { rideEditAction } from './ride-editor.js';
+import { createRosterEditor } from './roster-editor.js';
+import { prepareRosterUnit } from './roster-preparation.js';
+import { renderRoster } from './roster-view.js';
+import { SkillExampleEditor } from './skill-example-editor.js';
+import {
+  MAP_ZOOM_LABELS, type MapZoom, type TacticalAutomation, TacticalQueryCache, type TacticalQuerySource,
+  type TacticalView, renderTacticalBattle, selectTacticalElement,
+} from './tactical-view.js';
+import type { Suggestion } from './tags.js';
+import type { DeliveryReceipt, SaveReceipt } from './tavern.js';
+import { setUiLanguage, ui, uiLanguage } from './ui-language.js';
+import { renderXp, unitDetailHtml } from './unit-card.js';
+import { captureUnitDraft } from './unit-form.js';
+import {
+  type UnitRecord, deployUnitRecord, editUnitRecord, forgetUnitRecordSkills, materializeUnitRecord,
+  previewUnitConversion, undoUnitConversion, unitRecordFromCombatant, updateUnitRecord,
 } from './unit-state.js';
+import { UnitTemplateEditor } from './unit-template-editor.js';
+import { BattleCamera, selectTextareaRange, updateRegion } from './view-dom.js';
+import { WORKSPACES, type WorkspaceTab, showWorkspace, workspaceNavigation, workspacePage } from './workspace-view.js';
+import { type WorldbookDraft, captureWorldbookDraft, renderWorldbookSettings, worldbookDraftPatch } from './worldbook-settings.js';
 
 // 防重复初始化：同一窗口内模块被执行两次时，事件监听会翻倍（点一次按钮录两次的元凶之一）
 const gw = window as unknown as Record<string, unknown>;
@@ -155,9 +116,13 @@ setLlmWorldbookSource(runtime.worldbooks);
 const llmWorldbookPicker = new LlmWorldbookPicker(runtime.worldbooks, () => render('view'));
 document.body.dataset.native = String(!!runtime.native);
 if (runtime.getTheme) document.body.dataset.theme = runtime.getTheme();
+const panel = { ...createPanelState(), inventoryContext: () => controller.inventoryContext() };
+const {
+  state, reg, currentBattle, effectiveMode, autoScaleMode, rosterHasBothSides, plannedFieldTags, battleFieldTags,
+  visibleUnitRecord, materializeStorageUnit, protagonistUnit, synchronizeMoraleLock, battlePersist, requireArchiveWritable,
+} = panel;
 const inventoryPanel = new InventoryPanel(controller, visibleUnitRecord, runtime.lootVault);
 if (!resident) window.addEventListener('pagehide', event => { if (!event.persisted) controller.dispose(); });
-const reg = traitRegistry();
 const templates = runtime.unitTemplates && new UnitTemplateEditor(runtime.unitTemplates, reg);
 const MAP_ZOOM_KEY = 'tavern-battle:map-zoom';
 const MAP_SCALE_KEY = 'tavern-battle:map-scale';
@@ -186,141 +151,12 @@ let mcpPrepared: McpPrepared | undefined;
 let mcpBridge: McpPanelBridge | undefined;
 let workspaceTab: WorkspaceTab = 'battle';
 let workspaceNamespace = adapter.namespace();
-let builderEditDraft: UnitDraft | undefined;
-let builderSeed = randomId();
-let builderPreview: { namespace?: string; context: string; factRevision: number; signature: string; unit: Combatant; record?: UnitRecord; previousRevision?: number } | undefined;
+const rosterEditor = createRosterEditor(panel, runtime, templates, persist, toast);
 let unitConversion: { namespace?: string; context: string; factRevision: number; before: UnitRecord; after: UnitRecord } | undefined;
 let reportRestartPreview: { id: string; revision: number; namespace?: string } | undefined;
 let loadoutSkills: { id: string; revision?: number; namespace?: string; selected: string[]; deleted: string[]; battleId?: string; factRevision?: number } | undefined;
 
-// ---------- 战场环境 ----------
-
-/** 环境标签 → 显示名（AI 用 <field env="…"/> 声明，面板解析落库，开战时固化进快照） */
-const FIELD_LABELS: Record<string, string> = { plains: '野战', urban: '巷战', siege: '攻城', night: '夜战', forest: '森林', mountain: '山地', sea: '海洋', cosmos: '太空' };
-function plannedFieldTags(): string[] { return environmentTags([...(state.field ? [state.field] : []), ...(state.lighting === 'night' ? ['night'] : [])]); }
-function fieldLabel(tags: string[]): string {
-  return tags.map((t) => FIELD_LABELS[t] ?? t).join('/');
-}
-/** 当前生效的环境标签：进行中的战斗优先，否则用 AI 声明的环境 */
-function battleFieldTags(): string[] {
-  if (state.small) return state.small.fieldTags;
-  if (state.mass) return state.mass.fieldTags;
-  return plannedFieldTags();
-}
-
-// ---------- 应用状态 ----------
-
-/** 兼容现有 UI 命名；持久化权威类型已移到 unit-state.ts。 */
-export type RosterUnit = UnitRecord;
-
-
-interface AppState extends ChatPreferences {
-  encounterContext?: LlmEncounterContext;
-  factRevision: number;
-  proposals: NarrativeProposal[];
-  storySync: boolean;
-  reports: BattleReport[];
-  reportDeliveries: BattleDeliveries;
-  selectedReportId?: string;
-  activeBattleStart?: BattleStart;
-  deletedReport?: DeletedReport;
-  deletedReportIds?: string[];
-  era: string;
-  mode: 'small' | 'mass';
-  mapLayout: 'standard' | 'indoor';
-  objectiveMode: BattleObjectiveMode;
-  siegeAttacker: 'ally' | 'enemy';
-  roster: Combatant[];
-  small: SmallBattle | null;
-  mass: MassBattle | null;
-  idSeq: number;
-  /** 持久主控绑定：只赋予满士气锁定，标记供展示。 */
-  protagonistId?: string;
-  /** 我方主指挥单位 id，独立于主控。 */
-  commanderId?: string;
-  /** AI 建议待审队列（持久化） */
-  pending: Suggestion[];
-  /** 最近一次扫描发现的非法标签（仅展示，不入库） */
-  lastInvalid: string[];
-  /** 已批准/已拒绝过的标签 raw（防重复扫描重复录入；持久化，上限 400 条） */
-  processedRaws: string[];
-  /** 最近一次成功扫描的时间戳（毫秒）：用于判定面板关闭期间是否有漏扫的生成完毕 */
-  lastScanAt: number;
-  /** 批准入账的物品清单 */
-  inventory: InventoryItem[];
-  /** 当前战斗经验是否已入账 */
-  xpSettled: boolean;
-  simpleBattle?: boolean;
-  nonLethal: boolean;
-  /** 战场环境标签（AI <field> 声明落库，开战时固化进战斗快照） */
-  field: string;
-  lighting: 'day' | 'night';
-  /** 造怪器表单状态（render 重建 DOM 时回填，防止用户输入丢失） */
-  form: UnitDraft;
-  /** 造怪器二阶面板是否展开（默认折叠，render 重建时保持） */
-  genOpen: boolean;
-  /** 单位详情卡展开集合（key = 单位 id），战斗内/编制共用 */
-  expandedUnits: Set<string>;
-  /** 日志明细展开集合（key = 日志索引），展开完整数值管线 */
-  expandedLog: Set<number>;
-  /** 编制管理：正在编辑的单位 id（null=仅浏览） */
-  editingUnit: string | null;
-  editingDraft?: UnitRecord;
-  saveReceipt?: SaveReceipt;
-  /** 自动批准：扫描完成后不经待审队列直接批准落库 */
-  autoApprove: boolean;
-  /** AI spawn 投放的「战场遭遇」单位 id（与手动编制区分展示/清理） */
-  encounterIds: Set<string>;
-  /** 最近一场战斗的存活单位 id；具体数据始终从 storage 读取。 */
-  lastBattleUnitIds: string[];
-  /** 编制储存器：历史存活单位的可编辑档案库（与 roster 上场编制 / combatants 战斗态三分离）。
-   *  存储「定义」而非运行时态：可改名称/等级/攻防速/HP/士气/侧别/原型/装备/技能/特质/备注。 */
-  storage: RosterUnit[];
-  /** 军团军令草稿：unit id → 未提交的指令（下拉 change 时记录，不触发渲染，避免已选被重置） */
-  orderDraft: OrderDrafts;
-  /** 静默注入是否已启用（宿主支持 setExtensionPrompt 时 true，用于状态提示） */
-  injectEnabled: boolean;
-  /** 已提交 XP 的稳定 battle id；比单个布尔值可靠，可阻止恢复/重复点击造成双倍入账。 */
-  committedOutcomeIds: string[];
-  /** 旧存档逐条迁移的可见告警与未改写原始备份。 */
-}
-
-const state: AppState = {
-  ...chatPreferences(),
-  factRevision: 0,
-  proposals: [],
-  storySync: false,
-  reports: [],
-  reportDeliveries: {},
-  era: 'medieval',
-  mode: 'small',
-  mapLayout: 'standard', objectiveMode: 'auto', siegeAttacker: 'ally',
-  roster: [],
-  small: null,
-  mass: null,
-  idSeq: 1,
-  pending: [],
-  lastInvalid: [],
-  processedRaws: [],
-  lastScanAt: 0,
-  inventory: [],
-  xpSettled: false,
-  nonLethal: false,
-  field: '',
-  lighting: 'day',
-  genOpen: false,
-  expandedUnits: new Set<string>(),
-  expandedLog: new Set<number>(),
-  editingUnit: null,
-  autoApprove: false,
-  encounterIds: new Set<string>(),
-  lastBattleUnitIds: [],
-  storage: [],
-  orderDraft: {},
-  injectEnabled: false,
-  committedOutcomeIds: [],
-  form: newUnitDraft(),
-};
+export type { RosterUnit } from './panel-state.js';
 
 const fullAuto = new AutoBattleLoop();
 const battleWorker = new BattleWorker();
@@ -416,39 +252,7 @@ async function persist(options: { battleUnchanged?: boolean } = {}): Promise<boo
   // A pending prefetch owns these live objects. Clean the save without orphaning its result.
   if (state.encounterContext && activeCommanders) state.encounterContext.llmCommanders = activeCommanders;
   const identity=adapter.identity(), namespace=adapter.namespace(), context=panelSaveContext();
-  // v2 起 storage 是持久权威源；新生成但尚未入 storage 的旧路径在保存前补齐一次。
-  for (const unit of state.roster) {
-    if (!state.storage.some((r) => r.id === unit.id)) {
-      state.storage.push(
-        unitRecordFromCombatant(unit, undefined, { transient: state.encounterIds.has(unit.id) }),
-      );
-    }
-  }
-  for (const key of ['protagonistId','commanderId'] as const) if (state[key] && !state.storage.some(r => r.id === state[key] && r.side === 'ally')) state[key] = undefined;
-  synchronizeMoraleLock();
-  const write = (await controller.persistPanel({
-      schemaVersion: PANEL_SAVE_SCHEMA_VERSION,
-      encounterContext: savedLlmContext(state.encounterContext, !!battle),
-      reports: state.reports, reportDeliveries: state.reportDeliveries,
-      selectedReportId: state.selectedReportId,
-      activeBattleStart: state.activeBattleStart, deletedReport: state.deletedReport, deletedReportIds: state.deletedReportIds,
-      rosterIds: state.roster.map((u) => u.id),
-      idSeq: state.idSeq,
-      protagonistId: state.protagonistId, commanderId: state.commanderId,
-      autoTurn: state.autoTurn, saveScope: state.saveScope, autoApprove: state.autoApprove,
-      pending: state.pending, inventory: state.inventory,
-      lastBattleUnitIds: state.lastBattleUnitIds,
-      mode: state.mode, field: state.field, lighting: state.lighting,
-      mapLayout: state.mapLayout, objectiveMode: state.objectiveMode, siegeAttacker: state.siegeAttacker,
-      xpSettled: state.xpSettled, manageOpen: state.manageOpen,
-      processedRaws: state.processedRaws,
-      lastScanAt: state.lastScanAt,
-      autoSettleXp: state.autoSettleXp, simpleBattle: state.simpleBattle, nonLethal: state.nonLethal,
-      encounterIds: [...state.encounterIds],
-      storage: state.storage, orderDraft: state.orderDraft,
-      committedOutcomeIds: state.committedOutcomeIds,
-      battle: battlePersist(),
-    }, state.factRevision, { memoryOnly }));
+  const write = await controller.persistPanel(panelSnapshot(panel), state.factRevision, { memoryOnly });
   if (identity!==adapter.identity() || namespace!==adapter.namespace() || context!==panelSaveContext()) {battleSaveFailed=true;restore();return false;}
   state.saveReceipt = write.receipt;
   if (write.receipt.status !== 'failed') {
@@ -478,13 +282,6 @@ async function persist(options: { battleUnchanged?: boolean } = {}): Promise<boo
       : '本次操作尚未保存，已恢复到上次确认的档案。' + (write.receipt.error ?? '') };
   }
   return state.saveReceipt.status !== 'failed';
-}
-
-/** 战斗快照：把进行中/已结束的战场（含日志）序列化存档，关窗后可完整恢复 */
-function battlePersist(): { kind: 'small' | 'mass'; snap: Record<string, unknown> } | null {
-  if (state.small) return { kind: 'small', snap: state.small.toSnapshot() };
-  if (state.mass) return { kind: 'mass', snap: state.mass.toSnapshot() };
-  return null;
 }
 
 /** Show the completed action before the host's durable write, keeping the pending state explicit. */
@@ -525,38 +322,6 @@ async function persistBattleResult(showResult = true): Promise<boolean> {
   } finally { battleSaving = false; }
 }
 
-interface SavedPanel extends Partial<ChatPreferences> {
-  encounterContext?: LlmEncounterContext;
-  activeBattleStart?: BattleStart;
-  deletedReport?: DeletedReport;
-  deletedReportIds?: string[];
-  factRevision?: number;
-  proposals?: NarrativeProposal[];
-  storySync?: boolean;
-  reports?: BattleReport[];
-  reportDeliveries?: BattleDeliveries;
-  selectedReportId?: string;
-  schemaVersion?: number;
-  rosterIds?: string[];
-  roster?: Combatant[]; idSeq?: number;
-  protagonistId?: string; commanderId?: string;
-  autoApprove?: boolean;
-  pending?: Suggestion[]; inventory?: InventoryItem[];
-  /** v1 兼容：旧版保存整份战斗单位；v2 只保存 id。 */
-  savedCombatants?: Combatant[];
-  lastBattleUnitIds?: string[];
-  mode?: 'small' | 'mass'; field?: string; lighting?: 'day' | 'night';
-  mapLayout?: 'standard' | 'indoor'; objectiveMode?: BattleObjectiveMode; siegeAttacker?: 'ally' | 'enemy';
-  xpSettled?: boolean;
-  processedRaws?: string[];
-  lastScanAt?: number;
-  simpleBattle?: boolean; nonLethal?: boolean;
-  encounterIds?: string[];
-  storage?: RosterUnit[]; orderDraft?: OrderDrafts;
-  committedOutcomeIds?: string[];
-  battle?: { kind: 'small' | 'mass'; snap: Record<string, unknown> } | null;
-}
-
 function restore(): void {
   clearBattleQueries();
   const resumeRequested = smallResumeRequested;
@@ -572,121 +337,11 @@ function restore(): void {
     workspaceNamespace = adapter.namespace(); workspaceTab = 'battle';
     formationView.selectedId = undefined; formationView.inspectedId = undefined; formationView.nodeId = undefined;
     tacticalView.selectedId = undefined; tacticalView.targetId = undefined; tacticalView.cell = undefined; tacticalView.inspectedCell = undefined; tacticalView.mode = 'weapon';
-    state.editingUnit = null; state.editingDraft = undefined; unitConversion = undefined;
-    loadoutSkills = undefined;
-    builderEditDraft = undefined; builderPreview = undefined; builderSeed = randomId(); state.form = newUnitDraft(); templates?.reset();
+    unitConversion = undefined; loadoutSkills = undefined;
+    rosterEditor.reset();
   }
-  const snapshot = controller.snapshot();
-  const saved = Object.keys(snapshot).length ? snapshot as SavedPanel : undefined;
-  Object.assign(state, chatPreferences(saved));
-  state.factRevision = saved?.factRevision ?? 0;
-  state.encounterContext = savedLlmContext(saved?.encounterContext, !!saved?.battle);
-  state.proposals = (saved?.proposals ?? []).map(p => ({ ...p, events: p.events.map(migrateSavedSuggestion) }));
-  state.storySync = saved?.autoApprove ?? saved?.storySync ?? false;
-  state.autoApprove = state.storySync;
-  state.simpleBattle = saved?.simpleBattle;
-  state.nonLethal = saved?.nonLethal === true;
-  state.mapLayout = saved?.mapLayout === 'indoor' ? 'indoor' : 'standard';
-  state.objectiveMode = normalizeObjectiveMode(saved?.objectiveMode);
-  state.siegeAttacker = saved?.siegeAttacker === 'enemy' ? 'enemy' : 'ally';
-  if (!saved) {
-    // 新聊天没有存档时必须清空上个聊天的事实与战斗，不能沿用旧内存。
-    state.roster = []; state.storage = []; state.small = null; state.mass = null;
-    state.pending = []; state.inventory = []; state.lastBattleUnitIds = []; state.committedOutcomeIds = [];
-    state.encounterIds = new Set(); state.processedRaws = []; state.lastScanAt = 0;
-    state.xpSettled = false; state.protagonistId = undefined; state.commanderId = undefined;
-    state.editingUnit = null; state.editingDraft = undefined; state.saveReceipt = undefined;
-    state.idSeq = 1; state.field = ''; state.lighting = 'day'; state.orderDraft = {};
-    state.reports = []; state.reportDeliveries = {}; state.selectedReportId = undefined;
-    state.activeBattleStart=undefined; state.deletedReport=undefined; state.deletedReportIds=[];
-    state.mode = autoScaleMode();
-    return;
-  }
-  const legacyRoster = Array.isArray(saved.roster) ? saved.roster : [];
-  state.reports = saved.reports ?? [];
-  state.reportDeliveries = saved.reportDeliveries ?? {};
-  state.selectedReportId = saved.selectedReportId;
-  state.activeBattleStart=saved.activeBattleStart; state.deletedReport=saved.deletedReport; state.deletedReportIds=saved.deletedReportIds??[];
-  state.idSeq = saved.idSeq ?? legacyRoster.length + 1;
-  state.protagonistId = saved.protagonistId;
-  state.commanderId = saved.commanderId;
-  state.autoApprove = saved.autoApprove ?? saved.storySync ?? false;
-  state.pending = Array.isArray(saved.pending) ? saved.pending.map(migrateSavedSuggestion) : [];
-  state.inventory = Array.isArray(saved.inventory)
-    ? saved.inventory.map((it, i) => ({
-        ...it,
-        id: typeof it.id === 'string' ? it.id : `loot-migrated-${i + 1}`,
-        name: it.name,
-        note: it.note,
-        qty: Number.isFinite(it.qty) ? Math.max(0, it.qty) : 1,
-        lootType: it.lootType ?? 'misc',
-        ...(it.assignedTo ? { assignedTo: it.assignedTo } : {}),
-      }))
-    : [];
-  state.lastBattleUnitIds = Array.isArray(saved.lastBattleUnitIds)
-    ? saved.lastBattleUnitIds.filter((id): id is string => typeof id === 'string')
-    : Array.isArray(saved.savedCombatants)
-      ? saved.savedCombatants.map((c) => c.id)
-      : [];
-  state.field = typeof saved.field === 'string' ? saved.field : '';
-  state.lighting = saved.lighting === 'night' || saved.field === 'night' ? 'night' : 'day';
-  state.xpSettled = !!saved.xpSettled;
-  state.processedRaws = Array.isArray(saved.processedRaws) ? saved.processedRaws.slice(-400) : [];
-  state.lastScanAt = Number.isFinite(saved.lastScanAt) ? (saved.lastScanAt as number) : 0;
-  state.encounterIds = new Set(Array.isArray(saved.encounterIds) ? saved.encounterIds : []);
-  state.committedOutcomeIds = Array.isArray(saved.committedOutcomeIds)
-    ? saved.committedOutcomeIds.filter((id): id is string => typeof id === 'string')
-    : [];
-  const migrated = migratePanelUnits({
-    schemaVersion: saved.schemaVersion,
-    rosterIds: saved.rosterIds,
-    roster: saved.roster,
-    storage: saved.storage,
-    encounterIds: state.encounterIds,
-    registry: reg,
-    era: state.era,
-  });
-  state.storage = migrated.records;
-  state.roster = migrated.roster;
-  state.orderDraft = saved.orderDraft && typeof saved.orderDraft === 'object' ? saved.orderDraft : {};
-  // 战斗快照恢复：关窗/切聊天回来，战场（含战报日志）原样续上
-  state.small = null;
-  state.mass = null;
-  try {
-    if (saved.battle?.kind === 'small' && saved.battle.snap) {
-      state.small = SmallBattle.fromSnapshot(saved.battle.snap, { traitRegistry: reg, summonUnit });
-      extendSmallRoundLimit(state.small); upgradeDefaultObjective(state.small);
-    } else if (saved.battle?.kind === 'mass' && saved.battle.snap) {
-      state.mass = MassBattle.fromSnapshot(saved.battle.snap, { traitRegistry: reg, summonUnit });
-    }
-  } catch {
-    /* 快照损坏则丢弃战斗态，保留编制 */
-  }
-  // 旧存档已结算标记也封口，不能因旧版缺少完整战果 id 而重写最新档案。
-  const restoredBattle = currentBattle();
-  openingSavedFor = restoredBattle ?? undefined;
-  if (!restoredBattle) for (const unit of state.roster) prepareRosterUnit(unit);
-  if (restoredBattle && state.xpSettled) {
-    const id = battleIdOf(restoredBattle);
-    if (!state.committedOutcomeIds.includes(id)) state.committedOutcomeIds.push(id);
-  }
-  // 无进行中战斗时规模由编制推导（出现连队→军团）；有战斗则跟随战斗刻度
-  state.mode = state.small ? 'small' : state.mass ? 'mass' : (saved.mode ?? autoScaleMode());
-  if (!state.small && !state.mass) state.mode = autoScaleMode();
-  synchronizeMoraleLock();
-}
-
-function synchronizeMoraleLock(): void {
-  if (state.protagonistId && !state.storage.some(r => r.id === state.protagonistId && r.side === 'ally')) state.protagonistId = undefined;
-  for (const unit of [...state.roster, ...(currentBattle()?.combatants ?? [])]) setMoraleLock(unit, unit.side === 'ally' && unit.id === state.protagonistId);
-}
-
-/** 离场、濒死和阵亡仍能查看已绑定的持久档案。 */
-function protagonistUnit(): Combatant | undefined {
-  const record = state.storage.find(r => r.id === state.protagonistId && r.side === 'ally');
-  const unit = state.roster.find(u => u.id === record?.id) ?? (record && materializeStorageUnit(record));
-  if (unit) setMoraleLock(unit, true);
-  return unit;
+  restorePanelState(panel, controller.snapshot(), summonUnit);
+  openingSavedFor = currentBattle() ?? undefined;
 }
 
 // ---------- 工具 ----------
@@ -703,32 +358,6 @@ function toast(msg: string): void {
   setTimeout(() => (t.style.display = 'none'), 2200);
 }
 
-function esc(s: unknown): string {
-  return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
-}
-
-/** 单位序号：id 形如 「名字-7」，同名单位靠 #7 区分 */
-function unitSeq(u: Combatant): string {
-  const m = u.id.match(/-(\d+)$/);
-  return m ? m[1]! : '';
-}
-
-/** 单位显示名：同名单位带 #序号，选择列表里再附等级/血量便于区分 */
-
-function formationZone(u: Combatant): '左翼' | '中军' | '右翼' | undefined {
-  const zone = u.tags.find((t) => t.startsWith('zone:'))?.slice(5);
-  return zone === '左翼' || zone === '中军' || zone === '右翼' ? zone : undefined;
-}
-
-function formationRank(u: Combatant): 'front' | 'rear' | 'reserve' | undefined {
-  const rank = u.tags.find((t) => t.startsWith('rank:'))?.slice(5);
-  return rank === 'front' || rank === 'rear' || rank === 'reserve' ? rank : undefined;
-}
-
-function defaultRank(u: Pick<Combatant, 'archetype'>): 'front' | 'rear' | 'reserve' {
-  return u.archetype === 'ranged' ? 'rear' : u.archetype === 'mobile' ? 'reserve' : 'front';
-}
-
 async function addUnit(input: GenerateInput, opts: { encounter?: boolean } = {}): Promise<void> {
   // 特质去重：AI 标签/面板勾选可能重复给同一特质
   const { unit } = generateUnit({ ...input, rulesVersion: 'v2', damageModel: 'wounds-v2', numericModel: 'graded-v1', loadModel: 'capacity-v2', era: undefined, traits: [...new Set(input.traits)] }, { registry: reg, skillModel: SMALL_RULES.skillModel });
@@ -741,13 +370,6 @@ async function addUnit(input: GenerateInput, opts: { encounter?: boolean } = {})
   // 只为下一战推荐模式，保持已有单位的身份与刻度。
   state.mode = autoScaleMode();
   (await persist());
-}
-
-/** 储存器档案实体化为本场编制，保留稳定 id、当前兵力、状态和玩家编辑过的基础属性。 */
-function materializeStorageUnit(r0: RosterUnit): Combatant {
-  const unit=materializeUnitRecord(r0, reg, { era: state.era });
-  prepareRosterUnit(unit);
-  return unit;
 }
 
 /** 召唤模板 → 战斗单位。供引擎 summon 效果落地用（面板提供，引擎不引造怪器）。
@@ -769,34 +391,6 @@ function summonUnit(templateId: string, side: Side, seed?: string): Combatant | 
   );
   unit.id = `${unit.name}-${state.idSeq++}`;
   return unit;
-}
-
-/** 新战根据实际规模与参战形式推荐；进行中的战斗由effectiveMode保持。 */
-function autoScaleMode(): 'small' | 'mass' {
-  return state.simpleBattle ? 'mass' : 'small';
-}
-
-function rosterHasBothSides(): boolean {
-  const openSides = effectiveMode() === 'small' && (state.objectiveMode === 'annihilation' || state.objectiveMode === 'control' || state.objectiveMode === 'auto' && !plannedFieldTags().includes('siege'));
-  return state.roster.some(u => u.side === 'ally' && u.hp > 0 && u.status === 'ready')
-    && state.roster.some(u => (u.side === 'enemy' || openSides && u.side === 'neutral') && u.hp > 0 && u.status === 'ready');
-}
-
-/** 展示用模式：进行中的战斗优先（编制变动不把正在打的战斗切走） */
-function effectiveMode(): 'small' | 'mass' {
-  return state.small ? 'small' : state.mass ? 'mass' : state.mode;
-}
-
-/** 当前战斗（结算/输出共用） */
-function currentBattle(): SmallBattle | MassBattle | null {
-  return state.small ?? state.mass;
-}
-
-function requireArchiveWritable(): void {
-  const b = currentBattle();
-  if (b && !state.committedOutcomeIds.includes(battleIdOf(b))) {
-    throw new Error('战斗中或战果未提交：先结算/收兵，再更新长期档案');
-  }
 }
 
 function prepareRosterForBattle(): void {
@@ -1052,11 +646,6 @@ function massAutoCommand(): boolean {
 // ---------- 渲染 ----------
 
 /** 渲染前捕获生成器表单当前值（render 会重建 DOM，必须回填防止选择被重置） */
-function captureForm(): void {
-  state.form = captureUnitDraft('gen', state.form);
-  if (builderEditDraft) builderEditDraft = captureUnitDraft('edit', builderEditDraft, { managed: state.editingDraft?.equipmentManaged });
-}
-
 type RenderScope = 'all' | 'battle' | 'view' | 'none';
 const dirtyWorkspaces = new Set<WorkspaceTab>(WORKSPACES.map(([id]) => id));
 const battleCamera = new BattleCamera();
@@ -1075,6 +664,9 @@ function viewIds() {
   const build = () => narrativeIds({ ...viewSave(), battle: battlePersist(), storage: state.storage, inventory: state.inventory });
   return rendering ? renderIds ??= build() : build();
 }
+const { renderNarrativeProposals, renderPending, storageRecordByRef } =
+  createNarrativeView(panel, viewIds, narrativeDrafts, controller.capabilities);
+
 function render(scope: RenderScope = 'all', tacticalQuery?: TacticalQuerySource): void {
   rendering = true;
   try { withBattleReportQueries(() => renderWorkspace(scope, tacticalQuery)); }
@@ -1123,16 +715,21 @@ function renderWorkspace(scope: RenderScope, tacticalQuery?: TacticalQuerySource
     if (workspaceTab === 'battle') {
       const battleContent = !b ? renderBattlePreparation()
         : b instanceof SmallBattle ? renderTacticalBattle(b, tacticalView, tacticalAutomation(b), tacticalQuery ?? tacticalQueries)
-        : renderFormationBattle(b, formationView, state.orderDraft, massAutoCommand(), u => unitDetailHtml(u, battleFieldTags()), massOrderPreviewText, formationQueries);
-      content = (b ? renderBattleToolbar(b) : '') + (b?.isOver() ? renderBattleExit(b) : '') + battleContent + renderXp();
-    } else if (workspaceTab === 'units') content = renderNarrativeProposals() + renderConfig() + renderRole() + renderManage() + renderUnitConversion() + (state.pending.length ? renderPending() : '');
+        : renderFormationBattle(b, formationView, state.orderDraft, massAutoCommand(), u => unitDetailHtml(panel, u, battleFieldTags()), massOrderPreviewText, formationQueries);
+      content = (b ? renderBattleToolbar(b) : '') + (b?.isOver() ? renderBattleExit(b) : '') + battleContent + renderXp(panel);
+    } else if (workspaceTab === 'units') {
+      content = renderNarrativeProposals() + renderRoster(panel, viewSave(), {
+        native: !!runtime.native, scanBusy: !!aiScanDialog?.busy, templates, skillExamples,
+        ...rosterEditor.view(), classMigrationDismissed,
+      }) + renderUnitConversion() + (state.pending.length ? renderPending() : '');
+    }
     else if (workspaceTab === 'inventory') content = inventoryPanel.render();
     else if (workspaceTab === 'reports') content = renderLog() || `<section class="workspace-empty"><h2>${ui("战报会保存在这里")}</h2><p>${ui("完成战斗并归档后，可以随时查看或发送叙述。")}</p></section>`;
     else content = renderWorkspaceSettings();
     updateRegion(app.querySelector<HTMLElement>(`[data-workspace="${workspaceTab}"]`)!, content);
     if (workspaceTab === 'units') templates?.bind(app, {
       read: () => captureUnitDraft('gen', state.form),
-      replace: draft => { state.form = draft; builderPreview = undefined; builderSeed = randomId(); },
+      replace: rosterEditor.replaceDraft,
       render: () => render('view'),
     });
     if (workspaceTab === 'settings') skillExamples?.bind(app, () => dirtyWorkspaces.add('units'));
@@ -1235,7 +832,6 @@ function replayBattleTrace(eventIndex?: number): void {
   if (eventIndex !== undefined) battleCamera.focus(atCell(trace.to) ?? targets.at(-1));
 }
 
-
 function renderBattlePreparation(): string {
   const llm = llmSettingsView();
   const preview = mcpPrepared && mcpPrepared.fingerprint === preparationFingerprint() ? mcpPrepared : undefined;
@@ -1312,475 +908,7 @@ function renderUnitConversion(): string {
     <div class="row"><button data-action="unit-conversion-export">${ui("下载此单位原档")}</button><button class="primary" data-action="unit-conversion-commit">${ui("确认上述更新规则")}</button><button data-action="unit-conversion-cancel">${ui("取消")}</button></div></section>`;
 }
 
-function renderConfig(): string {
-  const battle = currentBattle();
-  const units = battle ? knownBattleUnits(battle) : state.roster;
-  const rosterIndex = new Map(state.roster.map((u, i) => [u.id, i]));
-  const rideUnits = battle ? [] : platformUnits(state.storage.filter(r => r.snapshot && visibleUnitRecord(r)));
-  const present = new Set(units.map(u => u.id));
-  const groups = new Map<string, Combatant[]>();
-  for (const u of units) {
-    const carrier = u.ride?.platformId;
-    const key = carrier && present.has(carrier) ? carrier : u.id;
-    const group = groups.get(key) ?? [];
-    if (key === u.id) group.unshift(u); else group.push(u);
-    groups.set(key,group);
-  }
-  const cards = [...groups.values()].map(group => {
-    const carrier = group[0]!, riders = group.slice(1);
-    const summary = battle && riders.length ? '<div class="sub">' + ui('乘员：') + riders.map(u => esc(u.name) + ' ×' + (u.scale === 'hero' ? 1 : u.hp)).join('、') + '</div>' : '';
-    const html = unitHtml(carrier,rosterIndex.get(carrier.id) ?? -1,!!battle,battle ? summary : rideEditor(carrier.id,rideUnits));
-    return riders.length ? '<section class="team-transport-group" aria-label="'+esc(carrier.name)+'">'+html+'</section>' : html;
-  }).join('');
-  if (battle) return `<section class="team-workspace"><h2>${ui("参战队伍")}</h2><div class="units">${cards}</div></section>`;
-  return `<section class="team-workspace"><div class="section-heading"><div><h2>${ui("参战队伍")}</h2><p class="sub">${ui("沿用当前生命、人数与装备。")}</p></div><div class="row"><button data-action="ai-scan" ${aiScanDialog?.busy ? 'disabled' : ''}>${ui("AI扫描")}</button><button data-action="gen-toggle">${ui(state.genOpen ? '收起新建' : '添加单位')}</button></div></div>
-    <div class="gen-details">${state.genOpen ? `<div class="gen-body"><h3>${ui("新建单位")}</h3>${templates?.render() ?? ''}${unitForm('gen', state.form, reg, { examples: skillExamples?.examples })}<div class="row"><button class="primary" data-action="gen-add">${ui("预览单位")}</button></div>${builderPreview && !builderPreview.record ? buildPreview(builderPreview.unit) : ''}</div>` : ''}</div>
-    <div class="units">${cards || `<div class="workspace-empty"><p>${ui("尚未集结队伍。添加新单位，或从下方档案中选择。")}</p></div>`}</div>
-    ${units.length ? `<details class="team-tools"><summary>${ui("编制工具")}</summary><button data-action="gen-clear">${ui("清空参战名单")}</button></details>` : ''}</section>`;
-}
-
-function archName(a: string): string {
-  // 单位种类由 AI 输出，名称始终用中性词汇（不再随时代皮肤切换成 火枪兵/炮兵 等）
-  const names: Record<string, string> = { infantry: '步兵（抗线）', ranged: '远程（输出）', mobile: '机动（冲锋）' };
-  return ui(names[a] ?? a);
-}
-
-const sideNames = { ally: '我方', enemy: '敌方', neutral: '第三方' } as const;
-const unitStatusNames = { ready: '可战', dying: '濒死', dead: '阵亡', routing: '溃逃中', fled: '已撤离' } as const;
-
-function visibleUnitRecord(u: { id: string; side: Side }): boolean {
-  const b = currentBattle();
-  return !b || b.isOver() || u.side === 'ally' || b.visibleCombatants('ally').some((c) => c.id === u.id);
-}
-function unitHtml(u: Combatant, index: number, inBattle: boolean, ride = ''): string {
-  if (!visibleUnitRecord(u)) return '';
-  const battle = currentBattle(); const physical = inBattle && battle instanceof MassBattle ? battle.effectiveUnit(u) : u; const concealment = battle && concealmentLabel(battle.observationContext(), u);
-  const pressure = inBattle && battle ? moraleLabel({ ...battle.observationContext(), units: battle.visibleCombatants('ally') }, u, reg) : '';
-  const isActive = inBattle && state.small?.active?.id === u.id;
-  const cls = [`unit`, u.side, u.status === 'dead' ? 'dead' : '', u.status === 'routing' ? 'routing' : '', u.status === 'fled' ? 'fled' : '', isActive ? 'active' : ''].join(' ');
-  const statusWord = u.status === 'dead' ? ' †' : u.status === 'ready' ? '' : ' ' + (u.status === 'dying' ? '‼' : '') + ui(unitStatusNames[u.status]);
-  const morale = u.morale !== undefined ? ' ' + ui('士气{value}', { value: displayNumber(u.morale) }) : '';
-  const fat = fatiguePenalty(u) > 0 ? ' ' + ui('疲劳{value}', { value: Math.floor(u.fatigue) }) : '';
-  const engage = u.engagedWith.length ? ' ⚔' : '';
-  const pos = inBattle && u.pos !== undefined ? '｜' + ui('阵位{value}', { value: u.pos }) : '';
-  const marks = `${u.id === state.protagonistId ? '<span class="badge">★</span>' : ''}${u.side === 'ally' && u.id === state.commanderId ? '<span class="badge">⚑</span>' : ''}`;
-  const seq = unitSeq(u);
-  const encTag = !inBattle && state.encounterIds.has(u.id) ? `<span class="tag">${ui("遭遇")}</span>` : '';
-  const prog = u.rulesVersion === 'v2' || u.scale !== 'mook' ? xpProgress(u) : null;
-  let xpTxt = '';
-  if ((u.rulesVersion === 'v2' || u.scale !== 'mook') && u.xp !== undefined && !inBattle) {
-    xpTxt = prog ? `｜${ui("本级经验")} ${xpText(prog.current, 'down')}/${prog.next}` : `｜${ui("累计经验")} ${xpText(u.xp ?? 0, 'down')}${ui("（满级）")}`;
-  }
-  const rosterCtl = !inBattle
-    ? `<details class="unit-tools"><summary>${ui("单位操作")}</summary><div class="row">
-        ${u.side === 'ally' ? `<button data-action="roster-proto" data-id="${esc(u.id)}">${ui(u.id === state.protagonistId ? '主控·满士气锁定（点击取消）' : '设为主控（锁满士气）')}</button><button data-action="roster-commander" data-id="${esc(u.id)}">${ui(u.id === state.commanderId ? '当前指挥' : '设为指挥')}</button>` : ''}
-        <button data-action="roster-del" data-i="${index}">${ui("移出参战名单")}</button>
-      </div></details>`
-    : '';
-  const expanded = state.expandedUnits.has(u.id);
-  const level = ui(isVehicleBody(u.body) ? '平台等级{value}' : '训练{value}', { value: u.level });
-  const training = !inBattle && u.rulesVersion === 'v2'
-    ? ui(scaleLabel(u)) + ' · ' + level + esc(enhancementLabel(u.bonuses, ui)) + ' · '
-    : ui('等级{value}', { value: u.level }) + (u.archetype ? '·' + archName(u.archetype) : '') + '｜';
-  return `<div class="${cls}" data-unit="${esc(u.id)}">
-    <div class="nm">${marks}${esc(u.name)}${seq ? `<span class="seq">#${seq}</span>` : ''}${encTag}${statusWord}</div>
-    <div class="st">${training}${ui(u.scale === 'hero' ? '生命' : '人数')} <b class="hp-value">${displayNumber(u.hp)}/${displayNumber(u.base.hpMax)}</b>${!inBattle && u.rulesVersion === 'v2' ? '' : morale + fat + engage + pos + (isAirborne(physical) ? ' · ' + ui('空中') : '') + xpTxt}</div>
-    ${hasMemberHealth(u)?`<div class="sub">${esc(strengthDescription(u, ui))}</div>`:''}${woundedLabel(u) ? `<div class="sub">${esc(woundedLabel(u, false, ui))}</div>` : ''}
-    ${prog ? `<div class="xpbar" title="${ui('本级经验 {current}/{next} · 累计{total}', { current: xpText(prog.current, 'down'), next: prog.next, total: xpText(u.xp ?? 0, 'down') })}"><i style="width:${Math.min(100, Math.round((prog.current / prog.next) * 100))}%"></i></div>` : ''}
-    ${concealment ? `<div class="sub">${esc(concealment)}</div>` : ''}
-    ${pressure ? `<div class="sub morale-pressure">${esc(pressure)}</div>` : ''}
-    <div class="row" style="margin-top:2px"><button data-action="unit-detail" data-id="${esc(u.id)}">${ui(expanded ? '收起详情' : '详情')}</button></div>
-    ${expanded ? `<div class="unit-detail">${unitDetailHtml(u, battleFieldTags())}</div>` : ''}
-    ${ride}
-    ${rosterCtl}
-  </div>`;
-}
-
-/** 单位详情：属性 + 装备（含实际减伤）+ 技能 + 特质 + 环境修正 + 生成审计 */
-function unitDetailHtml(u: Combatant, fieldTags: string[]): string {
-  const rows: string[] = [];
-  const modern=u.combatModel==='cohort-v2',protection=(channel:'kinetic'|'thermal'|'arcane')=>modern?anchoredProtection(u,channel):effectiveProtection(u,channel);
-  if (u.tacticalPose) rows.push(`<div class="eq"><b>${esc(postureLabel(u, standardConditionMap())!)}</b> · 正面防御提高2，盾墙/拒马按实际装备与受击方式启用；侧后方可绕过</div>`);
-  const worksUnit = currentBattle()?.combatants.find((c) => c.id === u.id), works = worksUnit && worksLabel(worksUnit);
-  if (works) rows.push(`<div class="eq" data-role="works"><b>${ui("工事")}</b> ${esc(works)}</div>`);
-  rows.push(`<div class="stat-grid">`);
-  const atkPlus = (u.base.atk >= 0 ? '+' : '') + displayNumber(u.base.atk);
-  rows.push(`<span>${ui("攻")} <b>${atkPlus}</b></span>`);
-  rows.push(`<span>${ui("防")} <b>${displayNumber(u.base.def)}</b></span>`);
-  rows.push(`<span>${ui("速")} <b>${displayNumber(u.base.spd)}</b></span>`);
-  if (modern) rows.push(`<div class="sub">${ui('{label}：命中／规避 +{edge} · 输出 ×{damage}', {
-    label: ui(isVehicleBody(u.body) ? '平台加成' : '训练加成'), edge: trainingEdge(u.level),
-    damage: approx(trainingDamage(u.level, currentBattle()?.rules ?? SMALL_RULES), 2),
-  })}${u.bonuses ? ' · ' + ui('单位强化') + esc(enhancementLabel(u.bonuses, ui)) : ''}</div>`);
-  rows.push(`<span>${ui(u.scale === 'hero' ? '生命' : isVehicleBody(u.body) ? '载具数' : '人数')} <b>${displayNumber(u.hp)}/${displayNumber(u.base.hpMax)}</b></span>`);
-  if(u.combatModel&&u.scale!=='hero')rows.push(`<span>${ui(isVehicleBody(u.body) ? '单个载具最大生命' : '单个成员最大生命')} <b>${displayNumber(memberDurability(u))}</b></span>`);
-  if (u.base.moraleMax !== undefined) rows.push(`<span>${ui("士气")} <b>${displayNumber(u.base.moraleMax)}</b></span>`);
-  if (woundedLabel(u)) rows.push(`<span>${esc(woundedLabel(u, false, ui))}</span>`);
-  if (u.rulesVersion === 'v2' && activeTraitIds(u).includes('regen')) rows.push(`<span>${ui("本次结算可再生")} <b>${displayNumber(regenerationAmount(u, reg))}</b></span>`);
-  rows.push(`</div>`);
-  rows.push(memberHealthPanel(u));
-  if (u.combatModel && u.scale !== 'hero') rows.push(`<details><summary>${ui("编队规则")}</summary><p>${ui("人数与成员耐久分别结算。参战规模随现员增长，地形与阵位限制展开；减员后火力同步下降。")}</p></details>`);
-
-  // 装备（武器/护甲，hero 刻度）
-  for(const label of armsStatusLabels(u, false))rows.push('<div class="sub">'+esc(label)+'</div>');
-  if (u.weapon) {
-    const atkTimes = u.weapon.attacks && u.weapon.attacks > 1 ? ` ×${u.weapon.attacks}` : '';
-    const reload = u.weapon.reload ? ' ' + ui('装填{value}', { value: u.weapon.reload }) : '';
-    const projected = anchoredWeapon(u.weapon,u.cannonAmmo,u.damageModel)!, segment = (diceAvg(projected.baseDice)+(projected.apDice?diceAvg(projected.apDice):0))*(projected.damageScale??1);
-    // R15 重击：基础单段命中均值不低于同级能量盾的过载阈值。
-    const overload = isArmsV2(u.armsModel) && segment >= energyOverloadThreshold(u.weapon.recipe?.power ?? u.weapon.level ?? 5) ? ' · ' + ui('能让能量盾过载') : '';
-    const range = ui('格子射程{grid}／会战{formation}阵距', {grid:gridWeaponRange(u.weapon,true,u.armsModel), formation:formationWeaponRange(u.weapon)});
-    if(modern)rows.push(`<div class="eq"><b>${ui("武器")}</b> ${esc(u.weapon.name)} L${u.weapon.level??5}${esc(enhancementLabel(u.weapon.recipe?.bonuses, ui))}：${esc(anchoredWeaponLabel(projected,u.damageModel,u.artilleryModel,u.sprayerDamageMultiplier,u.sprayerGroupDamageMultiplier,ui))}${overload} · ${range}${reload}</div>`);
-    else rows.push(`<div class="eq"><b>${ui("武器")}</b> ${esc(u.weapon.name)}：${esc(u.weapon.baseDice)}${u.weapon.apDice ? ` +破甲${esc(u.weapon.apDice)}` : ''}｜射程${u.rulesVersion === 'v2' ? gridWeaponRange(u.weapon, false) + '格／会战' + (u.weapon.range ?? 0) + '阵距' : u.weapon.range ?? 0}${atkTimes}${reload}${u.rulesVersion === 'v2' ? ' · 穿透' + displayNumber(u.weapon.penetration ?? 0) + ' · ' + ({ kinetic: '动能', thermal: '热能', arcane: '奥术' })[u.weapon.channel ?? 'kinetic'] : u.weapon.tags?.length ? '｜' + esc(u.weapon.tags.join(',')) : ''}</div>`);
-  }
-  if (u.armor) {
-    if (u.armor.protection) {
-      const protectionStats = (['kinetic', 'thermal', 'arcane'] as const).map(channel =>
-        ui('{label}{value}', {label:ui(({ kinetic: '动能', thermal: '热能', arcane: '奥术' })[channel]), value:displayNumber(protection(channel))})).join(' / ');
-      const effect = modern ? armorEffectLabel(u, ui) : '';
-      rows.push(`<div class="eq"><b>${ui("通道防护")}</b> L${u.armor.level??5}${esc(enhancementLabel(u.armor.recipe?.bonuses, ui))} · ${protectionStats}${effect ? ' · ' + esc(effect) : ''} · ${ui('负重{value}', {value:displayNumber(u.armor.load ?? 0)})}</div>`);
-    } else {
-    const tierNames = ['无甲', '轻甲', '中甲', '重甲', '超重甲'];
-    // 实际减伤 = (基础档+特质档修正，封顶4档) 表值 × 护甲效率，最终封顶 90%
-    const rules = state.mass ? state.mass.rules : SMALL_RULES;
-    const dr = Math.round(armorDR(u, rules, reg) * 100);
-    let tierBonus = 0;
-    for (const id of u.traits) {
-      for (const e of reg.get(id)?.effects ?? []) if (e.kind === 'armorTier') tierBonus += e.value;
-    }
-    const overflow = (u.armor.tier ?? 0) + tierBonus > 4;
-    const gapHint = (u.armor.tier ?? 0) > 0
-      ? `<span class="dim">｜等级差压制：武器每低于护甲 1 级再 +4% 减伤（合计封顶 90%）</span>`
-      : '';
-    rows.push(`<div class="eq"><b>${ui("护甲")}</b> ${esc(u.armor.name)}：${tierNames[u.armor.tier] ?? u.armor.tier}档${u.armor.drScale && u.armor.drScale !== 1 ? `（效率×${displayNumber(u.armor.drScale)}）` : ''}｜实际减伤 <b>${dr}%</b>${gapHint}${overflow ? '<span class="dim">（特质护甲加成超出4档上限，溢出无效）</span>' : ''}</div>`);
-    }
-  }
-  if (u.shield && u.rulesVersion === 'v2') rows.push(`<div class="eq"><b>${ui("盾")}</b> ${esc(u.shield.name ?? ui('盾牌'))}${esc(enhancementLabel(u.shield.recipe?.bonuses, ui))}：${esc(shieldDetail(u, ui))}</div>`);
-  if (u.gear?.length) {
-    rows.push(`<div class="eq"><b>${ui("佩戴")}</b> ${u.gear.map((g) => esc(g.name) + '（' + esc(itemValueSummary(g, g.name)) + '）').join('、')}</div>`);
-  }
-
-  // 技能
-  if (u.abilities.length) {
-    rows.push(`<b class="detail-label">${ui("技能")}</b>`);
-    rows.push(`<div class="detail-list">${u.abilities.map((a) => `<div><b>${esc(a.name)}</b> L${a.power??5}${esc(enhancementLabel(a.bonuses))}${a.desc && (u.rulesVersion !== 'v2' || a.effectVersion) ? ` <span class="dim">${esc(abilityDescription(a))}</span>` : ''}<div class="sub">${abilityEffectLabel(a, u).map(esc).join('；')}</div>${u.rulesVersion === 'v2' ? '<span class="dim"> · ' + ui('已学') + ' · ' + esc(battleReason(abilityUsabilityReason(u, a) ?? '已准备可用')) + (a.cost ? ' · ' + esc(ui(resourceLabel(a.cost.resource))) + ' ' + displayNumber(abilityCost(u, a)!.amount) : '') + '</span>' : ''}</div>`).join('')}</div>`);
-  }
-  if (u.barrier) {
-    const layers = u.barrier.stacking === 'layers-v1' ? u.barrier.grants : undefined;
-    const details = layers?.filter(g => !g.legacy).map(g => {
-      const source = g.effectSourceId ? u.traitSources?.find(s => s.id === g.effectSourceId) : undefined;
-      const duration = g.battleLong ? '本场' : source ? source.duration.kind === 'permanent' ? '永久' : source.remaining + (source.duration.kind === 'battles' ? '场' : '轮') : g.duration + '轮';
-      return (g.defenses?.[0] ? 'L' + g.defenses[0].power + ' ' : '') + displayNumber(g.remaining) + '点 / ' + duration;
-    });
-    if (layers?.some(g => g.legacy)) details!.push('旧保护组 ' + displayNumber(Math.max(...layers.filter(g => g.legacy).map(g => g.remaining))) + '点，沿用各来源原期限');
-    rows.push('<p class="sub">屏障 '+displayNumber(u.barrier.remaining)+' 点 · '+(details ? esc(details.join('；')) : '剩余 '+u.barrier.duration+' 轮')+'</p>');
-  }
-  if (u.weapon?.recipe?.stabilized) rows.push('<div class="sub">车载行进稳定 · 移动射击免罚 · 仍须装填且可能遭近战借机</div>');
-  if (u.rulesVersion === 'v2') rows.push(`<div class="sub">${esc(equipmentLoadLabel(u, ui))}</div>`);
-  if (u.numericModel && u.bonuses) rows.push('<div class="sub">本体修正：'+esc(unitModifierSummary(u))+'</div>');
-  if (u.rulesVersion === 'v2' && u.body && u.body !== 'human') rows.push(`<div class="sub">${ui(BODY_LABELS[u.body])}${u.armor?.protection ? '' : ' · 有效防护 ' + displayNumber(protection('kinetic')) + '/' + displayNumber(protection('thermal')) + '/' + displayNumber(protection('arcane')) + '（动能/热能/奥术）'} · 负重容量${equipmentCapacity(u)}</div>`);
-  if (looseFormation(u)) rows.push('<div class="sub">疏散队形 · 未接敌时范围暴露减半 · 近战展开减半、防御降低1；固守后收拢</div>');
-  if (u.rulesVersion === 'v2') rows.push('<div class="sub">' + ui('移动 {movement} · 基础速度{tier}档 · 精力 {current}/{capacity}', {
-    movement: movementLabel(u, plannedFieldTags(), ui), tier: u.speedTier ?? BODY[u.body ?? 'human'].movement,
-    current: approx(u.resources.SP ?? 0, 1, 'down'), capacity: displayNumber(spCapacity(u)),
-  }) + (u.resourceModel ? ui(' · 自然恢复 {recovery}/轮 · 空过休整恢复×3 · 疲劳 {fatigue}/{limit}', {
-    recovery: approx(spRecovery({ ...u, status: 'ready', resources: { ...u.resources, SP: 0 } })),
-    fatigue: approx(u.fatigue, 1, 'down'), limit: displayNumber(fatigueLimit(u)),
-  }) : '') + '</div>');
-  if(u.combatModel&&u.scale==='hero'&&u.moraleState?.damagePenalty)rows.push('<p class="sub">累计受创压力 '+displayNumber(u.moraleState.damagePenalty)+'，影响本场士气；不溃能力免疫惊退。</p>');
-  if (u.mount) rows.push('<div class="sub">' + ui('骑乘 · 占格更大 · 机动提高') + '</div>');
-  for (const gear of [u.weapon, u.sidearm, u.shield]) if (gear?.recipe && gear.name) { const hint = classMismatchHint(gear.name, gear.recipe.mechanism, ui); if (hint) rows.push('<div class="sub">' + esc(hint) + '</div>'); if (gear.recipe.variance) rows.push('<div class="sub">' + esc(gear.name + ' · ' + instanceVarianceLabel(gear.recipe.variance, ui)) + '</div>'); }
-  if (u.weapon?.recipe) {
-    const recipe = u.weapon.recipe;
-    const facts = [
-      ui('{label}{level}', { label: ui(isVehicleBody(u.body) ? '平台等级' : '训练'), level: u.level }),
-      ui('装备等级{level}', { level: recipe.power }) + enhancementLabel(recipe.bonuses, ui),
-      ui('体型{body}', { body: ui(BODY_LABELS[u.body ?? 'human']) }),
-      ui('品质{value}', { value: recipe.quality ?? '—' }),
-      ui(WEAPON_CLASSES[recipe.mechanism]?.name ?? recipe.mechanism),
-      ui('穿透{value}', { value: displayNumber((modern ? anchoredWeapon(u.weapon, u.cannonAmmo, u.damageModel)?.penetration : u.weapon.penetration) ?? 0) }),
-      ui('物品编号 {id}', { id: u.weapon.id }),
-    ];
-    rows.push(`<details><summary>${ui("装备属性")}</summary><div class="sub">${esc(facts.join(' · '))}</div></details>`);
-  }
-  if (u.generationWarnings?.length) rows.push(`<details><summary>${ui("生成说明")}</summary><div class="sub">${u.generationWarnings.map(esc).join('；')}</div></details>`);
-
-  // 特质
-  const equipmentTraits = equipmentTraitIds(u);
-  if (equipmentTraits.length) rows.push(`<div class="eq" data-role="equipment-traits"><b>${ui("装备自动特质")}</b> ${equipmentTraits.map(id => esc(autoTraitLabel(id, u))).join('、')} · 来自${esc(equipmentTraits.includes('loose-formation') && !equipmentTraits.some(id => id !== 'loose-formation') ? u.weapon?.name ?? '主武器' : u.armor?.name ?? '护甲')}</div>`);
-  const traitAdjustments = Object.entries(traitStatAdjustments(u, reg));
-  if (traitAdjustments.length) rows.push(`<div class="eq"><b>${ui("当前特质修正")}</b> ${traitAdjustments.map(([key, value]) => `${({ atk: '攻击', def: '防御', spd: '先攻速度', morale: '士气' } as Record<string, string>)[key]}${value > 0 ? '+' : ''}${displayNumber(value)}`).join(' · ')}</div>`);
-  if (activeTraitIds(u).length) {
-    // 前提不满足的特质照常列出，但标明未生效及原因（如个体写了骑射却没有坐骑）。
-    const currentWeapon = anchoredWeapon(u.weapon, u.cannonAmmo, u.damageModel) ?? u.weapon;
-    const penetrationBonus = () => traitPenetrationBonus(u, currentWeapon, !!currentWeapon?.tags?.includes('ranged'), currentWeapon?.penetration ?? 0);
-    const inactive = (id: string) => u.rulesVersion === 'v2' ? traitPrerequisiteReason(u, id)
-      ?? (id === 'shield-wall' && !postureActive(u, standardConditionMap()) ? '尚未有效固守或当前不能行动；仅正面远程命中触发'
-        : id === 'ap-weapon' && penetrationBonus() === 0 ? '当前武器无法增加穿透' : undefined) : undefined;
-    const active = activeTraitIds(u), shown = (id: string) => traitDisplayName(u, id, ui(reg.get(id)?.name ?? id), active);
-    const names = active.map((id) => shown(id) + (inactive(id) ? ui('（未生效）') : '')).join('、');
-    rows.push(`<div class="eq"><b>${ui("特质")}</b> ${esc(names)}</div>`);
-    // 已完成分级的特质按各自规则门控显示累计效果。
-    const effect = (id: string, trait: Trait) => gradedTraitEnabled(u, id) ? playerTraitLevelDescription(id, traitLevel(u, id, active), u.traitLevelModel, u.commandRangeModel, u.recoveryModel, u.flightModel) + (id === 'ap-weapon' ? ui('；当前主武器实际穿透+{value}', { value: displayNumber(penetrationBonus()) }) : '') : ui(playerTraitDescription(trait));
-    rows.push(`<details><summary>${ui("特质效果")}</summary>${active.map((id) => { const trait = reg.get(id), reason = inactive(id); return `<div>${esc(shown(id))}：${reason ? `<b>${ui("未生效：")}${esc(battleReason(reason))}</b>${ui('。')}` : ''}${esc(trait ? effect(id, trait) : '未知定义')}</div>`; }).join('')}</details>`);
-  }
-  const currentSources = u.traitSources?.filter(source => traitSourceActive(u, source)) ?? [];
-  if (currentSources.length) {
-    rows.push(`<div class="trait-sources" data-role="trait-sources">${currentSources.map((source) => {
-      const duration = source.duration.kind === 'permanent' ? '永久' : `剩余${displayNumber(source.remaining)}${source.duration.kind === 'rounds' ? '个战斗整轮' : '场战斗'}`;
-      const effects = (source.conditionIds ?? []).map((id) => {
-        const def = standardConditionMap().get(id), condition = u.conditions.find(c => c.effectSourceId === source.id && c.id === id);
-        if (source.conditions !== undefined && !condition) return '';
-        const description = condition ? skillConditionDescription({ op: 'condition', conditionId: id, dur: condition.dur, magnitude: condition.magnitude, potency: condition.potency, defensePower: condition.defensePower }, u) : def?.desc ?? '';
-        return `<div><b>${esc(def?.name ?? id)}</b>：${esc(description)}</div>`;
-      }).join('');
-      return `<div><b>${esc(source.name)}</b> · ${duration}<div>${source.traitIds.map((id) => esc(reg.get(id)?.name ?? id) + (source.traitLevels?.[id] === undefined ? '' : 'L' + source.traitLevels[id])).join('、')}</div>${effects}${source.kind !== 'equipment' && !currentBattle() ? `<button data-action="trait-source-revoke" data-unit="${esc(u.id)}" data-source="${esc(source.id)}" data-revision="${state.factRevision}" data-context="${esc(controller.inventoryContext())}">${ui("解除此效果")}</button>` : ''}</div>`;
-    }).join('')}</div>`);
-  }
-
-  // 环境修正（fieldMod 特质 × 当前战场环境）
-  if (fieldTags.length) {
-    const mods = fieldModsFor(u, fieldTags, reg);
-    if (mods.length) {
-      const parts = mods.map((m) => `${m.kind === 'atk' ? '攻' : m.kind === 'def' ? '防' : '士气'}${m.value > 0 ? '+' : ''}${displayNumber(m.value)}`);
-      rows.push(`<div class="eq"><b>${ui("环境")}</b> ${esc(fieldLabel(fieldTags))}：${parts.join('，')}</div>`);
-    }
-  }
-
-  // 状态（战斗内）
-  if (u.conditions.length) {
-    rows.push(`<div class="eq"><b>${ui("状态")}</b> ${u.conditions.filter((c) => c.dur > 0).map((c) => esc(standardConditionMap().get(c.id)?.name ?? c.id) + ' ' + c.dur + '次').join('、')}</div>`);
-  }
-
-  // 生成审计
-  if (u.genAudit) {
-    rows.push(`<details><summary>${ui("生成计算依据")}</summary><div class="eq dim"><b>${ui("随机记录号")}</b> <code>${esc(u.genAudit.seed)}</code>${u.genAudit.variance ? '<br>' + esc(instanceVarianceLabel(u.genAudit.variance, ui)) : ''}${u.genAudit.deltas && Object.keys(u.genAudit.deltas).length ? `｜浮动：${esc(JSON.stringify(u.genAudit.deltas))}` : ''}</div></details>`);
-  }
-  return rows.join('');
-}
-
-/** 编制管理子界面：编制单位与战场遭遇（AI spawn 投放）分栏管理，可展开查看/编辑详细属性与装备。
- *  仅在非战斗时可用（战斗态单位是快照，不应就地改）。 */
 let classMigrationDismissed = false;
-function renderClassMigration(): string {
-  const candidates = classMigrationDismissed ? [] : classMigrationCandidates(viewSave());
-  return candidates.length ? `<section><h3>${ui("武器类别更新（2.2）")}</h3>` + candidates.map(c => '<label class="check-field" style="display:flex;gap:.5em;margin:.5em 0"><input type="checkbox" data-role="class-migration-item" value="' + esc(c.item.id) + '" checked>' + esc(c.owner + '·' + c.item.name + '：' + c.from + ' → ' + c.to) + '</label>').join('') + `<div class="row"><button data-action="class-migration-apply">${ui("应用所选")}</button><button data-action="class-migration-none">${ui("全部不改")}</button><button data-action="class-migration-later">${ui("以后再说")}</button></div></section>` : '';
-}
-function renderManage(): string {
-  const saved = viewSave(), promptSettings = saved.promptSettings;
-  const { publicId } = narrativeIds({ ...saved, storage: state.storage, inventory: state.inventory });
-  const tierNames = ['无甲', '轻甲', '中甲', '重甲', '超重甲'];
-  const catKeys = Object.keys(CATEGORY_LABELS) as Category[];
-  const storedRecords = state.storage.filter((r) => !r.transient && visibleUnitRecord(r));
-
-  // ---------- 储存器条目编辑器（RosterUnit 全字段可改） ----------
-  const storageRow = (r: RosterUnit): string => {
-    const editing = state.editingUnit === r.id;
-    if (editing && state.editingDraft) r = state.editingDraft;
-    const isEditingSome = !!state.editingUnit;
-    const deployed = state.roster.some((u) => u.id === r.id);
-    const summary = [
-      ui('{scale}等级{level}', { scale: ui(scaleLabel({ scale: r.scale, rulesVersion: r.snapshot?.rulesVersion })), level: r.level }),
-      r.scale !== 'mook' || r.snapshot?.rulesVersion === 'v2' ? ui('经验{value}', { value: displayNumber(r.xp ?? 0) }) : '',
-      archName(r.archetype ?? 'infantry'),
-      ui('攻{attack}防{defense}速{speed}', { attack: displayNumber(r.base.atk), defense: displayNumber(r.base.def), speed: displayNumber(r.base.spd) }),
-      ui('{label}{current}/{max}', { label: ui(r.scale === 'hero' ? '生命' : '人数'), current: displayNumber(r.hp), max: displayNumber(r.base.hpMax) }),
-      r.morale !== undefined ? ui('士气{current}/{max}', { current: displayNumber(r.morale), max: displayNumber(r.base.moraleMax) }) : '',
-      r.status && r.status !== 'ready' ? ui(unitStatusNames[r.status]) : '',
-      r.zone ? ui(r.zone) + '/' + ui(r.rank === 'rear' ? '后排' : r.rank === 'reserve' ? '预备队' : '前排') : '',
-    ].filter(Boolean).join('·');
-    const line = `<div class="manage-row">
-        <span class="tag ${r.side}">${ui(sideNames[r.side])}</span>
-        <b>${esc(r.name)}</b><span class="sub">${esc(publicId(r.id))}</span><label><input type="checkbox" data-role="prompt-unit" data-id="${esc(r.id)}" ${promptSelected(promptSettings, 'unit', r.id) ? 'checked' : ''}>${ui("发送给AI")}</label>
-        <span class="dim">${esc(summary)}</span>
-        <button data-action="storage-edit" data-id="${esc(r.id)}" ${isEditingSome && !editing ? 'disabled' : ''}>${ui(editing ? '编辑中' : '编辑')}</button>
-        ${r.snapshot?.rulesVersion !== 'v2' ? `<button data-action="unit-conversion-preview" data-id="${esc(r.id)}">${ui("预览规则更新")}</button>` : r.legacyRecord && r.revision === (r.legacyRecord.revision ?? 1) + 1 ? `<button data-action="unit-conversion-undo" data-id="${esc(r.id)}">${ui("撤销刚才更新规则")}</button>` : ''}
-        ${woundedLabel(r) || r.retired ? `<span class="sub">${esc(woundedLabel(r, false, ui))}${r.retired ? ' · ' + ui('已解散') : ''}</span>` : ''}
-        <button data-action="storage-into" data-id="${esc(r.id)}" ${deployed || r.retired || r.hp <= 0 || r.status === 'dying' ? 'disabled' : ''} title="${ui("加入本场参战队伍")}">${ui(deployed ? '已参战' : '→参战队伍')}</button>
-        <button data-action="storage-recover" data-id="${esc(r.id)}" ${currentBattle() || r.retired || r.status === 'dead' ? 'disabled' : ''} title="${ui("收兵后治疗可恢复的生命或伤兵、恢复士气并解除濒死；不补回永久阵亡人数")}">${ui("战后恢复")}</button>
-        <button data-action="storage-del" data-id="${esc(r.id)}" class="danger" title="${runtime.native
-          ? ui('删除档案。可回收装备在后台暂留{count}层消息，供剧情配发。', { count: saved.fallenGearFloors ?? FALLEN_GEAR_FLOORS })
-          : ui('删除档案及参战引用，同时删除已装备的主武器、副武器、护甲和盾牌')}">${ui(runtime.native
-          ? '删除档案（装备暂留）' : '直接删除（含已装备）')}</button>
-      </div>`;
-    if (!editing) return line;
-    if (r.snapshot?.rulesVersion === 'v2' && builderEditDraft) return `${line}<div class="manage-edit">${unitForm('edit', builderEditDraft, reg, { examples: skillExamples?.examples, editing: true, managed: r.equipmentManaged })}<div class="row"><button class="primary" data-action="storage-preview" data-id="${esc(r.id)}">${ui("预览修改")}</button><button data-action="manage-cancel-edit">${ui("取消编辑")}</button></div>${builderPreview?.record?.id === r.id ? buildPreview(builderPreview.unit, r.snapshot) : ''}</div>`;
-    const skillRows = (r.skills ?? []).map((sk, j) => `<div class="row">
-        ${r.snapshot?.rulesVersion === 'v2' ? `<label><input type="checkbox" data-role="s-prepared" data-j="${j}" ${r.preparedAbilityIds?.includes(sk.blueprintId ?? '') ? 'checked' : ''}>${ui("准备")}</label>` : ''}
-        <select data-role="s-cat" data-j="${j}">${catKeys.map((c) => `<option value="${esc(c)}" ${sk.category === c ? 'selected' : ''}>${ui(CATEGORY_LABELS[c])}</option>`).join('')}</select>
-        <input type="text" data-role="s-name" data-j="${j}" value="${esc(sk.name ?? '')}" placeholder="${ui("技能名（可省略）")}" style="width:90px">
-        <input type="number" data-role="s-lv" data-j="${j}" min="1" max="10" value="${sk.level ?? ''}" placeholder="L" style="width:44px">
-        <span class="del" data-action="storage-skill-del" data-id="${esc(r.id)}" data-j="${j}" style="cursor:pointer">✕</span>
-      </div>`).join('');
-    const skillAdd = `<button data-action="storage-skill-add" data-id="${esc(r.id)}">${ui("＋技能")}</button>`;
-    const traitOpts = traitCatalog(reg)
-      .flatMap((g) => g.traits.map((t) => t))
-      .map((t) => `<option value="${esc(t.id)}" ${(r.traits ?? []).includes(t.id) ? 'selected' : ''}>${t.name}</option>`)
-      .join('') || `<option value="">${ui("（无特质）")}</option>`;
-    return `${line}<div class="manage-edit">
-        <div class="row">
-          <label>${ui("名称")}</label><input type="text" data-role="s-name0" value="${esc(r.name)}">
-          <label>${ui("原型")}</label>
-          <select data-role="s-arch">${(['infantry', 'ranged', 'mobile'] as const).map((a) => `<option value="${esc(a)}" ${r.archetype === a ? 'selected' : ''}>${archName(a)}</option>`).join('')}</select>
-          <label>${ui("等级")}</label><input type="number" data-role="s-level" min="1" max="10" value="${esc(r.level)}" style="width:52px">
-          <label>${ui("刻度")}</label>
-          <select data-role="s-scale"><option value="hero" ${r.scale === 'hero' ? 'selected' : ''}>${ui("个体")}</option>${r.scale === 'mook' ? `<option value="mook" selected>${ui("编队")}</option>` : ''}<option value="company" ${r.scale === 'company' ? 'selected' : ''}>${ui("编队")}</option></select>
-        </div>
-        <div class="row">
-          <label>${ui("攻")}</label><input type="number" data-role="s-atk" value="${esc(r.base.atk)}" style="width:52px">
-          <label>${ui("防")}</label><input type="number" data-role="s-def" value="${esc(r.base.def)}" style="width:52px">
-          <label>${ui("速")}</label><input type="number" data-role="s-spd" value="${esc(r.base.spd)}" style="width:52px">
-          <label>${ui(r.scale === 'hero' ? '当前生命' : '当前人数')}</label><input type="number" data-role="s-hp-current" min="0" value="${esc(r.hp)}" style="width:68px">
-          <label>${ui("上限")}</label><input type="number" data-role="s-hp" min="1" value="${esc(r.base.hpMax)}" style="width:68px">
-          <label>${ui("当前士气")}</label><input type="number" data-role="s-morale-current" min="0" value="${r.morale ?? ''}" placeholder="—" style="width:52px">
-          <label>${ui("士气上限")}</label><input type="number" data-role="s-morale" min="1" value="${r.base.moraleMax ?? ''}" placeholder="—" style="width:52px">
-          <label>${ui("状态")}</label><select data-role="s-status">${([['ready', '可战'], ['fled', '已撤离'], ['routing', '溃逃'], ['dying', '濒死']] as const).map(([v, n]) => `<option value="${esc(v)}" ${r.status === v ? 'selected' : ''}>${ui(n)}</option>`).join('')}</select>
-        </div>
-        <div class="row">
-          <label>${ui("侧别")}</label><select data-role="s-side"><option value="ally" ${r.side === 'ally' ? 'selected' : ''}>${ui("我方")}</option><option value="enemy" ${r.side === 'enemy' ? 'selected' : ''}>${ui("敌方")}</option><option value="neutral" ${r.side === 'neutral' ? 'selected' : ''}>${ui("第三方")}</option></select>
-          <label>${ui("武器名")}</label><input type="text" data-role="s-weapon" value="${esc(r.weaponName ?? '')}" ${r.equipmentManaged ? 'readonly' : ''} placeholder="${ui("任意名字")}" style="width:90px">
-          <label>${ui("武器类")}</label>
-          <select data-role="s-wclass" ${r.equipmentManaged ? 'disabled' : ''}><option value="">${ui("（自动）")}</option>${(Object.keys(WEAPON_CLASSES) as string[]).map((k) => `<option value="${esc(k)}" ${r.weaponClass === k ? 'selected' : ''}>${k}</option>`).join('')}</select>
-          <label>${ui("武等级")}</label><input type="number" data-role="s-wlv" min="1" max="10" value="${r.weaponLevel ?? ''}" ${r.equipmentManaged ? 'readonly' : ''} placeholder="${ui("按等级")}" style="width:48px">
-        </div>
-        <div class="row">
-          <label>${ui("护甲")}</label>
-          <select data-role="s-armor" ${r.equipmentManaged ? 'disabled' : ''}>${tierNames.map((t, i) => `<option value="${esc(i)}" ${r.armorTier === i ? 'selected' : ''}>${ui(t)}</option>`).join('')}<option value="" ${r.armorTier === undefined ? 'selected' : ''}>${ui("（自动）")}</option></select>
-          <label>${ui("甲等级")}</label><input type="number" data-role="s-alv" min="1" max="10" value="${r.armorLevel ?? ''}" ${r.equipmentManaged ? 'readonly' : ''} placeholder="${ui("按等级")}" style="width:48px">
-        </div>
-        ${r.equipmentManaged ? `<p class="sub">${ui("在「配装」页更换或编辑装备。")}</p>` : ''}
-        <div class="eq dim">${ui("技能（类别·名·等级）：")}</div>
-        ${r.snapshot?.rulesVersion === 'v2' ? `<label>${ui("随队预备份额（最多2）")}<input type="number" data-role="s-reserve" min="0" max="2" value="${r.snapshot.resources.reserve ?? 0}"></label>` : ''}
-        ${skillRows || `<span class="sub">${ui("无技能")}</span>`}
-        ${skillAdd}
-        <div class="eq dim">${ui("特质：")}</div>
-        <select data-role="s-traits" multiple size="3">${traitOpts}</select>
-        <div class="row"><input type="text" data-role="s-note" value="${esc(r.note ?? '')}" placeholder="${ui("备注（可选）")}" style="flex:1;min-width:120px"></div>
-        <div class="row">
-          <button class="primary" data-action="storage-save" data-id="${esc(r.id)}">${ui("保存")}</button>
-          <button data-action="manage-cancel-edit">${ui("取消")}</button>
-          <span class="sub">${ui("改的是档案库档案；点「→编制」才作为上场单位。")}</span>
-        </div>
-      </div>`;
-  };
-
-  const storageBlock = storedRecords.length
-    ? `<div class="manage-list">${storedRecords.map((r) => storageRow(r)).join('') || `<span class="sub">${ui("档案库为空——战斗中出现且未死的单位会自动存入")}</span>`}</div>`
-    : `<span class="sub">${ui("档案库为空——战斗中出现且未死的单位会自动存入")}</span>`;
-
-  // ---------- 上场编制（roster）----------
-  const rosterRow = (u: Combatant, i: number): string => {
-    const marks = `${u.id === state.protagonistId ? '★' : ''}${u.side === 'ally' && u.id === state.commanderId ? '⚑' : ''}`;
-    const seq = unitSeq(u);
-    return `<div class="manage-row">
-        <span class="tag ${u.side}">${ui(sideNames[u.side])}</span>
-        <b>${marks}${esc(u.name)}${seq ? ` <span class="seq">#${seq}</span>` : ''}</b>
-        <span class="dim">${ui('{scale}等级{level}', { scale: ui(scaleLabel(u)), level: u.level })}·${ui('{label}{current}/{max}', {label: ui(u.scale === 'hero' ? '生命' : '人数'), current: displayNumber(u.hp), max: displayNumber(u.base.hpMax)})}</span>
-        ${u.scale === 'company' ? `<label>${ui("战区")}<select data-role="deploy-zone" data-unit="${esc(u.id)}" ${currentBattle() ? 'disabled' : ''}><option value="">${ui("自动")}</option>${(['左翼', '中军', '右翼'] as const).map((z) => `<option value="${esc(z)}" ${formationZone(u) === z ? 'selected' : ''}>${ui(z)}</option>`).join('')}</select></label><label>${ui("阵列")}<select data-role="deploy-rank" data-unit="${esc(u.id)}" ${currentBattle() ? 'disabled' : ''}>${([['front', '前排'], ['rear', '后排'], ['reserve', '预备队']] as const).map(([v, n]) => `<option value="${esc(v)}" ${(formationRank(u) ?? defaultRank(u)) === v ? 'selected' : ''}>${ui(n)}</option>`).join('')}</select></label>` : ''}
-        <button data-action="roster-del" data-i="${i}" class="danger">${ui("删除")}</button>
-      </div>`;
-  };
-  const rosterBlock = state.roster.length
-    ? `<div class="manage-list">${state.roster.filter(visibleUnitRecord).map(rosterRow).join('')}</div>`
-    : `<span class="sub">${ui("添加单位，或从下方档案加入参战队伍。")}</span>`;
-
-  return `<section>
-    <div class="row" style="justify-content:space-between"><h2 style="margin:0">${ui("全部单位档案")} <small class="sub">${ui("选择参战单位，或查看与编辑历史档案")}</small></h2>
-    <button data-action="manage-toggle">${ui(state.manageOpen ? '收起' : '展开')}</button></div>
-    ${state.manageOpen ? `<div>
-      <div style="margin-top:6px"><b style="color:var(--dim)">${ui('当前参战（{count}）', { count: state.roster.filter(visibleUnitRecord).length })}</b></div>
-      <details><summary>${ui("调整当前参战名单")}</summary>${rosterBlock}</details>
-      <div style="margin-top:12px"><b style="color:var(--dim)">${ui('全部档案（{count}）', { count: storedRecords.length })}</b><div class="row"><button data-action="prompt-select-units" data-selected="true">${ui("全选参考")}</button><button data-action="prompt-select-units" data-selected="false">${ui("取消全选")}</button><span class="sub">${ui("勾选的档案用于剧情参考。")}</span></div>
-        <details data-detail-id="archive-help"><summary>${ui("档案说明")}</summary><p>${ui("阵亡和解散的单位保留历史档案；召唤单位不自动建档。")}</p></details></div>
-      ${renderClassMigration()}${storageBlock}
-    </div>` : ''}
-  </section>`;
-}
-
-/** 角色子界面展示主控绑定档案；离场也保留近况，主控只赋予满士气锁定。 */
-function renderRole(): string {
-  const hero = protagonistUnit();
-  if (!hero) {
-    return `<section>
-      <h2>${ui("👤 角色")}</h2>
-      <span class="sub">${ui("在队伍的单位操作中设定主控，锁定该单位满士气，并可查看近况。")}</span>
-    </section>`;
-  }
-  if (hero.rulesVersion === 'v2') {
-    const current = currentBattle()?.combatants.find((u) => u.id === hero.id) ?? hero;
-    const progress = xpProgress(hero), opened = state.expandedUnits.has('role:' + hero.id);
-    const status = [
-      ui(current.scale === 'hero' ? '生命' : '人数') + ' ' + displayNumber(current.hp) + '/' + displayNumber(current.base.hpMax),
-      ui('训练{value}', { value: hero.level }),
-      progress ? ui('本级经验{current}/{next}', { current: xpText(progress.current, 'down'), next: progress.next }) : '',
-      ui('累计经验') + ' ' + xpText(hero.xp ?? 0, 'down'),
-    ].filter(Boolean).join(' · ');
-    return `<section class="role-overview"><h2>${ui("主角近况")} <small>${esc(hero.name)}</small></h2><p>${esc(status)}</p><div class="row"><button data-action="role-detail" data-id="${esc(hero.id)}">${ui(opened ? '收起详情' : '装备与状态')}</button><button data-action="role-inject">${ui("发送当前近况")}</button></div>${opened ? '<div class="role-details">' + unitDetailHtml(current, battleFieldTags()) + '</div>' : ''}</section>`;
-  }
-  const prog = xpProgress(hero);
-  const xpLine = prog
-    ? `${ui("本级经验")} <b>${xpText(prog.current, 'down')}</b>/${prog.next}` + (hero.level < 10 ? `（距 ${xpText(prog.next - prog.current, 'up')} 升级）` : '')
-    : `${ui("经验")} <b>${displayNumber(hero.xp ?? 0)}</b>${ui("（满级）")}`;
-  const tierNames = ['无甲', '轻甲', '中甲', '重甲', '超重甲'];
-  const equip = hero.weapon
-    ? `<div class="eq"><b>${ui("武器")}</b> ${esc(hero.weapon.name)}：${esc(hero.weapon.baseDice)}${hero.weapon.apDice ? ` +破甲${esc(hero.weapon.apDice)}` : ''}｜射程${hero.weapon.range ?? 0}${hero.weapon.attacks && hero.weapon.attacks > 1 ? ` ×${hero.weapon.attacks}` : ''}${hero.weapon.reload ? ` 装填${hero.weapon.reload}` : ''}</div>`
-    : '';
-  const armor = hero.armor
-    ? `<div class="eq"><b>${ui("护甲")}</b> ${esc(hero.armor.name)}（${tierNames[hero.armor.tier] ?? hero.armor.tier}档${hero.armor.drScale && hero.armor.drScale !== 1 ? ` 效率×${displayNumber(hero.armor.drScale)}` : ''}）</div>`
-    : '';
-  const trinket = hero.gear?.length ? `<div class="eq"><b>${ui("佩戴")}</b> ${hero.gear.map((g) => esc(g.name)).join('、')}</div>` : '';
-  const conds = hero.conditions.length ? `<div class="eq"><b>${ui("状态")}</b> ${hero.conditions.map((c) => esc(c.id) + '(' + c.dur + ')').join('、')}</div>` : '';
-  const traits = hero.traits.length ? `<div class="eq"><b>${ui("特质")}</b> ${esc(hero.traits.map((id) => reg.get(id)?.name ?? id).join('·'))}</div>` : '';
-  const opened = state.expandedUnits.has(`role:${hero.id}`);
-  return `<section>
-    <h2>${ui("👤 角色")} <small class="sub">主控 · ${esc(hero.name)}</small></h2>
-    <div class="role-card">
-      <div class="row" style="gap:12px">
-        <div><span class="dim">${ui("等级")}</span> <b>${ui("等级")}${hero.level}</b></div>
-        <div><span class="dim">${xpLine}</span></div>
-      </div>
-      <div class="stat-grid">
-        <span>${ui("攻")} <b>${hero.base.atk >= 0 ? '+' + displayNumber(hero.base.atk) : hero.base.atk}</b></span>
-        <span>${ui("防")} <b>${displayNumber(hero.base.def)}</b></span>
-        <span>${ui("速")} <b>${displayNumber(hero.base.spd)}</b></span>
-        <span>${ui("生命")} <b>${displayNumber(hero.hp)}/${displayNumber(hero.base.hpMax)}</b></span>
-        ${hero.base.moraleMax !== undefined ? `<span>${ui("士气")} <b>${displayNumber(hero.base.moraleMax)}</b></span>` : ''}
-      </div>
-      ${opened ? equip + armor + trinket + conds + traits : ''}
-      <div class="row" style="margin-top:4px"><button data-action="role-detail" data-id="${esc(hero.id)}">${opened ? '收起装备状态' : '展开装备/状态'}</button>
-      <button data-action="role-inject">${ui("发送角色状态 → 给AI")}</button></div>
-    </div>
-  </section>`;
-}
-
-/** 详细战报：把日志条目展开为完整数值管线（命中/伤害/护甲/倍率明细）。 */
-function logDetailHtml(e: BattleLogEntry): string {
-  const r = e.resolution;
-  if (!r) return '';
-  if(r.packetCount)return `<b>${esc(r.text)}</b><br><span class="dim">${ui("有效参战")}${approx(r.participants ?? 0)}人 · 各组损失：${r.packetRolls?.map(p=>displayNumber(p.damage)).join(' / ')}；实际扣除以目标余量为上限</span>`;
-  const lines: string[] = [];
-  const head = `<b>${esc(r.attackerName)} → ${esc(r.defenderName)}</b>`;
-  if (!r.hit) {
-    const roll = r.attackRoll ? `d20[${r.attackRoll.kept.join(',')}]` : '';
-    lines.push(`${head}：${roll}${r.netAtk >= 0 ? '+' : ''}${displayNumber(r.netAtk)} vs 防御${displayNumber(r.targetDef)} —— <b class="miss">${ui("未命中")}</b>`);
-    if (r.atkDetail) lines.push(`<span class="dim">${ui("加值栈：")}${esc(r.atkDetail)}</span>`);
-    return lines.join('<br>');
-  }
-  const rollPart = r.attackRoll
-    ? `d20[${r.attackRoll.kept.join(',')}]${r.crit ? ' 暴击!' : ''}${r.netAtk >= 0 ? '+' : ''}${displayNumber(r.netAtk)}=${displayNumber(r.attackRoll.total + r.netAtk)} vs 防御${displayNumber(r.targetDef)}`
-    : `命中率${Math.round((r.hitChance ?? 0) * 100)}%`;
-  lines.push(`${head}：${rollPart} —— <b class="hit">${ui("命中")}</b>`);
-  lines.push(`<span class="dim">${ui("净攻")}${displayNumber(r.netAtk)}｜目标防${displayNumber(r.targetDef)}${r.drPercent ? `｜护甲减伤${Number(r.drPercent.toFixed(1))}%` : ''}${r.dmgMult !== 1 ? `｜攻倍×${Number(r.dmgMult.toFixed(2))}` : ''}${r.wardMult !== 1 ? `｜守护×${Number(r.wardMult.toFixed(2))}` : ''}</span>`);
-  if(r.overmatchMultiplier!==undefined)lines.push(`<span class="dim">${({kinetic:'动能',thermal:'热能',arcane:'奥术'})[r.channel??'kinetic']} · 穿透${Number((r.penetration??0).toFixed(2))}／防护${Number((r.resistance??0).toFixed(2))} · ${r.penetrationFactor===0?'未穿透':r.overmatchMultiplier>1?'跨代压倒':'正常结算'}${r.overmatchMultiplier>1?' · 毁伤×'+Number(r.overmatchMultiplier.toFixed(2))+'（已计入攻倍）':''}</span>`);
-  if (r.baseRoll) lines.push(`<span class="dim">${ui("普通段")} ${r.baseRoll.rolls.join('+')}${r.baseRoll.flat ? '+' + displayNumber(r.baseRoll.flat) : ''} → 减伤后 ${displayNumber(r.baseAfterDR)}</span>`);
-  if (r.apRoll || r.apTotal > 0) lines.push(`<span class="dim">${ui("破甲段")} ${displayNumber(r.apTotal)}</span>`);
-  lines.push(`<b>${ui("最终伤害")} ${displayNumber(r.finalDamage)}</b> → ${esc(r.defenderName)} 生命 ${displayNumber(r.hpBefore)}→${displayNumber(r.hpAfter)}`);
-  if(r.damageModel==='member-health'&&r.defenderScale!=='hero'&&r.membersBefore!==undefined&&r.membersAfter!==undefined&&r.membersBefore!==r.membersAfter)lines.push(`<span class="dim">${ui("减员")} ${r.membersBefore-r.membersAfter}</span>`);
-  if(r.overflowDamage)lines.push(`<span class="dim">${ui("其中余伤传递")} ${displayNumber(r.overflowDamage)}</span>`);
-  if(r.splashDamage)lines.push(`<span class="dim">${ui("其中溅射")} ${displayNumber(r.splashDamage)}</span>`);
-  if(r.barrierAbsorbed)lines.push(`<span class="dim">${ui("屏障吸收")} ${displayNumber(r.barrierAbsorbed)}</span>`);
-  return lines.join('<br>');
-}
 
 function loadoutSkillContext(id: string) {
   const current = currentBattle();
@@ -1811,25 +939,6 @@ function renderLoadoutSkills(): string {
   </section></div>`;
 }
 
-function abilityEffectLabel(a: Ability, target: Combatant, actor: Combatant = target): string[] {
-  return a.effects.map((e) => {
-    switch (e.op) {
-      case 'damage': if (a.damageBasis) return `${a.damageBasis === 'shield' ? '以盾牌' : '以所持武器'}出手${e.shape === 'burst' ? '（范围）' : ''}`; return `伤害约${Math.round((diceAvg(e.baseDice) + (e.apDice ? diceAvg(e.apDice) : 0)) * (a.damageScale ?? 1) * independentSkillDamageScale(actor, a, currentBattle()?.rules ?? SMALL_RULES))}${e.shape === 'burst' ? '（范围）' : ''}`;
-      case 'trait': return `获得${reg.get(e.traitId)?.name ?? e.traitId}，持续${displayNumber(e.dur)}轮`;
-      case 'zone': return zoneEffectDescription(target.recoveryModel && !a.itemEffectModel && e.kind === 'healing' ? {...e,amount:(e.amount ?? 4 + e.power * 3) * 1.5} : e);
-      case 'move': return moveEffectDescription(e, a);
-      case 'barrier': return `屏障吸收${displayNumber(e.amount)}点伤害，持续${displayNumber(e.dur)}轮`;
-      case 'heal': return `恢复${e.amount !== undefined ? displayNumber(e.amount * (target.recoveryModel && e.power !== undefined && !a.itemEffectModel ? 1.5 : 1)) : e.dice}生命`;
-      case 'condition': return `${e.onDamage ? '造成损伤后' : e.onHit ? '命中后' : ''}${standardConditionMap().get(e.conditionId)?.name ?? e.conditionId}：${skillConditionDescription(e, target)}，${displayNumber(e.dur)}轮${e.saveDC ? '，抵抗难度' + displayNumber(e.saveDC) : ''}`;
-      case 'push': return `${e.onHit ? '命中后' : ''}${e.direction === 'towards' ? '拉近' : '推开'}目标1格`;
-      case 'dispel': return `解除${displayNumber(e.count)}项${e.polarity === 'negative' ? '负面' : '有益'}效果`;
-      case 'resource': return ui('{resource}变化： {value}', { resource: ui(resourceLabel(e.resource)), value: (e.amount >= 0 ? '+' : '') + displayNumber(e.amount) });
-      case 'morale': return ui('士气 {value}', { value: (e.amount >= 0 ? '+' : '') + displayNumber(e.amount) });
-      case 'summon': return /^conjured:(10|[1-9])$/.test(e.templateId) ? `召唤临时造物 L${e.templateId.split(':')[1]} ×${displayNumber(e.count)}，下一轮行动` : `召唤：${e.templateId} ×${displayNumber(e.count)}`;
-    }
-  });
-}
-
 function massOrderPreviewText(b: MassBattle, order: Order): string {
   const result = formationQueries.preview(b, order);
   if (result.reason) return ui("不可下达：{reason}", { reason: battleReason(result.reason) });
@@ -1847,25 +956,6 @@ function massOrderPreviewText(b: MassBattle, order: Order): string {
   if (result.healing !== undefined) return cost + ui(" · 预计恢复{amount}，以目标可恢复生命或伤兵为上限", { amount: displayNumber(result.healing) });
   const fall = result.fallDamage !== undefined ? ` · ${result.fallChance !== undefined && result.fallChance < 1 ? '迫降概率' + Math.round(result.fallChance * 100) + '%' : '将迫降'}，额外坠落损失至多${displayNumber(result.fallDamage)}${result.forcedLanding ? '，预计落点' + place(result.forcedLanding) : '，已知范围无落点，预计撤出'}` : '';
   return result.preview ? `${cost}${result.weaponName ? ui(" · 使用{weapon}", { weapon: result.weaponName }) : ''}${result.approach && !result.landing ? ui(" · 冲锋接近至{place}", { place: place(result.approach) }) : ''}${result.vehicleMove ? ui(" · 短移至{place}稳定射击", { place: place(result.vehicleMove) }) + (result.reactions?.length ? '，可能遭' + result.reactions.join('、') + '借机' : '') : ''}${result.withdrawal ? ui(" · 自动后撤至{place}射击", { place: place(result.withdrawal) }) : ''}${result.landing ? ui(" · 先降落至{place}扑击", { place: place(result.landing) }) : ''}${result.preview.onHit ? ' · ' + result.preview.onHit : ''}${result.areaTargets?.length ? ui(" · 波及{targets}", { targets: result.areaTargets.join(ui('、')) }) : ''}${result.effects?.length ? ' · ' + result.effects.map(effect => ui(effect)).join(ui('；')) : ''}${fall}${ui("（阶段行动可能改变结果）")}` : cost + fall + (result.effects?.length ? ' · ' + result.effects.map(effect => ui(effect)).join(ui('；')) : '');
-}
-
-/** 战后经验结算区（战斗结束时显示） */
-function renderXp(): string {
-  const b = currentBattle();
-  if (!b || !b.isOver()) return '';
-  const awards = battleAwards(b, state.commanderId);
-  if (!awards.length) return '';
-  const rows = awards.map(a => `<div class="orderline"><b>${a.side === 'enemy' ? '敌方' : a.side === 'neutral' ? '第三方' : '我方'} · ${esc(a.name)}</b><span class="cp">+${xpText(a.total)} ${ui("经验")}</span></div>`).join('');
-  const calculation = awards
-    .map((a) => `<div class="orderline"><b>${a.side === 'enemy' ? '敌方' : a.side === 'neutral' ? '第三方' : '我方'} · ${esc(a.name)}</b> ${ui("原始击杀")}${xpText(a.kills)} + 参战${xpText(a.participation)}${a.command ? ` + 指挥${xpText(a.command)}` : ''}${a.startMembers !== undefined ? `<br>${ui("合计")}${xpText(a.rawTotal ?? 0)} ÷ ${a.populationBasis === 'capacity' ? '编制基数' : '开战实到'}${a.startMembers} × 存活比例${approx((a.survivalRatio ?? 0) * 100, 0)}%（${a.survivingMembers}/${a.startMembers}）` : ''} = <span class="cp">${xpText(a.total)} ${ui("成长经验")}</span></div>`)
-    .join('');
-  return `<section>
-    <h2>${ui("经验结算")}</h2>
-    ${rows}
-    <div class="row">${state.xpSettled ? `<span class="sub">${ui("经验已入账")}</span>` : `<button class="primary" data-action="xp-settle">${ui("经验入账")}</button>`}
-    <label><input type="checkbox" data-role="auto-settle" ${state.autoSettleXp ? 'checked' : ''}> ${ui("战后自动入账（自动升级）")}</label>
-    </div><details data-detail-id="xp-calculation"><summary>${ui("计算明细")}</summary>${calculation}<p class="sub">${ui("敌我分别计奖；参战份额按开战人数分配（胜15%/败5%），主指挥胜利+25%。编队总额÷开战实到人数×存活比例，个体直接入账；保留小数经验。")}</p></details>
-  </section>`;
 }
 
 /** 构造【战阵·角色状态】+【战场存活单位】注入文案：给 AI 每次回复前看的上下文 */
@@ -1948,37 +1038,6 @@ async function sendToAi(text: string, label: string, reportId?: string, batch?: 
   toast(`${label}${words[receipt.status]}${saved ? '' : '；回执未保存'}`);
 }
 
-/** AI 建议待审队列 + 物品清单 */
-function renderPending(): string {
-  const items = state.pending
-    .map((s, i) => `<div class="orderline"><span class="tag">${suggestionLabel(s)}</span> ${esc(suggestionDesc(s, state.pending))}
-      <button data-action="pending-approve" data-i="${i}">${ui("批准")}</button>
-      <button data-action="pending-reject" data-i="${i}">${ui("拒绝")}</button></div>`)
-    .join('');
-  const invalid = state.lastInvalid.length
-    ? `<div class="sub" style="color:var(--danger)">${ui("无法解析的标签（已忽略）：")}${state.lastInvalid.map((t) => esc(t)).join(' ')}</div>`
-    : '';
-  return `<section>
-    <h2>${ui("待审记录")}</h2>
-    <div class="row">
-      <button data-action="pending-scan">${ui("扫描最新回复")}</button>
-      <span class="sub">${ui("待审内容仅供人工核查。")}</span>
-    </div>
-    ${items || `<span class="sub">${ui("没有待审记录")}</span>`}
-    ${invalid}
-  </section>`;
-}
-
-function narrativeEditor(p: NarrativeProposal): string {
-  if (p.status === 'committed' || state.proposals.some((other) => other.sourceKey === p.sourceKey && other.status === 'committed')) return '';
-  return '<details data-detail-id="narrative-edit-' + esc(p.id) + `"><summary>${ui("修正事件草稿")}</summary>`
-    + `<p class="sub">${ui("修改事件后重新解析，也可只识别有效部分。")}</p>`
-    + '<textarea data-role="narrative-draft" data-id="' + esc(p.id) + '" aria-label="事件草稿" rows="6" style="box-sizing:border-box;width:100%;resize:vertical">' + esc(narrativeDrafts.get(p.id) ?? p.source.text) + '</textarea>'
-    + '<div class="row"><button data-action="narrative-correct" data-id="' + esc(p.id) + `">${ui("重新解析草稿")}</button>`
-    + '<button data-action="narrative-recognized" data-id="' + esc(p.id) + `">${ui("识别可解析部分")}</button>`
-    + '<button data-action="narrative-error" data-id="' + esc(p.id) + `">${ui("查看错误位置")}</button></div><p data-role="narrative-error-position" class="sub" aria-live="polite"></p></details>`;
-}
-
 function jumpToNarrativeError(element: HTMLElement): void {
   const id = element.dataset.id!, root = element.closest('.narrative-proposal');
   const draft = root?.querySelector<HTMLTextAreaElement>('[data-role="narrative-draft"]');
@@ -1993,114 +1052,6 @@ function jumpToNarrativeError(element: HTMLElement): void {
   const before = draft.value.slice(0, error.start), line = before.split('\n').length, column = error.start - before.lastIndexOf('\n');
   if (status) status.textContent = `错误 ${index + 1}/${errors.length}，第${line}行、第${column}列：${error.message}`;
 }
-function renderNarrativeProposals(): string {
-  const labels: Record<NarrativeProposal['status'], string> = { pending: '待确认', committed: '已同步', stale: '已过期', legacy: '需核对来源', failed: '未保存', rejected: '已忽略', unresolved: '待补全' };
-  const unresolved = state.proposals.filter((p) => !['committed', 'rejected'].includes(p.status)).slice().reverse();
-  const history = state.proposals.filter((p) => ['committed', 'rejected'].includes(p.status)).slice(-12).reverse();
-  const proposal = (p: NarrativeProposal) => `<div class="narrative-proposal" data-proposal="${esc(p.id)}"><span class="tag">${ui(labels[p.status])}</span>
-    <p>${p.events.map((e) => esc(suggestionDesc(e, p.events))).join(ui('；'))}</p>${p.corrected ? `<p class="sub">${ui("仅修改本地草稿。")}</p>` : ''}${p.reason ? '<p class="grid-reason">' + esc(battleReason(p.reason)) + '</p>' : ''}
-    ${p.notices?.length ? `<details><summary>${ui("识别与格式整理说明")}</summary><p class="sub">` + p.notices.map(notice => {
-      const removal = /^库存不足：(.+) 已移除 (\d+)\/(\d+) 件$/.exec(notice);
-      if (!removal) return esc(notice);
-      const [, id = '', taken = '', requested = ''] = removal;
-      return esc(ui('库存不足：{id} 已移除 {taken}/{requested} 件', { id, taken, requested }));
-    }).join('；') + '</p></details>' : ''}
-    <div class="row">${['pending', 'failed'].includes(p.status) ? '<button class="primary" data-action="narrative-approve" data-id="' + esc(p.id) + '">' + ui(p.events.some((e) => e.kind === 'spawn' || e.kind === 'deploy') ? '确认入库并上场' : '确认本批变更') + '</button>' : ''}
-    ${needsNarrativeDeploymentRestore({ proposals: state.proposals, storage: state.storage, rosterIds: state.roster.map((u) => u.id) }, p.id) ? '<button class="primary" data-action="narrative-restore-roster" data-id="' + esc(p.id) + `">${ui("恢复本批参战单位")}</button>` : ''}
-    ${['legacy', 'stale'].includes(p.status) ? '<button data-action="narrative-rebind" data-id="' + esc(p.id) + `">${ui("重新预览")}</button>` : ''}
-    ${!['committed', 'rejected'].includes(p.status) ? '<button data-action="narrative-reject" data-id="' + esc(p.id) + `">${ui("忽略本次")}</button>` : ''}
-    <button data-action="narrative-delete" data-id="${esc(p.id)}" title="${ui("删除此记录；已同步的档案保持，重复扫描不会再次入账")}">${ui("删除记录")}</button></div>
-    <details><summary>${ui("查看事件块")}</summary><pre>${esc(p.source.text)}</pre></details>${narrativeEditor(p)}</div>`;
-  return `<section class="narrative-sync">${unresolved.length ? `<h2>${ui("剧情带来的变化")} <small>${ui('{count}项待处理', { count: unresolved.length })}</small></h2>` : `<details data-detail-id="narrative-settings"><summary>${ui('剧情同步')} · ${ui(state.autoApprove ? '自动确认已启用' : '手动确认')} · ${ui('没有待处理变更')}</summary>`}
-    <label><input type="checkbox" data-role="story-sync" ${state.autoApprove ? 'checked' : ''}>${ui("自动确认剧情变更")}</label>
-    <div class="sub">${ui(controller.capabilities.beforeGeneration && controller.capabilities.generationEnded ? '关闭面板后仍保持联动。' : '当前酒馆未连接完整生成事件，请手动扫描。')} ${ui(state.autoApprove ? '支持的完整事件会自动入账。' : '新单位、物品与能力先在这里确认。')} ${controller.capabilities.injection ? '' : ui('当前酒馆暂不支持自动提供战斗记录。')}</div>
-    ${unresolved.map(proposal).join('')}
-    <details class="narrative-history" data-detail-id="narrative-history"><summary>${ui("同步记录与手动扫描")}</summary><div class="row"><button data-action="narrative-scan">${ui("扫描最新完整回复")}</button><button data-action="narrative-delete">${ui("清理已处理记录")}</button></div><p class="sub">${ui("已处理记录保留最近12条，旧记录只保留去重凭据。删除记录不撤销已同步档案。事件修正后可重新扫描。")}</p>${history.map(proposal).join('')}</details>${unresolved.length ? '' : '</details>'}
-  </section>`;
-}
-
-function suggestionLabel(s: Suggestion): string {
-  return { take: '减少物品', add: '新增或补充物品', learn: '学习技能', give: '转移物品', reforge: '物品改造', effect: '效果变更', bless: '明确祝福', unbless: '撤销祝福', affect: '增减益', unaffect: '解除效果', status: '状态', xp: '经验', field: '环境', spawn: '遭遇', deploy: '选择编制', recover: '战外伤员处置', 'unit-update': '编制更新', 'unit-set': '完整单位修改' }[s.kind];
-}
-
-function suggestionDesc(s: Suggestion, batch: Suggestion[] = []): string {
-  // unit_set 用不存在的编号新建时，同批其他事件的同一编号按入账规则显示为那个新单位。
-  const fresh = (id?: string) => {
-    if (!id || storageRecordByRef(id)) return undefined;
-    const created = batch.find((e): e is Extract<Suggestion, { kind: 'unit-set' }> => e.kind === 'unit-set' && normalizeHandle(e.id) === normalizeHandle(id) && typeof e.data.name === 'string' && !!e.data.side && !!e.data.scale);
-    return created ? `「${created.data.name as string}」（本批新建）` : undefined;
-  };
-  const unitName = (id?: string, name?: string) => { const record = storageRecordByRef(id, name); return record && visibleUnitRecord(record) ? record.name : fresh(id) ?? name ?? ui('指定单位'); };
-  const ids = viewIds();
-  const itemName = (id: string) => state.inventory.find(item => item.id === ids.realId(id))?.name ?? ids.publicId(id);
-  switch (s.kind) {
-    case 'take': return ui('减少物品「{item}」×{qty}', { item: itemName(s.id), qty: s.qty }) + (s.note ? '——' + s.note : '');
-    case 'give': return ui('转移物品「{item}」{each}×{qty} → {recipients}', {
-      item: itemName(s.id), each: s.to && s.to.length > 1 ? ui('每个单位各') : '', qty: s.qty, recipients: s.to?.map(id => unitName(id)).join(ui('、')) || ui('公共库存'),
-    }) + (s.note ? ' · ' + s.note : '');
-    case 'learn': return ui('{unit} 学习或更新：{skills}；其余记录保留', {
-      unit: unitName(s.id), skills: s.skills.map(skill => (skill.name ?? ui(ABILITY_BLUEPRINTS[skill.blueprintId]?.name ?? skill.blueprintId)) + (skill.level === undefined ? '' : ' L' + skill.level)).join(ui('、')),
-    });
-    case 'add': return (s.item !== undefined
-      ? ui('获得物品「{item}」×{qty}', { item: s.item, qty: s.qty }) + (s.to ? ' → ' + unitName(s.to) : '') + ' · ' + (s.spec ? itemSpecificationLabel(s.spec, ui) : ui('叙事记录'))
-      : ui('增加「{item}」×{qty}', { item: itemName(s.id), qty: s.qty })) + (s.note ? ' · ' + s.note : '');
-    case 'reforge': return ui('改造「{item}」为 {spec}', { item: s.name ?? state.inventory.find(i => i.id === ids.realId(s.id))?.name ?? ui('指定物品'), spec: itemSpecificationLabel(s.spec, ui) });
-    case 'effect': return `${unitName(s.id)}${s.clear?.length ? ' 解除：' + s.clear.map(id => standardConditionMap().get(id)?.name ?? reg.get(id)?.name ?? id).join('、') : ''}${s.effects?.length ? ' 获得：' + s.effects.map(effect => effect.name ?? effect.blueprintId).join('、') + ' · ' + (s.duration?.kind === 'permanent' ? '永久' : s.duration?.count + (s.duration?.kind === 'rounds' ? '个战斗整轮' : '场战斗')) : ''}`;
-    case 'bless': return `${unitName(s.id)} 获得「${s.name}」：${s.traitIds.map((id) => reg.get(id)?.name ?? id).join('、')} · ${s.duration.kind === 'permanent' ? '永久' : s.duration.count + (s.duration.kind === 'rounds' ? '个战斗整轮' : '场战斗')}`;
-    case 'unbless': return `${unitName(s.id)} 撤销指定祝福来源（保留永久特质）`;
-    case 'affect': return `${unitName(s.id)} 获得「${s.name}」：${s.conditionIds.map((id) => standardConditionMap().get(id)?.name ?? id).join('、')} · ${s.duration.kind === 'permanent' ? '永久' : s.duration.count + (s.duration.kind === 'rounds' ? '个战斗整轮' : '场战斗')}`;
-    case 'unaffect': return `${unitName(s.id)} 解除指定效果来源（保留其他来源与永久特质）`;
-    case 'status': return `${unitName(s.target)} 获得状态【${standardConditionMap().get(s.conditionId)?.name ?? s.conditionId}】${s.dur} 回合`;
-    case 'xp': return `剧情经验 +${displayNumber(s.amount)} 经验${s.reason ? ui('（{text}）', { text: s.reason }) : ''}`;
-    case 'field': return `战场环境设为「${FIELD_LABELS[s.env] ?? s.env}${s.light === 'night' && s.env !== 'night' ? ' / 夜间' : ''}」（开战时生效）${s.note ? `——${s.note}` : ''}`;
-    case 'deploy': return ui('让{unit}参战', { unit: unitName(s.id, s.name) });
-    case 'recover': return s.kill === 'all' ? ui('将{unit}的全部可救伤兵记为死亡', { unit: unitName(s.id) })
-      : s.kill !== undefined ? ui('将{unit}的{count}名可救伤兵记为死亡', { unit: unitName(s.id), count: s.kill })
-      : s.life === 'all' ? ui('治疗{unit}的全部可恢复伤势', { unit: unitName(s.id) })
-      : ui('为{unit}提供{amount}点治疗', { unit: unitName(s.id), amount: displayNumber(s.life) });
-    case 'unit-set': {
-      // 编号不在档案里时按入账规则说明：同名档案优先，否则写全新单位字段的会新建入档。
-      const name = typeof s.data.name === 'string' ? s.data.name : undefined, known = storageRecordByRef(s.id) ?? storageRecordByRef(undefined, name);
-      const label = known ? unitName(known.id) : name && s.data.side && s.data.scale ? `新建档案「${name}」（不改出场名单）` : unitName(s.id);
-      // 交给单位的道具单列：只增不减，佩戴、充能道具会装上。
-      const items = s.items?.length ? '交给道具 ' + s.items.map((i) => i.name + (i.qty > 1 ? '×' + i.qty : '') + (i.spec ? '（' + itemSpecificationLabel(i.spec) + '）' : '')).join('、') : '';
-      return `${label}：${[Object.keys(s.data).length ? JSON.stringify(s.data) : '', items].filter(Boolean).join('；')}${s.reason ? ui('（{text}）', { text: s.reason }) : ''}`;
-    }
-    case 'unit-update': return `${unitName(s.id, s.name)}：${[
-      s.hp !== undefined ? `当前兵力=${displayNumber(s.hp)}` : '', s.hpMax !== undefined ? `上限=${displayNumber(s.hpMax)}` : '',
-      s.morale !== undefined ? `士气=${displayNumber(s.morale)}` : '', s.state ? `状态=${s.state}` : '',
-      s.clear?.length ? `解除=${s.clear.join('、')}` : '',
-    ].filter(Boolean).join('，')}${s.reason ? ui('（{text}）', { text: s.reason }) : ''}`;
-    case 'spawn': {
-      const wep = 'weaponName' in s ? (s.weaponName ?? s.weapon) : undefined;
-      const arm = 'armorName' in s ? (s.armorName ?? s.armor) : undefined;
-      // 个体上限按训练推导，正文 hp/hpMax 只表示建档时的伤势比例。
-      const wound = (s.scale ?? 'hero') === 'hero' && s.hp !== undefined && s.hpMax && s.hp < s.hpMax ? `·当前生命约${displayNumber(Math.max(1, Math.round(s.hp / s.hpMax * 100)))}%` : '';
-      // 随身道具每张卡各一套：列名称与件数，佩戴、充能道具会自动装上。
-      const items = s.items?.length ? '·随身' + s.items.map((i) => i.name + (i.qty > 1 ? '×' + i.qty : '')).join('、') : '';
-      return `${s.archiveOnly ? '新建档案' : '新增'} ${s.name}×${s.count}（训练${s.level}${s.scale ? '·' + scaleLabel({ scale: s.scale, rulesVersion: 'v2' }) : ''}${wep ? `·${wep}` : ''}${arm ? `·${arm}` : ''}${s.skills?.length ? `·技能×${s.skills.length}` : ''}${s.effects?.length ? '·效果：' + s.effects.map(effect => effect.name ?? effect.blueprintId).join('、') : ''}${items}${wound}）`;
-    }
-  }
-}
-
-function storageRecordByRef(id?: string, name?: string): RosterUnit | undefined {
-  if (id) {
-    const realId = viewIds().realId(id);
-    return state.storage.find((r) => r.id === realId);
-  }
-  if (!name) return undefined;
-  const hits = state.storage.filter((r) => r.name === name);
-  return hits.length === 1 ? hits[0] : undefined;
-}
-
-function deployStorageRecord(r: RosterUnit): boolean {
-  requireArchiveWritable();
-  const added = !state.roster.some((u) => u.id === r.id);
-  state.roster = deployUnitRecord(state.storage, state.roster, r.id, reg);
-  state.mode = autoScaleMode();
-  return added;
-}
-
 function applyUnitUpdate(s: Extract<Suggestion, { kind: 'unit-update' }>): void {
   requireArchiveWritable();
   const stored = storageRecordByRef(s.id, s.name);
@@ -2114,7 +1065,7 @@ function applyUnitUpdate(s: Extract<Suggestion, { kind: 'unit-update' }>): void 
 
 function renderLog(): string {
   const report=reportForOutput();
-  return renderReportWorkspace(currentBattle(), state.reports, state.selectedReportId, state.reportDeliveries, renderLogEntries, {
+  return renderReportWorkspace(currentBattle(), state.reports, state.selectedReportId, state.reportDeliveries, b => renderLogEntries(state, b), {
     promptSettings:viewSave().promptSettings,
     start:state.activeBattleStart,
     restartReason:report?reportRestartReason(viewSave(),report):undefined,
@@ -2123,32 +1074,6 @@ function renderLog(): string {
     native: runtime.native,
     deletedCurrent:!!currentBattle()&&!!state.deletedReportIds?.includes(battleIdOf(currentBattle()!)),
   });
-}
-
-/** 渲染日志：每条一行 + 可展开的完整数值管线明细（有 resolution 的才给详情按钮） */
-function renderLogEntries(b: SmallBattle | MassBattle): string {
-  const visibleLog = b.isOver() ? b.log : b.visibleLog('ally');
-  const entries = visibleLog.slice(-40);
-  if (!entries.length) return ui('（暂无记录）');
-  const startIdx = visibleLog.length - entries.length;
-  return entries
-    .map((l, i) => {
-      const idx = startIdx + i;
-      const hasDetail = !!l.resolution;
-      const expanded = state.expandedLog.has(idx);
-      const text = battleLogText(l, b);
-      const roundTag = l.kind === 'round' ? ` <span class="tag round">${esc(text)}</span>` : '';
-      // 非战斗日志行（回合分隔、布阵、先攻）只展示原文
-      if (!hasDetail) {
-        return `<div class="logline${l.kind === 'round' ? ' roundline' : ''}">${esc(text)}${roundTag}</div>`;
-      }
-      return `<div class="logline">
-        <span class="logline-main">${esc(text.split('\n')[0] ?? '')}</span>
-        <button data-action="log-detail" data-i="${idx}">${ui(expanded ? '收起' : '明细')}</button>
-        ${expanded ? `<div class="log-detail">${logDetailHtml(l)}</div>` : ''}
-      </div>`;
-    })
-    .join('\n');
 }
 
 // ---------- 事件 ----------
@@ -2391,7 +1316,7 @@ async function handleAction(e: Event): Promise<void> {
     return;
   }
   if (['gen-add', 'gen-toggle', 'storage-edit', 'storage-preview', 'manage-cancel-edit', 'builder-skill-add', 'builder-skill-remove', 'builder-cancel-preview', 'builder-confirm'].includes(act)) {
-    try { if (act === 'builder-confirm') (await commitBuilder()); else (await actions[act]?.(el)); } catch (error) { toast(error instanceof Error ? error.message : String(error)); }
+    try { await actions[act]?.(el); } catch (error) { toast(error instanceof Error ? error.message : String(error)); }
     render(); return;
   }
   if (MAP_INSPECTION.includes(act)) { inspectBattleMap(el); return; }
@@ -2459,35 +1384,6 @@ async function executePanelAction(act: string, task: () => void | Promise<void>)
   }, () => { if (actionBattle) restore(); });
 }
 
-function val(sel: string): string {
-  const el = document.querySelector(`[data-role="${sel}"]`) as HTMLInputElement | HTMLSelectElement | null;
-  return el?.value ?? '';
-}
-
-async function commitBuilder(): Promise<void> {
-  if (controller.migrationReview()) throw Error('请先核对迁移预览，当前不能保存新档案');
-  requireArchiveWritable(); captureForm();
-  const preview = builderPreview, draft = preview?.record ? builderEditDraft : state.form;
-  if (!preview || preview.namespace !== adapter.namespace() || preview.context !== controller.inventoryContext() || preview.factRevision !== state.factRevision || !draft || preview.signature !== JSON.stringify(draft)) throw Error('配置已变，请重新预览');
-  if (preview.record) {
-    const current = state.storage.find((r) => r.id === preview.record!.id);
-    if (!current || current.revision !== preview.previousRevision) throw Error('档案已更新，请重新预览');
-    state.storage = state.storage.map((r) => r.id === current.id ? structuredClone(preview.record!) : r);
-    state.roster = state.roster.map((u) => u.id === current.id ? materializeStorageUnit(preview.record!) : u);
-  } else {
-    if (state.storage.some((r) => r.id === preview.unit.id)) throw Error('此单位已加入，不重复创建');
-    const unit = structuredClone(preview.unit);
-    state.storage = [...state.storage, unitRecordFromCombatant(unit)]; state.roster = [...state.roster, unit];
-    if (unit.side === 'ally') state.commanderId ??= unit.id;
-    state.mode = autoScaleMode();
-  }
-  if (!(await persist())) { throw Error('尚未保存，编辑草稿保留，请重新预览后重试'); }
-  const edited = !!preview.record; builderPreview = undefined;
-  if (edited) { builderEditDraft = undefined; state.editingUnit = null; state.editingDraft = undefined; }
-  if (!edited) { state.genOpen = false; state.form = newUnitDraft(); builderSeed = randomId(); templates?.reset(); }
-  toast(edited ? '档案修改已保存' : '已加入队伍');
-}
-
 /** 扫描互斥标记：事件+轮询可能同时触发，防止并发双扫导致重复录入 */
 
 /** loader 常驻监听写入的「生成完毕待扫」标记（主窗口 localStorage，与面板同源共享） */
@@ -2526,7 +1422,6 @@ async function scanLastMessage(opts: { manual?: boolean } = {}): Promise<boolean
   if (opts.manual) toast('已按完整协议与消息来源扫描；结果见剧情档案同步');
   return true;
 }
-
 
 /** 标记一条建议 raw 已处理（批准/拒绝都算），后续扫描不再重复录入 */
 function markProcessed(raw: string): void {
@@ -2582,7 +1477,7 @@ async function approveSuggestion(s: Suggestion): Promise<void> {
     case 'deploy': {
       const r = storageRecordByRef(s.id, s.name);
       if (!r) throw new Error(`档案库中找不到 id=${s.id} 的单位`);
-      const added = deployStorageRecord(r);
+      const added = rosterEditor.deployStorageRecord(r);
       toast(added ? `已选择 ${r.name}（${displayNumber(r.hp)}/${displayNumber(r.base.hpMax)}）进入上场编制` : `${r.name} 已在上场编制中，无需重复选择`);
       break;
     }
@@ -2716,9 +1611,6 @@ async function resolveMassRound(expectedRound: number, expectedSeed?: string): P
   }
 }
 
-
-/** Experience keeps fractions; one decimal is enough to read, two for awards below 0.1 so they do not show as nothing. */
-function xpText(value: number, direction?: 'down' | 'up'): string { return approx(value, value > 0 && value < 0.1 ? 2 : 1, direction); }
 function playerPreparationScope(): string {
   return JSON.stringify([adapter.identity(), adapter.namespace(), state.mode, state.roster, state.field, state.lighting, state.mapLayout, state.objectiveMode, state.siegeAttacker, state.protagonistId]);
 }
@@ -2920,70 +1812,7 @@ const actions: Record<string, (el: HTMLElement) => void | Promise<void>> = {
   'class-migration-later': () => { classMigrationDismissed = true; },
   'migration-accept': async () => { const receipt = (await controller.acceptMigration()); if (receipt.status === 'failed') throw new Error(receipt.error); restore(); state.saveReceipt = receipt; },
   'migration-restore': async () => { const receipt = (await controller.restoreMigrationBackup()); if (receipt.status === 'failed') throw new Error(receipt.error); restore(); state.saveReceipt = receipt; },
-  'grid-structure': (el) => {
-    const b = state.small, id = el.dataset.actor;
-    if (!b || !id || id !== b.active?.id || b.active.side !== 'ally') throw Error('行动者已变化，请重新预览');
-    b.attackStructure(id, Number(el.dataset.cell), el.dataset.mode ?? 'primary');
-  },
-  'grid-gate': (el) => {
-    const b = state.small, id = el.dataset.actor;
-    if (!b || !id || id !== b.active?.id || b.active.side !== 'ally') throw Error('行动者已变化，请重新预览');
-    b.toggleGate(id, Number(el.dataset.cell));
-  },
-  'grid-climb': (el) => {
-    const b = state.small, id = el.dataset.actor;
-    if (!b || !id || id !== b.active?.id || b.active.side !== 'ally') throw Error('行动者已变化，请重新预览');
-    b.climb(id, Number(el.dataset.cell));
-    tacticalView.cell = undefined;
-  },
-  'small-platform': (el) => {
-    const b = state.small, actor = b?.active, kind = el.dataset.kind;
-    if (!b || !actor || actor.side !== 'ally' || actor.id !== el.dataset.actor || !['leave','select','board','merge'].includes(kind ?? '')) throw Error('骑乘行动者已变化');
-    const count = el.parentElement?.querySelector<HTMLInputElement>('input[data-ride-count]');
-    b.platforms.act(actor,kind as 'leave'|'select'|'board'|'merge',el.dataset.id!, count ? count.valueAsNumber : undefined);
-    tacticalView.selectedId = b.active?.id; tacticalView.targetId = undefined;
-    tacticalView.cell = undefined; tacticalView.mode = 'move';
-  },
-  'grid-flight': (el) => {
-    const b = state.small; const actorId = el.dataset.actor;
-    if (!b || !actorId || actorId !== b.active?.id) throw new Error('行动者已变化，请重新预览');
-    b.changeFlight(actorId, el.dataset.airborne === 'true');
-  },
-  'grid-move': (el) => {
-    const b = state.small; const actorId = el.dataset.actor;
-    if (!b || !actorId || actorId !== b.active?.id) throw new Error('行动者已变化，请重新预览');
-    b.moveTo(actorId, tacticalView.cell!); tacticalView.cell = undefined;
-  },
-  'grid-execute': (el) => {
-    const b = state.small!;
-    const actorId = el.dataset.actor;
-    if (!actorId || actorId !== b.active?.id) throw new Error('行动者已变化，请重新预览');
-    const mode = el.dataset.mode!; const target = el.dataset.target!;
-    if (mode === 'flight:takeoff' || mode === 'flight:land') { b.changeFlight(actorId,mode === 'flight:takeoff'); tacticalView.mode='move'; }
-    else if (mode === 'retreat') { b.retreat(actorId); tacticalView.mode='move'; }
-    else if (mode === 'weapon' || mode === 'weapon:sidearm' || mode.startsWith('batch:') || isVolleyMode(mode)) b.playerWeaponAttack(actorId,target,optionWeaponMode(mode));
-    else if (mode === 'charge') b.attack(actorId, target, { charge: true });
-    else {
-      const abilityId = mode.startsWith('ability:') ? mode.slice(8) : mode;
-      const result = b.useAbility(actorId, abilityId, target);
-      if (!result.ok) throw new Error(result.reason ?? '技能不可用');
-    }
-    tacticalView.cell = undefined;
-  },
-  'grid-watch': () => { state.small!.setOverwatch(state.small!.active!.id); },
-  'grid-haste': () => { const b = state.small!, id = b.active!.id; b.selectHaste(id, !b.hasteSelected.has(id)); },
-  'grid-reload': (el) => { state.small!.reloadWeapon(state.small!.active!.id, el.dataset.weaponMode as WeaponMode); },
-  'trait-formation-choice': (el) => {
-    const battle = currentBattle(); if (!battle || !el.dataset.unit || !['loose','closed'].includes(el.dataset.choice ?? '')) return;
-    const result = battle.chooseLooseFormation(el.dataset.unit, el.dataset.choice as 'loose' | 'closed');
-    if (!result.ok) throw Error(result.reason);
-  },
-  'grid-brace': () => { state.small!.brace(state.small!.active!.id); },
-  'grid-suppress': (el) => { state.small!.suppress(state.small!.active!.id, el.dataset.target!); },
-  'grid-retreat': () => { state.small!.retreat(state.small!.active!.id); },
-  'grid-endturn': () => { state.small!.endTurn(); },
-  'grid-mobile-endturn': () => { state.small!.endTurn(); },
-  'grid-auto': async () => { await autoSmall(state.small!); },
+  ...battleActions(panel, { tacticalView, formationView, formationQueries, autoSmall, massAutoCommand, resolveMassRound, toast }),
   'worldbook-create': () => {
     const view = runtime.setWorldbookSettings?.({ create: true });
     if (!view) return;
@@ -3069,19 +1898,7 @@ const actions: Record<string, (el: HTMLElement) => void | Promise<void>> = {
     else await persist();
   },
   'modal-stop': () => {},
-  'gen-toggle': () => {
-    state.genOpen = !state.genOpen;
-  },
-  'unit-detail': (el) => {
-    const id = el.dataset.id!;
-    if (state.expandedUnits.has(id)) state.expandedUnits.delete(id);
-    else state.expandedUnits.add(id);
-  },
-  'role-detail': (el) => {
-    const key = `role:${el.dataset.id!}`;
-    if (state.expandedUnits.has(key)) state.expandedUnits.delete(key);
-    else state.expandedUnits.add(key);
-  },
+  ...rosterEditor.actions,
   'role-inject': async () => {
     void (await sendToAi(buildContextInject(), '角色状态'));
   },
@@ -3089,218 +1906,6 @@ const actions: Record<string, (el: HTMLElement) => void | Promise<void>> = {
     const i = parseInt(el.dataset.i!, 10);
     if (state.expandedLog.has(i)) state.expandedLog.delete(i);
     else state.expandedLog.add(i);
-  },
-  'manage-toggle': () => {
-    state.manageOpen = !state.manageOpen;
-    if (!state.manageOpen && !builderEditDraft) state.editingUnit = null;
-  },
-  'manage-edit': async (el) => {
-    // 兼容：旧「编辑」也落 storage（若 id 属于 storage 则直接选中；否则忽略）
-    (await actions['storage-edit']!(el));
-  },
-  'manage-cancel-edit': () => {
-    builderEditDraft = undefined; builderPreview = undefined;
-    state.editingUnit = null;
-    state.editingDraft = undefined;
-  },
-  'storage-edit': (el) => {
-    requireArchiveWritable();
-    const record = state.storage.find((r) => r.id === el.dataset.id);
-    if (!record) throw new Error('档案不存在');
-    state.editingUnit = el.dataset.id!;
-    state.editingDraft = structuredClone(record);
-    builderEditDraft = record.snapshot?.rulesVersion === 'v2' ? unitDraftFromRecord(record) : undefined; builderPreview = undefined;
-  },
-  'storage-save': async (el) => {
-    requireArchiveWritable();
-    const id = el.dataset.id!;
-    const storageIndex = state.storage.findIndex((x) => x.id === id);
-    const previous = state.storage[storageIndex];
-    if (!previous) throw new Error('档案库条目不存在');
-    const r = structuredClone(state.editingDraft ?? previous);
-    if (r.revision !== previous.revision) throw new Error('编辑期间档案已更新，请重新打开编辑');
-    r.name = val('s-name0')?.trim() || r.name;
-    const arch = val('s-arch');
-    if (arch === 'infantry' || arch === 'ranged' || arch === 'mobile') r.archetype = arch;
-    const lv = parseInt(val('s-level'), 10);
-    if (Number.isFinite(lv)) r.level = Math.max(1, Math.min(10, lv));
-    const sc = val('s-scale');
-    if (sc === 'hero' || sc === 'mook' || sc === 'company') r.scale = sc;
-    const atk = parseInt(val('s-atk'), 10);
-    if (Number.isFinite(atk)) r.base.atk = atk;
-    const def = parseInt(val('s-def'), 10);
-    if (Number.isFinite(def)) r.base.def = def;
-    const spd = parseInt(val('s-spd'), 10);
-    if (Number.isFinite(spd)) r.base.spd = spd;
-    const hp = parseInt(val('s-hp'), 10);
-    if (Number.isFinite(hp) && hp > 0) r.base.hpMax = hp;
-    const currentHp = parseInt(val('s-hp-current'), 10);
-    if (Number.isFinite(currentHp)) r.hp = Math.max(0, Math.min(r.base.hpMax, currentHp));
-    else r.hp = Math.min(r.hp, r.base.hpMax);
-    const moraleMax = parseInt(val('s-morale'), 10);
-    const moraleCurrent = parseInt(val('s-morale-current'), 10);
-    if (Number.isFinite(moraleMax) && moraleMax > 0) {
-      r.base.moraleMax = moraleMax;
-      r.morale = Number.isFinite(moraleCurrent)
-        ? Math.max(0, Math.min(moraleMax, moraleCurrent))
-        : Math.min(r.morale ?? moraleMax, moraleMax);
-    } else {
-      delete r.base.moraleMax;
-      delete r.morale;
-    }
-    const side = val('s-side');
-    if (side === 'ally' || side === 'enemy' || side === 'neutral') r.side = side;
-    const status = val('s-status');
-    if (status === 'ready' || status === 'fled' || status === 'routing' || status === 'dying') r.status = status;
-    r.weaponName = val('s-weapon')?.trim() || undefined;
-    r.weaponClass = val('s-wclass') || undefined;
-    if (r.weaponClass !== previous.weaponClass) delete r.weaponId;
-    const wlv = parseInt(val('s-wlv'), 10);
-    if (Number.isFinite(wlv)) r.weaponLevel = Math.max(1, Math.min(10, wlv)); else delete r.weaponLevel;
-    const at = val('s-armor');
-    r.armorTier = at !== '' ? (Number(at) as 0 | 1 | 2 | 3 | 4) : undefined;
-    const alv = parseInt(val('s-alv'), 10);
-    if (Number.isFinite(alv)) r.armorLevel = Math.max(1, Math.min(10, alv)); else delete r.armorLevel;
-    // 技能：从行内 data-role 收集
-    const skills: { blueprintId?: string; category: Category; level?: number; name?: string }[] = [];
-    document.querySelectorAll<HTMLSelectElement>('[data-role="s-cat"]').forEach((sel) => {
-      const j = parseInt(sel.dataset.j!, 10);
-      const nameEl = document.querySelector<HTMLInputElement>(`[data-role="s-name"][data-j="${j}"]`);
-      const lvEl = document.querySelector<HTMLInputElement>(`[data-role="s-lv"][data-j="${j}"]`);
-      const name = nameEl?.value.trim();
-      const lv = parseInt(lvEl?.value ?? '', 10);
-      const previousSkill = r.skills?.[j];
-      skills.push({
-        category: sel.value as Category,
-        ...(previousSkill?.category === sel.value && previousSkill.blueprintId
-          ? { blueprintId: previousSkill.blueprintId }
-          : { blueprintId: blueprintIdForCategory(sel.value as Category) }),
-        ...(name ? { name } : {}),
-        ...(Number.isFinite(lv) ? { level: Math.max(1, Math.min(10, lv)) } : {}),
-      });
-    });
-    r.skills = skills;
-    if (r.snapshot?.rulesVersion === 'v2') {
-      const reserve = Number(val('s-reserve'));
-      if (!Number.isInteger(reserve) || reserve < 0 || reserve > 2) throw new Error('随队预备份额必须为0–2');
-      r.snapshot.resources.reserve = reserve;
-    }
-    if (r.snapshot?.rulesVersion === 'v2') {
-      r.preparedAbilityIds = [...document.querySelectorAll<HTMLInputElement>('[data-role="s-prepared"]:checked')]
-        .map((el) => skills[Number(el.dataset.j)]?.blueprintId)
-        .filter((id): id is string => !!id);
-    }
-    r.traits = [...document.querySelectorAll<HTMLSelectElement>('[data-role="s-traits"] option:checked')].map((o) => o.value);
-    r.note = val('s-note')?.trim() || undefined;
-    if (previous.retired || previous.status === 'dead') throw new Error('历史墓碑只读；普通编辑不能复活');
-    if (r.hp === 0) r.status = 'dead';
-    const next = editUnitRecord(previous, r, reg, state.era);
-    const rebuilt = materializeStorageUnit(next);
-    state.storage[storageIndex] = next;
-    const rosterIndex = state.roster.findIndex((u) => u.id === id);
-    if (rosterIndex >= 0) state.roster[rosterIndex] = rebuilt;
-    if (!(await persist())) throw new Error('档案变更留在内存，尚未保存；请重试保存');
-    state.editingUnit = null;
-    state.editingDraft = undefined;
-    toast(`已保存档案 ${r.name}`);
-  },
-  'storage-skill-add': async (el) => {
-    const r = state.editingDraft;
-    if (!r) return;
-    r.skills = r.skills ?? [];
-    r.skills.push({ category: 'phys-single', level: 1 });
-    (await persist());
-  },
-  'storage-skill-del': async (el) => {
-    const r = state.editingDraft;
-    if (!r) return;
-    const j = parseInt(el.dataset.j!, 10);
-    r.skills = (r.skills ?? []).filter((_, k) => k !== j);
-    (await persist());
-  },
-  'storage-del': async (el) => {
-    requireArchiveWritable(); const id = el.dataset.id!;
-    const receipt = (await controller.deleteUnit(id));
-    if (receipt.status === 'failed') throw Error(receipt.error ?? '删除未保存，原档保留');
-    if (state.editingUnit === id) { state.editingUnit = null; builderEditDraft = undefined; builderPreview = undefined; }
-    state.mode = autoScaleMode();
-  },
-  'storage-into': async (el) => {
-    const r = state.storage.find((x) => x.id === el.dataset.id);
-    if (!r) throw new Error('档案不存在');
-    deployStorageRecord(r);
-    (await persist());
-    toast(`已将 ${r.name} 以 ${displayNumber(r.hp)}/${displayNumber(r.base.hpMax)} 兵力编入编制`);
-  },
-  'gen-add': () => {
-    requireArchiveWritable(); captureForm();
-    const signature = JSON.stringify(state.form);
-    if (builderPreview?.signature === signature && !builderPreview.record) return;
-    builderPreview = { namespace: adapter.namespace(), context: controller.inventoryContext(), factRevision: state.factRevision, signature, unit: buildUnit(state.form, reg, builderSeed) };
-  },
-  'storage-preview': (el) => {
-    requireArchiveWritable(); captureForm();
-    const previous = state.storage.find((r) => r.id === el.dataset.id);
-    if (!previous || !builderEditDraft || previous.revision !== state.editingDraft?.revision) throw Error('档案已更新，请重新打开编辑');
-    const record = editUnitBuild(previous, builderEditDraft, reg);
-    builderPreview = { namespace: adapter.namespace(), context: controller.inventoryContext(), factRevision: state.factRevision, signature: JSON.stringify(builderEditDraft), record, previousRevision: previous.revision, unit: record.snapshot! };
-  },
-  'builder-skill-add': (el) => {
-    captureForm(); const d = el.dataset.builder === 'gen' ? state.form : builderEditDraft; if (!d) return;
-    const baseName = el.dataset.name ?? '技能'; const name = !d.skills.some(s=>s.name===baseName) ? baseName : Array.from({length:100},(_,i)=>baseName+(i+1)).find(name=>!d.skills.some(s=>s.name===name))!;
-    d.skills.push({ id: el.dataset.mechanism ?? 'generic:physical-single', name, power: '1', prepared: false }); builderPreview = undefined;
-  },
-  'builder-skill-remove': (el) => {
-    captureForm(); const d = el.dataset.builder === 'gen' ? state.form : builderEditDraft; if (d) d.skills.splice(Number(el.dataset.index), 1); builderPreview = undefined;
-  },
-  'builder-cancel-preview': () => { builderPreview = undefined; },
-  'gen-clear': async () => {
-    if (currentBattle()) throw new Error('请先收兵归档，再清空编制');
-    state.roster = [];
-    state.storage = state.storage.filter((r) => !r.transient && visibleUnitRecord(r));
-    state.small = null;
-    state.mass = null;
-    state.commanderId = undefined;
-    state.mode = autoScaleMode();
-    state.encounterIds.clear();
-    (await persist());
-  },
-  'enc-clear': async () => {
-    requireArchiveWritable();
-    const ids = state.encounterIds;
-    const removed = state.roster.filter((u) => ids.has(u.id)).length;
-    state.roster = state.roster.filter((u) => !ids.has(u.id));
-    state.storage = state.storage.filter((r) => !ids.has(r.id) && !r.transient);
-    state.lastBattleUnitIds = state.lastBattleUnitIds.filter((id) => !ids.has(id));
-    state.encounterIds = new Set();
-    if (state.protagonistId && ids.has(state.protagonistId)) state.protagonistId = undefined;
-    if (state.commanderId && ids.has(state.commanderId)) state.commanderId = undefined;
-    state.mode = autoScaleMode();
-    (await persist());
-    toast(`已清空 ${removed} 个战场遭遇单位（手动编制保留）`);
-  },
-  'roster-del': async (el) => {
-    requireArchiveWritable();
-    const i = parseInt(el.dataset.i!, 10);
-    const id = state.roster[i]?.id;
-    state.roster.splice(i, 1);
-    if (id) {
-      state.encounterIds.delete(id);
-      state.storage = state.storage.filter((r) => r.id !== id || !r.transient);
-    }
-    if (id && state.commanderId === id) state.commanderId = undefined;
-    state.mode = autoScaleMode();
-    (await persist());
-  },
-  'roster-proto': async (el) => {
-    const id = el.dataset.id!;
-    state.protagonistId = state.protagonistId === id ? undefined : id;
-    (await persist());
-  },
-  'roster-commander': async (el) => {
-    const id = el.dataset.id!;
-    state.commanderId = state.commanderId === id ? undefined : id;
-    (await persist());
   },
   'small-start': async () => startContextualBattle('small'),
   'mass-start': async () => startContextualBattle('mass'),
@@ -3368,28 +1973,6 @@ const actions: Record<string, (el: HTMLElement) => void | Promise<void>> = {
     toast(`收兵完成：失去战斗力 ${lost.length}（留档），撤离 ${withdrawn.length}，在阵 ${survivors.length}；战报已归档`);
     render();
   },
-  'formation-issue': (el) => {
-    const b = state.mass!;
-    if (massAutoCommand()) throw Error('当前由系统指挥，不能手动改令');
-    const selected = formationSelection(b, formationView, state.orderDraft, formationQueries);
-    if (!selected.order || !selected.actor || selected.actor.id !== el.dataset.unit) throw Error('所选编队已经变化');
-    const result = b.replaceOrders([{ ...selected.order, automatic: false }], Number(el.dataset.round));
-    if (!result.ok) throw Error(result.reason);
-    delete state.orderDraft[selected.actor.id];
-  },
-  'formation-cancel': (el) => { delete state.orderDraft[el.dataset.unit!]; },
-  'formation-revoke': (el) => {
-    const b = state.mass!;
-    if (massAutoCommand() || b.planningLocked || b.byId(el.dataset.unit!).side !== 'ally') throw Error('当前不能撤回军令');
-    b.revoke(el.dataset.unit!); delete state.orderDraft[el.dataset.unit!];
-  },
-  'formation-fill': () => {
-    const b = state.mass!;
-    if (massAutoCommand()) throw Error('当前由系统指挥');
-    const count = b.autoOrders('ally', Object.keys(state.orderDraft));
-    toast(count ? '已补齐' + count + '支编队，玩家草案保持原样' : '没有需要补齐的编队');
-  },
-  'mass-resolve': async (el) => { const b = state.mass!; (await resolveMassRound(Number(el.dataset.round ?? b.round), el.dataset.seed)); },
   'xp-settle': async () => {
     (await settleXp());
   },
@@ -3543,7 +2126,7 @@ document.addEventListener('input', (e) => {
   if (e.target instanceof HTMLTextAreaElement && e.target.dataset.role === 'narrative-draft') { narrativeDrafts.set(e.target.dataset.id!, e.target.value); narrativeErrorIndexes.delete(e.target.dataset.id!); return; }
   if (e.target instanceof HTMLTextAreaElement && e.target.dataset.role === 'ai-scan-requirements' && aiScanDialog) { aiScanDialog.requirements = e.target.value; return; }
   inventoryPanel.capture(e.target);
-  if (e.target.closest('[data-builder-form]') && !(e.target instanceof HTMLSelectElement) && !(e.target instanceof HTMLInputElement && e.target.type === 'checkbox')) { captureForm(); builderPreview = undefined; document.querySelectorAll('[data-role="builder-preview"]').forEach((el) => el.remove()); }
+  if (e.target.closest('[data-builder-form]') && !(e.target instanceof HTMLSelectElement) && !(e.target instanceof HTMLInputElement && e.target.type === 'checkbox')) { rosterEditor.captureChanges(); document.querySelectorAll('[data-role="builder-preview"]').forEach((el) => el.remove()); }
 });
 async function handleChange(e: Event): Promise<void> {
   if(e.target instanceof HTMLSelectElement&&e.target.dataset.role==='cannon-ammo'){
@@ -3588,7 +2171,7 @@ async function handleChange(e: Event): Promise<void> {
   const el = e.target as HTMLElement;
   const role = (el as HTMLElement).dataset?.role;
   if (el.closest('[data-builder-form]')) {
-    const oldBody = state.form.body; captureForm(); builderPreview = undefined;
+    const oldBody = state.form.body; rosterEditor.captureChanges();
     if (role === 'gen-body') for (const slot of ['primary', 'sidearm', 'armor', 'shieldGear'] as const) if (state.form[slot].body === oldBody) state.form[slot].body = state.form.body;
     if (el instanceof HTMLSelectElement || el instanceof HTMLInputElement && el.type === 'checkbox') render();
     return;

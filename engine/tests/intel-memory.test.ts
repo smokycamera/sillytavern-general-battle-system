@@ -1,3 +1,5 @@
+import { presumedFoes } from '../src/small/tactical-evaluation.js';
+import { runtime } from '../src/small/battle-runtime.js';
 import { describe, expect, it } from 'vitest';
 import { generateUnit, SmallBattle, MassBattle, standardField, traitRegistry, gridDistance, type Combatant } from '../src/index.js';
 import { noteSightings, restoreIntel, type IntelBook } from '../src/intel.js';
@@ -26,8 +28,8 @@ function lostContact() {
   noteSightings(intel, [a, b], views(true), battle.round, u => ({ cell: u.pos }));
   b.pos = at(6, 0);
   noteSightings(intel, [a, b], views(false), battle.round, u => ({ cell: u.pos }));
-  (battle as unknown as { intel: IntelBook }).intel = intel;
-  const presumed = () => (battle as unknown as { presumedFoes(side: 'ally', known: Combatant[]): Combatant[] }).presumedFoes('ally', battle.visibleCombatants('ally'));
+  battle[runtime].intel = intel;
+  const presumed = () => presumedFoes(battle, 'ally', battle.visibleCombatants('ally'));
   return { battle, a, b, intel, views, presumed };
 }
 

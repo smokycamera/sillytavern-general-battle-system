@@ -1,3 +1,4 @@
+import { checkGridObjective } from '../src/small/battle-effects.js';
 import { describe, it, expect } from 'vitest';
 import { generatedLayeredField, groundBlocked, findGridPath, structureDefense, structureDurability, createStructure, damageStructure, canClimbFrom, canOccupy, unitLineOfSight, tileCost, standardField, validateField, SmallBattle, generateUnit, collectMods, traitRegistry, standardConditionMap, memberHealth, normalizeBattlefieldPlan, ROUTE_TOPOLOGIES, type Combatant, type BattlefieldSpec } from '../src/index.js';
 import { regionalOrder } from '../src/small/team-tactics.js';
@@ -155,7 +156,7 @@ describe('layered city and siege maps', () => {
   });
   it('city control is a region: moving within it preserves progress and contest pauses instead of erasing', () => {
     const { a, b, battle, field } = layeredFixture(); field.objective = { kind: 'control', cell: 31, cells: [31, 32], attackingSide: 'ally', rounds: 5, limit: 60 };
-    const check = (round: number) => { battle.round = round; (battle as any).checkGridObjective(true); };
+    const check = (round: number) => { battle.round = round; checkGridObjective(battle, true); };
     check(1); check(2); expect(battle.controlRounds.ally).toBe(1); a.pos = 32; check(3); expect(battle.controlRounds.ally).toBe(2);
     b.pos = 31; check(4); expect(battle.controlRounds.ally).toBe(2); b.pos = 10; check(5); expect(battle.controlRounds.ally).toBe(3);
     a.pos = 33; check(6); expect(battle.controlRounds.ally).toBe(0);

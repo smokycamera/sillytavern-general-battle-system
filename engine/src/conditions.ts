@@ -156,6 +156,10 @@ export class ConditionRegistry {
     this.defs.set(def.id, def);
   }
 
+  copyDefinitions(): Map<string, ConditionDef> {
+    return new Map(this.defs);
+  }
+
   all(): ConditionDef[] {
     return [...this.defs.values()];
   }
